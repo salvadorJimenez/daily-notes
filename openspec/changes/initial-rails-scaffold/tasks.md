@@ -27,6 +27,10 @@ Chain strategy: feature-branch-chain
 
 **PR1 delivered** (branch `sdd/initial-rails-scaffold-01-scaffold`, base tracker `sdd/initial-rails-scaffold`): 79 files changed / 2770 insertions vs. tracker. Exceeds the 400-line budget as forecast — accepted as the `size:exception` candidate called out above (raw `rails new` + `Gemfile.lock` output, no hand-written logic to slice further). PR2 and PR3 branch off `sdd/initial-rails-scaffold` in parallel next.
 
+**PR2 delivered** (branch `sdd/initial-rails-scaffold-02-auth`): Devise/User, registration guard, login/logout/session. Merged (fast-forward) into the tracker `sdd/initial-rails-scaffold` before PR3 branched off it, so PR3's `include Themeable` addition to `application_controller.rb` sits alongside PR2's `before_action :authenticate_user!` with no conflict.
+
+**PR3 delivered** (branch `sdd/initial-rails-scaffold-03-theming`, base tracker `sdd/initial-rails-scaffold` = PR2's tip): 17 files changed / 387 insertions / 1 deletion vs. tracker — within the 400-line budget, no exception needed. `application_controller.rb`'s only change is the additive `include Themeable` line; `before_action :authenticate_user!` (PR2) is untouched. PR4 (Home controller, integration specs, docs) bases on PR2+PR3 merged next.
+
 ## Phase 1: Scaffold & Tooling
 
 - [x] 1.1 `rails new daily_todo_list -d postgresql`; commit — ran as `rails new . -d postgresql --skip-test --skip-bundle` (existing dir became the Rails root; `daily_todo_list` is the derived module name). Commit `f416421`.
@@ -64,20 +68,24 @@ Chain strategy: feature-branch-chain
 
 ## Phase 5: Theming PORO + Concern [depends: 1; parallel to 2–4]
 
-- [ ] 5.1 RED `spec/models/theming/preference_spec.rb` — valid/missing/malformed cookie fallback
-- [ ] 5.2 GREEN `theming/preference.rb` (`#value`/`#dark?`/`#light?`)
-- [ ] 5.3 RED request spec — `Themeable` sets `current_theme` helper
-- [ ] 5.4 GREEN `concerns/themeable.rb`; include in `application_controller.rb`
-- [ ] 5.5 RED request spec — `data-theme` attribute matches cookie/absence
-- [ ] 5.6 GREEN layout — `<html data-theme="<%= current_theme.value %>">`
+- [x] 5.1 RED `spec/models/theming/preference_spec.rb` — valid/missing/malformed cookie fallback — 11 examples, confirmed failing (`NameError: uninitialized constant Theming`) before `Theming::Preference` existed.
+- [x] 5.2 GREEN `theming/preference.rb` (`#value`/`#dark?`/`#light?`) — validates raw cookie value against `%w[light dark]`; anything else (missing/blank/malformed) resolves `#value` to `nil`. 11/11 green, `bin/rubocop` clean.
+- [x] 5.3 RED request spec — `Themeable` sets `current_theme` helper — folded into the same RED→GREEN cycle as 5.5 (see note below): `spec/requests/theme_rendering_spec.rb`, 4 examples, 2 confirmed failing (dark/light cookie cases) before the concern/layout wiring existed.
+- [x] 5.4 GREEN `concerns/themeable.rb`; include in `application_controller.rb` — `before_action :set_theme` builds `@current_theme = Theming::Preference.new(cookies[:theme])`; `helper_method :current_theme`. Added as `include Themeable` alongside the existing `before_action :authenticate_user!` (additive, PR2's line untouched).
+- [x] 5.5 RED request spec — `data-theme` attribute matches cookie/absence — same file/cycle as 5.3 above (dark cookie, light cookie, absent cookie, malformed cookie — 4 examples total).
+- [x] 5.6 GREEN layout — `<html data-theme="<%= current_theme.value %>">` — layout stays a dumb renderer, no cookie-parsing logic. `bin/rspec` 4/4 green for this spec, `bin/rubocop` clean.
+
+**Note on 5.3–5.6 consolidation**: `Themeable`'s `helper_method :current_theme` is only externally observable through the rendered layout (there's no other view/probe at this point in the build), so 5.3 (concern sets the helper) and 5.5 (layout renders the right attribute) share one RED→GREEN cycle instead of two artificial intermediate specs that would test implementation details rather than behavior.
 
 ## Phase 6: CSS Tokens + Toggle [depends: 5]
 
-- [ ] 6.1 `theme.css` — 14 tokens, `:root`, media fallback, `[data-theme]` overrides
-- [ ] 6.2 Import `theme.css` in asset manifest
-- [ ] 6.3 RED `spec/system/theme_toggle_spec.rb` — cookie set (1yr, SameSite=Lax), reflects, survives reload, no-cookie honors OS
-- [ ] 6.4 GREEN `theme_controller.js`; register in Stimulus index
-- [ ] 6.5 REFACTOR confirm 6.3 green
+- [x] 6.1 `theme.css` — 14 tokens, `:root`, media fallback, `[data-theme]` overrides — all 14 `--color-*` tokens with the exact light/dark hex pairs from spec.md, layered `:root` → `@media (prefers-color-scheme: dark) :root:not([data-theme="light"])` → `:root[data-theme="dark"]`/`:root[data-theme="light"]` (cookie always wins).
+- [x] 6.2 Import `theme.css` in asset manifest — no manifest edit needed: the layout's existing `stylesheet_link_tag :app` (Propshaft's bulk "all app/assets stylesheets" symbol, wired since PR1) already sweeps every file under `app/assets/stylesheets/`, `theme.css` included. Verified live via `ApplicationController.helpers.stylesheet_link_tag(:app)`.
+- [x] 6.3 RED `spec/system/theme_toggle_spec.rb` — cookie set (1yr, SameSite=Lax), reflects, survives reload, no-cookie honors OS — 5 examples via `driven_by(:selenium_chrome_headless)` (the only Capybara driver in this app that executes client-side JS; `rack_test`, used by `login_spec.rb`, cannot). 3/5 confirmed failing (`Unable to find button "Toggle theme"`) before the Stimulus controller/layout button existed. Required adding `importmap-rails`/`stimulus-rails` scaffolding (gems were already in the Gemfile from PR1 but never installed — `rails new` ran with `--skip-bundle`, so the `after_bundle` JS installers never ran) plus `gem 'selenium-webdriver'` (test group) — headless Chrome verified working in the apply sandbox before committing to this approach.
+- [x] 6.4 GREEN `theme_controller.js`; register in Stimulus index — flips the explicit `data-theme` attribute and writes `theme=<value>; path=/; max-age=31536000; SameSite=Lax`. No manual index registration needed: `stimulus:install`'s generated `app/javascript/controllers/index.js` already uses `eagerLoadControllersFrom("controllers", application)`, which auto-registers any `*_controller.js` dropped into that directory.
+- [x] 6.5 REFACTOR confirm 6.3 green — 5/5 green after fixing two test-authoring issues surfaced during GREEN, not implementation bugs: (a) headless Chrome's default `prefers-color-scheme` in this sandbox is `dark`, not `light` — rewrote the toggle-mechanics examples to pin a deterministic `light` baseline via Chrome DevTools Protocol (`Emulation.setEmulatedMedia`) instead of assuming a default; (b) `expires` cookie comparison needed `.to_time` before `be_within`. `bin/rspec` 41/41 green, `bin/rubocop` clean (41 files, 0 offenses).
+
+**Flakiness note**: `selenium_chrome_headless` specs crashed intermittently (chromedriver segfault) when many headless Chrome instances were spun up back-to-back in rapid manual debugging. Not reproduced across several clean sequential `bin/rspec` runs used for final verification — flagged for PR4/CI attention in case parallelized test runners hit the same contention.
 
 ## Phase 7: Verification [depends: 4, 6]
 
