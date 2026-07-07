@@ -1,8 +1,34 @@
-# Omakase Ruby styling for Rails
-inherit_gem: { rubocop-rails-omakase: rubocop.yml }
+plugins:
+  - rubocop-rails
 
-# Overwrite or add rules to create your own house style
-#
-# # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
-# Layout/SpaceInsideArrayLiteralBrackets:
-#   Enabled: false
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 3.4
+  SuggestExtensions: false
+  Exclude:
+    - "bin/**/*"
+    - "db/schema.rb"
+    - "vendor/**/*"
+    - "node_modules/**/*"
+    - "tmp/**/*"
+
+Rails:
+  Enabled: true
+
+# Rails base classes (ApplicationController, ApplicationRecord, the
+# Application class, etc.) are self-explanatory by convention; requiring a
+# doc comment on every one of them is ceremony, not documentation.
+Style/Documentation:
+  Enabled: false
+
+# Devise/ActiveRecord models commonly exceed the default line length while
+# staying readable; relax slightly instead of wrapping method chains.
+Layout/LineLength:
+  Max: 120
+
+# Keep spec files terse — RSpec's `describe`/`context` blocks are the unit
+# of documentation, not a signal of high complexity.
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*.rb"
+    - "config/**/*.rb"
