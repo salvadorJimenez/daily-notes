@@ -40,5 +40,11 @@ module DailyTodoList
 
     # Don't generate system test files.
     config.generators.system_tests = nil
+
+    # Sign-up is wired end-to-end (model, route, controller, view) but closed
+    # by default: Users::RegistrationsController rejects `new`/`create` while
+    # this is false. Flip to true to open registration later — no route or
+    # controller changes needed.
+    config.x.registration_open = false
   end
 end
