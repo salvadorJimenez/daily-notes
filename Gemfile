@@ -74,6 +74,10 @@ group :test do
   # Simulates a browser for integration/system tests [https://github.com/teamcapybara/capybara]
   gem 'capybara'
 
+  # Drives a real (headless) browser for system specs that exercise client-side JS,
+  # e.g. the theme toggle Stimulus controller [https://github.com/SeleniumHQ/selenium]
+  gem 'selenium-webdriver'
+
   # Code coverage for Ruby [https://github.com/simplecov-ruby/simplecov]
   gem 'simplecov', require: false
 end
