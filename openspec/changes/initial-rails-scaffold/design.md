@@ -14,7 +14,7 @@ Bootstrap a Rails 8 app (`-d postgresql`) that ships two capabilities only: `use
 ### Theme selector
 | Choice | Alternatives | Rationale |
 |--------|--------------|-----------|
-| `data-theme` attribute on `<html>` (`data-theme="dark"`/`"light"`) | `.theme-dark` class | Attribute expresses a tri-state cleanly: absent = follow `prefers-color-scheme`; present = explicit override. A class only encodes "dark on/off" and muddies the media-query fallback. |
+| `data-theme` attribute on `<html>` (`data-theme="dark"`/`"light"`) | `.theme-dark` class | Attribute expresses a tri-state cleanly: unset (empty string) = follow `prefers-color-scheme`; explicit `"dark"`/`"light"` = override. A class only encodes "dark on/off" and muddies the media-query fallback. |
 
 ### Dev mailer (confirmable/recoverable)
 | Choice | Alternatives | Rationale |
@@ -38,10 +38,12 @@ Theme, first paint (no FOUC):
 ```
 Request ─► Themeable#set_theme ─► Theming::Preference.new(cookies[:theme])
            ├─ valid "dark"/"light" ─► #value returns it ─► <html data-theme="..."> (explicit wins)
-           └─ absent/invalid ───────► #value returns nil ─► <html> (no attr) ─► CSS @media prefers-color-scheme decides
+           └─ absent/invalid ───────► #value returns nil ─► <html data-theme=""> ─► CSS @media prefers-color-scheme decides
 HTML arrives already themed ─► no JS needed for correct first paint
 User clicks toggle ─► theme_controller: flip data-theme + write cookie (1yr, SameSite=Lax)
 ```
+
+**Implementation note**: the layout renders `<html data-theme="<%= current_theme.value %>">` unconditionally (kept as a "dumb renderer" with zero branching, per the PORO/concern design above). When `#value` is `nil`, ERB interpolates it as an empty string, so the attribute is always physically present (`data-theme=""`) rather than omitted — never a bare/valueless attribute and never absent. This is functionally identical to "no attr" for CSS purposes: `theme.css` only selects on `[data-theme="dark"]`/`[data-theme="light"]` (never a bare `[data-theme]` presence selector), and `:not([data-theme="light"])` still matches an empty string correctly, so the `prefers-color-scheme` fallback cascade behaves exactly as intended. Verified live via `bin/rails runner` (see `verify-report.md`, PR3 scope).
 
 Auth: unauthenticated request → `authenticate_user!` → Devise `sign_in` → `authenticated root` (`home#index`, "Sesión iniciada").
 
