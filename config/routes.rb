@@ -12,14 +12,8 @@ Rails.application.routes.draw do
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
 
-  # Authenticated users land on the app; everyone else lands on the login form.
-  devise_scope :user do
-    authenticated :user do
-      root to: 'home#index', as: :authenticated_root
-    end
-
-    unauthenticated do
-      root to: 'devise/sessions#new', as: :unauthenticated_root
-    end
-  end
+  # `authenticate_user!` in ApplicationController gates every request,
+  # including this one — unauthenticated visits are redirected to the login
+  # form automatically, so a single root route is enough.
+  root to: 'home#index'
 end

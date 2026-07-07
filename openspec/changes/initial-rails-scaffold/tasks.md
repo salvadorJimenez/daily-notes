@@ -54,11 +54,13 @@ Chain strategy: feature-branch-chain
 
 ## Phase 4: Login/Logout/Session [depends: 3]
 
-- [ ] 4.1 RED `spec/requests/sessions_spec.rb` — login success, wrong password, unknown email (generic error), reload persists, logout clears
-- [ ] 4.2 GREEN `home_controller.rb` (authenticated placeholder)
-- [ ] 4.3 GREEN `before_action :authenticate_user!` in `application_controller.rb`
-- [ ] 4.4 GREEN tune Devise config until 4.1 green
-- [ ] 4.5 REFACTOR `spec/system/login_spec.rb` — full login→root→logout
+- [x] 4.1 RED `spec/requests/sessions_spec.rb` — login success, wrong password, unknown email (generic error), reload persists, logout clears — 5 examples, confirmed failing (`root_path` undefined, no `authenticate_user!` guard) before any Phase 4 production code existed.
+- [x] 4.2 GREEN `home_controller.rb` (authenticated placeholder) — `HomeController#index` renders "Sesión iniciada" + a `button_to 'Log out', destroy_user_session_path, method: :delete` affordance (needed for the logout scenario/system spec).
+- [x] 4.3 GREEN `before_action :authenticate_user!` in `application_controller.rb` — blanket guard, no `except:` list. Verified Devise's own controllers (login/registration/etc.) are naturally exempt — `authenticate_#{mapping}!` no-ops when `devise_controller?` is true (Devise's own `helpers.rb`), so no infinite-redirect loop on the login page itself.
+- [x] 4.4 GREEN tune Devise config until 4.1 green — the only tuning needed was rendering `flash` in `app/views/layouts/application.html.erb` (Devise's `devise:install` output explicitly calls this out as required; it was missed in PR1/Phase 2 scaffolding). Devise's default `paranoid` mode (on by default) already gives wrong-password and unknown-email the same generic "Invalid email or password." message — no config change needed there.
+- [x] 4.5 REFACTOR `spec/system/login_spec.rb` — full login→root→logout — Capybara `:rack_test` system spec exercises the real form flow end-to-end (visit root as guest → redirected to login → fill in/submit → lands on authenticated root with "Sesión iniciada" → click "Log out" → back on login → re-visiting root still redirects to login). `bin/rspec` 21/21 green, `bin/rubocop` clean.
+
+**Deviation from design.md's routing sketch**: `config/routes.rb` was first written (Phase 3, task 3.3) with a `devise_scope :user` split into `authenticated_root`/`unauthenticated_root`. That produced two problems once Phase 4 needed a plain `root_path`/`root_url` helper: (1) no single `root` route name existed for `redirect_to root_path`-style code, and (2) it duplicated the access-control logic that `before_action :authenticate_user!` (task 4.3) already centralizes in `ApplicationController`. Simplified to a single `root to: 'home#index'` route, matching design.md's literal Data Flow line ("unauthenticated request → authenticate_user! → Devise sign_in → authenticated root"). Behavior is identical — unauthenticated visits to `/` still land on the login form, just via the global guard instead of route-level `authenticated`/`unauthenticated` blocks.
 
 ## Phase 5: Theming PORO + Concern [depends: 1; parallel to 2–4]
 
