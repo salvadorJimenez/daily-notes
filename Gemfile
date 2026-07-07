@@ -20,6 +20,9 @@ gem "jbuilder"
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 # gem "bcrypt", "~> 3.1.7"
 
+# Flexible authentication solution for Rails with Warden [https://github.com/heartcombo/devise]
+gem "devise"
+
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
 
@@ -50,11 +53,25 @@ group :development, :test do
   # Static analysis for security vulnerabilities [https://brakemanscanner.org/]
   gem "brakeman", require: false
 
-  # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
-  gem "rubocop-rails-omakase", require: false
+  # RuboCop cops for Rails idioms [https://github.com/rubocop/rubocop-rails]
+  gem "rubocop-rails", require: false
+
+  # RSpec for Rails [https://github.com/rspec/rspec-rails]
+  gem "rspec-rails"
 end
 
 group :development do
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem "web-console"
+
+  # Deliver dev emails to the browser instead of sending them [https://github.com/ryanb/letter_opener]
+  gem "letter_opener"
+end
+
+group :test do
+  # Simulates a browser for integration/system tests [https://github.com/teamcapybara/capybara]
+  gem "capybara"
+
+  # Code coverage for Ruby [https://github.com/simplecov-ruby/simplecov]
+  gem "simplecov", require: false
 end
