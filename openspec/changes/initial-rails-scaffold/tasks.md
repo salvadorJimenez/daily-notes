@@ -8,12 +8,12 @@
 | 400-line budget risk | High |
 | Chained PRs recommended | Yes |
 | Suggested split | PR1 scaffold → PR2 auth ∥ PR3 theming → PR4 integration |
-| Delivery strategy | ask-on-risk |
-| Chain strategy | pending |
+| Delivery strategy | auto-chain |
+| Chain strategy | feature-branch-chain |
 
-Decision needed before apply: Yes
+Decision needed before apply: No (resolved: auto-chain / feature-branch-chain)
 Chained PRs recommended: Yes
-Chain strategy: pending
+Chain strategy: feature-branch-chain
 400-line budget risk: High
 
 ### Suggested Work Units
@@ -25,14 +25,16 @@ Chain strategy: pending
 | 3 | Theming PORO, Themeable, CSS tokens, Stimulus toggle | PR3 | Base PR1; parallel-safe with Unit 2 |
 | 4 | Home controller, integration specs, docs | PR4 | Base PR2+PR3 merged |
 
+**PR1 delivered** (branch `sdd/initial-rails-scaffold-01-scaffold`, base tracker `sdd/initial-rails-scaffold`): 79 files changed / 2770 insertions vs. tracker. Exceeds the 400-line budget as forecast — accepted as the `size:exception` candidate called out above (raw `rails new` + `Gemfile.lock` output, no hand-written logic to slice further). PR2 and PR3 branch off `sdd/initial-rails-scaffold` in parallel next.
+
 ## Phase 1: Scaffold & Tooling
 
-- [ ] 1.1 `rails new daily_todo_list -d postgresql`; commit
-- [ ] 1.2 Pin Ruby/Rails patch in `.ruby-version`/`Gemfile` from live CLI versions
-- [ ] 1.3 Add gems (devise, letter_opener, rspec-rails, simplecov, rubocop-rails, capybara); `bundle install`
-- [ ] 1.4 `rails generate rspec:install`; wire SimpleCov + Capybara in `rails_helper.rb`
-- [ ] 1.5 Add `.rubocop.yml`
-- [ ] 1.6 Configure `database.yml`; `rails db:create`
+- [x] 1.1 `rails new daily_todo_list -d postgresql`; commit — ran as `rails new . -d postgresql --skip-test --skip-bundle` (existing dir became the Rails root; `daily_todo_list` is the derived module name). Commit `f416421`.
+- [x] 1.2 Pin Ruby/Rails patch in `.ruby-version`/`Gemfile` from live CLI versions — verified live: Ruby 3.4.9, Rails 8.1.3; `rails new` pinned both automatically (`.ruby-version` → `3.4.9`, `Gemfile` → `gem "rails", "~> 8.1.3"`). No extra commit needed (already correct in `f416421`).
+- [x] 1.3 Add gems (devise, letter_opener, rspec-rails, simplecov, rubocop-rails, capybara); `bundle install` — commit `64432f9`. Swapped default `rubocop-rails-omakase` for `rubocop-rails` per design.md.
+- [x] 1.4 `rails generate rspec:install`; wire SimpleCov + Capybara in `rails_helper.rb` — commit `47dc432`. `bin/rspec` binstub added. SimpleCov gated behind `COVERAGE=true` (starts at the top of `spec_helper.rb`, before app code loads).
+- [x] 1.5 Add `.rubocop.yml` — commit `bf1bc19`. `rubocop-rails` plugin, `Style/Documentation` disabled, `Layout/LineLength` 120, spec/config blocks excluded from `Metrics/BlockLength`. `bin/rubocop -A` run once; zero offenses.
+- [x] 1.6 Configure `database.yml`; `rails db:create` — commit `1bc7297`. Generated `database.yml` worked as-is (Unix socket, Homebrew PostgreSQL 16) — no edits needed. `db:create` + `db:schema:load` (test) verified; added `spec/requests/health_spec.rb` smoke spec (`bin/rspec` green, 2/2).
 
 ## Phase 2: Devise/User [depends: 1]
 
