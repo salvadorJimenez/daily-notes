@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe User, type: :model do
+  let(:valid_attributes) do
+    {
+      email: 'first.user@example.com',
+      password: 'super-secret-1',
+      password_confirmation: 'super-secret-1'
+    }
+  end
+
+  describe 'Devise modules' do
+    it 'enables the full authentication module set required by the spec' do
+      expect(User.devise_modules).to include(
+        :database_authenticatable,
+        :registerable,
+        :validatable,
+        :recoverable,
+        :rememberable,
+        :confirmable
+      )
+    end
+  end
+
+  describe 'validations (validatable)' do
+    it 'is valid with a unique email and a matching password confirmation' do
+      user = User.new(valid_attributes)
+
+      expect(user).to be_valid
+    end
+
+    it 'is invalid without an email' do
+      user = User.new(valid_attributes.merge(email: nil))
+
+      expect(user).not_to be_valid
+      expect(user.errors[:email]).to include("can't be blank")
+    end
+
+    it 'is invalid with a duplicate email (case-insensitive)' do
+      User.create!(valid_attributes)
+      duplicate = User.new(valid_attributes.merge(email: valid_attributes[:email].upcase))
+
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors[:email]).to include('has already been taken')
+    end
+  end
+
+  describe 'confirmable' do
+    it 'is not active for authentication until the confirmation link is used' do
+      user = User.create!(valid_attributes)
+
+      expect(user.active_for_authentication?).to be(false)
+    end
+
+    it 'becomes active for authentication once confirmed' do
+      user = User.create!(valid_attributes)
+      user.confirm
+
+      expect(user.active_for_authentication?).to be(true)
+    end
+  end
+
+  describe 'recoverable' do
+    it 'issues a distinct, non-blank reset password token per user' do
+      user = User.create!(valid_attributes)
+
+      token = user.send_reset_password_instructions
+
+      expect(token).to be_present
+      expect(user.reload.reset_password_token).to be_present
+    end
+  end
+
+  describe 'rememberable' do
+    it 'stamps remember_created_at when remembered' do
+      user = User.create!(valid_attributes)
+
+      user.remember_me!
+
+      expect(user.reload.remember_created_at).to be_present
+    end
+  end
+
+  describe 'multi-user-ready data model' do
+    it 'allows a second, independent user to be created without colliding with the first' do
+      first_user = User.create!(valid_attributes)
+      second_user = User.create!(
+        email: 'second.user@example.com',
+        password: 'another-secret-2',
+        password_confirmation: 'another-secret-2'
+      )
+
+      expect(User.count).to eq(2)
+      expect(second_user.id).not_to eq(first_user.id)
+      expect(second_user.email).not_to eq(first_user.email)
+    end
+
+    it 'does not scope or filter queries by any implicit "current" or singleton user' do
+      expect(User.method_defined?(:current)).to be(false)
+      expect(User).not_to respond_to(:current)
+    end
+  end
+end

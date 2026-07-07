@@ -25,6 +25,18 @@ Style/Documentation:
 # staying readable; relax slightly instead of wrapping method chains.
 Layout/LineLength:
   Max: 120
+  Exclude:
+    # Devise's generated initializer ships commented-out example secret/pepper
+    # values well past any reasonable line length; it's generator boilerplate,
+    # not hand-written code.
+    - "config/initializers/devise.rb"
+
+# The devise_create_users migration is generator boilerplate mirroring
+# Devise's own module-by-module column layout; splitting it defeats the
+# point of keeping it easy to diff against future `rails g devise MODEL` runs.
+Metrics/MethodLength:
+  Exclude:
+    - "db/migrate/*devise_create_users.rb"
 
 # Keep spec files terse — RSpec's `describe`/`context` blocks are the unit
 # of documentation, not a signal of high complexity.
