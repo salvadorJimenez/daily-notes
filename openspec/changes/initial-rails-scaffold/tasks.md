@@ -89,6 +89,8 @@ Chain strategy: feature-branch-chain
 
 ## Phase 7: Verification [depends: 4, 6]
 
-- [ ] 7.1 `COVERAGE=true bin/rspec` — all specs green
-- [ ] 7.2 `bundle exec rubocop` — autocorrect
-- [ ] 7.3 Document setup in README
+- [x] 7.1 `COVERAGE=true bin/rspec` — all specs green — 41/41 green, SimpleCov 87.23% line coverage (41/47 lines). One flaky failure surfaced on the first run (`User.count` off-by-one) traced to a leftover `verify-runner@example.com` row left behind by PR3 verify's manual `bin/rails runner` script despite its claimed truncation; cleaned up (`TRUNCATE users RESTART IDENTITY`) and re-ran clean.
+- [x] 7.2 `bundle exec rubocop` — autocorrect — `bundle exec rubocop -A` run; 41 files inspected, 0 offenses (nothing to autocorrect, already clean from PR1-PR3).
+- [x] 7.3 Document setup in README — replaced the default Rails placeholder `README.md` with boot instructions (`bin/rails server`, requires local PostgreSQL), test instructions (`bin/rspec`, `COVERAGE=true bin/rspec`), the theme system (`theme` cookie name/values/lifetime, resolution flow, `prefers-color-scheme` fallback mechanics including the `data-theme=""` empty-vs-absent nuance), and registration-closed docs (`config.x.registration_open`, how to open it later).
+
+**PR4 delivered** (branch `sdd/initial-rails-scaffold-04-verification`, base tracker `sdd/initial-rails-scaffold` = PR3's tip `d4f9d42`): Phase 7 verification/docs, plus cleanup items surfaced by PR3's verify report — reconciled `verify-report.md`'s PR2 section (applied the original stashed report instead of the shorter reconstruction, dropped the resolved stash), corrected `design.md`'s Data Flow doc to describe the actual `data-theme=""` behavior, and cleared the stray test-DB `schema_migrations` row (version 0). All 38/38 tasks.md items now complete across PR1-PR4.
