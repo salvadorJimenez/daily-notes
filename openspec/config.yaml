@@ -1,0 +1,64 @@
+# openspec/config.yaml
+schema: spec-driven
+
+context: |
+  STACK IS PLANNED/TARGET, NOT YET SCAFFOLDED — no `rails new` has run, no code exists.
+  Tech stack (target): Ruby on Rails (latest stable), Hotwire (Turbo + Stimulus),
+  SortableJS for drag/reorder, PostgreSQL, Devise (auth from day one), RSpec (idiomatic default).
+  Architecture (target): Folder->Note->Block editor (5 MVP block types incl. JSONB table),
+  Board->Column->Task kanban as a separate domain, dark mode via CSS custom properties
+  driven by prefers-color-scheme + cookie-persisted override.
+  Source docs: docs/design-brief.md (UI/UX), Engram session #36 (architecture decisions).
+  Full architecture rationale referenced at Engram topic_key `architecture/notion-notes-app-rails`
+  — NOTE: that exact topic_key did not resolve on search at init time; decisions were
+  recovered from session summary observation #36 instead. Verify/re-save that topic_key
+  before treating it as a stable source.
+
+strict_tdd: true
+
+testing:
+  status: not_yet_scaffolded
+  planned_framework: RSpec
+  planned_layers:
+    unit: RSpec (models, POROs)
+    integration: RSpec request specs
+    system: RSpec system specs (Capybara), for Turbo/Stimulus interactions
+  coverage:
+    available: false
+    planned_tool: SimpleCov
+  quality:
+    linter:
+      available: false
+      planned_tool: RuboCop
+    type_checker:
+      available: false
+      planned_tool: none (Sorbet/RBS not assumed unless requested)
+    formatter:
+      available: false
+      planned_tool: RuboCop (autocorrect)
+
+rules:
+  proposal:
+    - Include rollback plan for risky changes
+    - Flag any proposal step that requires the initial `rails new` scaffold before proceeding
+  specs:
+    - Use Given/When/Then for scenarios
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
+  design:
+    - Include sequence diagrams for complex Hotwire (Turbo Stream) flows
+    - Document architecture decisions with rationale
+    - Cross-check against docs/design-brief.md for UI/UX fidelity
+  tasks:
+    - Group by phase, use hierarchical numbering
+    - Keep tasks completable in one session
+    - First change MUST cover project scaffold (rails new, Gemfile, Devise install, DB setup) before feature work
+  apply:
+    - Follow existing code patterns once scaffold exists; otherwise establish idiomatic Rails conventions
+    tdd: true
+    test_command: "bin/rspec"
+  verify:
+    test_command: "bin/rspec"
+    build_command: ""
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas
