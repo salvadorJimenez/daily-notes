@@ -1,5 +1,29 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: blocks
+#
+#  id         :bigint           not null, primary key
+#  block_type :integer          not null
+#  content    :jsonb            not null
+#  position   :integer          not null
+#  created_at :datetime         not null
+#  updated_at :datetime         not null
+#  note_id    :bigint           not null
+#  user_id    :bigint           not null
+#
+# Indexes
+#
+#  index_blocks_on_note_id               (note_id)
+#  index_blocks_on_note_id_and_position  (note_id,position) UNIQUE
+#  index_blocks_on_user_id               (user_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (note_id => notes.id)
+#  fk_rails_...  (user_id => users.id)
+#
 class Block < ApplicationRecord
   belongs_to :note
   belongs_to :user

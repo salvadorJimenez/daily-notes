@@ -60,6 +60,12 @@ group :development, :test do
 
   # RSpec for Rails [https://github.com/rspec/rspec-rails]
   gem 'rspec-rails'
+
+  # Adds a schema comment block above each model class definition, and
+  # keeps it in sync automatically after every migration. Rails 8 / Ruby
+  # 3.4+ compatible fork of the unmaintained `annotate` gem
+  # [https://github.com/eddyjaga/annotate_models-rails8]
+  gem 'db-annotate', require: 'annotate'
 end
 
 group :development do

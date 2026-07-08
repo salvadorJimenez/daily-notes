@@ -39,8 +39,13 @@ Metrics/MethodLength:
     - "db/migrate/*devise_create_users.rb"
 
 # Keep spec files terse — RSpec's `describe`/`context` blocks are the unit
-# of documentation, not a signal of high complexity.
+# of documentation, not a signal of high complexity. The annotate rake task
+# is `rails g annotate:install` generator boilerplate: its long
+# `Annotate.set_defaults` block mirrors the gem's own config surface and
+# splitting it defeats the point of diffing cleanly against future re-runs
+# of the generator.
 Metrics/BlockLength:
   Exclude:
     - "spec/**/*.rb"
     - "config/**/*.rb"
+    - "lib/tasks/auto_annotate_models.rake"
