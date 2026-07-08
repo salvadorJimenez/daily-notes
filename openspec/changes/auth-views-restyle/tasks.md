@@ -1,0 +1,66 @@
+# Tasks: Auth Views Restyle (Auth Card)
+
+## Review Workload Forecast
+
+| Field | Value |
+|-------|-------|
+| Estimated changed lines | ~750–1100 (5 templates + 2 partials + 6-8 icon partials + helper + auth.css + 2 Stimulus controllers + layout + 3 spec layers) |
+| 400-line budget risk | High |
+| Chained PRs recommended | Yes |
+| Suggested split | PR 1 → PR 2 → PR 3 → PR 4 |
+| Delivery strategy | ask-on-risk |
+| Chain strategy | pending |
+
+Decision needed before apply: Yes
+Chained PRs recommended: Yes
+Chain strategy: pending
+400-line budget risk: High
+
+### Suggested Work Units
+
+| Unit | Goal | Likely PR | Notes |
+|------|------|-----------|-------|
+| 1 | `icon()` helper + icon partials + `auth.css` + `_auth_card`/`_form_field` shared partials + helper unit spec | PR 1 | Foundation; no screens yet. Base: main/tracker. ~250-350 lines |
+| 2 | Login screen end-to-end: `sessions/new.html.erb` + `password_visibility_controller.js` + inline-error + visibility system/request specs | PR 2 | Proves partial machinery. Depends on PR 1. ~150-250 lines |
+| 3 | Remaining 4 screens (registrations/passwords new+edit/confirmations) + `_links.html.erb` update + system specs | PR 3 | Reuses PR 1/2 pattern. Depends on PR 1 & 2. ~200-300 lines |
+| 4 | Global theme toggle icon restyle + `theme_controller.js` additive swap + flash styling + specs | PR 4 | Depends on PR 1 only; can be sequenced or parallelized. ~100-150 lines |
+
+Orchestrator: ask user for chain strategy (stacked-to-main / feature-branch-chain / size:exception) before `sdd-apply`.
+
+## Phase 1: Foundation (icon system + shared partials)
+
+- [ ] 1.1 RED: `spec/helpers/application_helper_spec.rb` — `icon("mail")` returns inline SVG, `icon("unknown")` raises
+- [ ] 1.2 GREEN: Add `ApplicationHelper#icon(name, class:, **opts)` rendering `app/views/icons/_<name>.html.erb`
+- [ ] 1.3 Create `app/views/icons/_mail.html.erb`, `_lock.html.erb`, `_eye.html.erb`, `_eye_off.html.erb`, `_sun.html.erb`, `_moon.html.erb` (inline Lucide SVG, `stroke: currentColor`)
+- [ ] 1.4 Create `app/assets/stylesheets/auth.css` (existing `--color-*` tokens only); wire into Propshaft manifest matching `theme.css` (resolves design Open Question)
+- [ ] 1.5 Create `app/views/devise/shared/_auth_card.html.erb` (locals: `heading:`, `subtitle: nil`, `&block`)
+- [ ] 1.6 Create `app/views/devise/shared/_form_field.html.erb` (locals per design Interfaces; reads `resource.errors[attribute]` for `aria-invalid`/`aria-describedby`/inline error span)
+
+## Phase 2: Core Implementation (Login end-to-end)
+
+- [ ] 2.1 RED: `spec/system/devise/sessions_spec.rb` — Login renders Auth Card fields/copy (spec: Log In renders correct fields), no sign-up link
+- [ ] 2.2 GREEN: Create `app/views/devise/sessions/new.html.erb` using `_auth_card`/`_form_field`
+- [ ] 2.3 RED: system spec — password visibility toggle swaps type + eye/eye-off icon (spec: Toggling visibility)
+- [ ] 2.4 GREEN: Create `app/javascript/controllers/password_visibility_controller.js`; wire into `_form_field` `password_toggle` branch
+- [ ] 2.5 RED: `spec/requests/devise/sessions_spec.rb` — invalid login shows inline field error, no top summary (spec: Invalid Per-Field Validation Errors)
+- [ ] 2.6 GREEN: verify/adjust `_form_field` error branch to satisfy 2.5
+
+## Phase 3: Remaining Screens
+
+- [ ] 3.1 RED: system specs for Sign Up, Forgot Password, Reset Password, Resend Confirmation (spec Scenarios per screen; no sign-up link on the 4 non-signup screens)
+- [ ] 3.2 GREEN: Create `registrations/new.html.erb`, `passwords/new.html.erb`, `passwords/edit.html.erb`, `confirmations/new.html.erb`
+- [ ] 3.3 Modify `app/views/devise/shared/_links.html.erb` — centered, no-underline; verify spec Scenario "No sign-up link exposed"
+
+## Phase 4: Global Toggle & Flash
+
+- [ ] 4.1 RED: system spec — theme toggle icon reflects/toggles active theme and persists (spec: Icon reflects and toggles active theme)
+- [ ] 4.2 GREEN: Modify `app/javascript/controllers/theme_controller.js` additively (icon target, `connect()` sync, `toggle()` swap)
+- [ ] 4.3 GREEN: Modify `app/views/layouts/application.html.erb` — replace text toggle with `icon()` button (36x36, top-right, ghost); apply flash classes
+- [ ] 4.4 RED→GREEN: request/system spec — flash renders with Auth Card styling (spec: Flash renders in Auth Card styling)
+
+## Phase 5: Verification & Cleanup
+
+- [ ] 5.1 System spec sweep: all 5 screens render correctly under `data-theme=light` and `data-theme=dark`, no hardcoded colors (spec: Theme Token Fidelity)
+- [ ] 5.2 Run full `bin/rspec`; fix regressions
+- [ ] 5.3 Confirm no `devise:views` generator artifacts committed (design decision: hand-authored only)
+- [ ] 5.4 Update `design.md` Open Questions — mark CSS manifest wiring resolved with chosen approach
