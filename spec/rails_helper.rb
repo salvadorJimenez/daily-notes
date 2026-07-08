@@ -51,6 +51,10 @@ RSpec.configure do |config|
   # You can uncomment this line to turn off ActiveRecord support entirely.
   # config.use_active_record = false
 
+  # FactoryBot: build_stubbed/create/build/attributes_for without the
+  # `FactoryBot.` prefix. Preferred over fixtures for this project.
+  config.include FactoryBot::Syntax::Methods
+
   # RSpec Rails uses metadata to mix in different behaviours to your tests,
   # for example enabling you to call `get` and `post` in request specs. e.g.:
   #

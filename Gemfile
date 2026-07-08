@@ -77,6 +77,9 @@ group :development do
 end
 
 group :test do
+  # Test data builder, used instead of fixtures [https://github.com/thoughtbot/factory_bot_rails]
+  gem 'factory_bot_rails'
+
   # Simulates a browser for integration/system tests [https://github.com/teamcapybara/capybara]
   gem 'capybara'
 
