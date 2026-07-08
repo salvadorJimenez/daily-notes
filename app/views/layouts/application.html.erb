@@ -28,7 +28,14 @@
       <p class="flash flash-<%= type %>"><%= message %></p>
     <% end %>
 
-    <button type="button" data-controller="theme" data-action="theme#toggle">Toggle theme</button>
+    <button type="button" class="theme-toggle" data-controller="theme" data-action="theme#toggle" aria-label="Cambiar tema">
+      <span data-theme-target="sunIcon" class="<%= 'hidden' if current_theme.dark? %>">
+        <%= icon('sun', class: 'theme-toggle__icon') %>
+      </span>
+      <span data-theme-target="moonIcon" class="<%= 'hidden' unless current_theme.dark? %>">
+        <%= icon('moon', class: 'theme-toggle__icon') %>
+      </span>
+    </button>
 
     <%= yield %>
   </body>

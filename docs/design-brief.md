@@ -99,11 +99,14 @@ App
 - **Root frame**: `App Shell`, 1440×900, horizontal layout.
 - **Sections**:
   1. `Sidebar` — vertical, ~260px, surface background, right border. Contains:
-     - App/workspace name at top
-     - "NOTAS" overline label + list of folder rows (icon `folder` + name + chevron); one folder expanded showing 2 nested note rows (icon `sticky-note`, indented)
-     - "TABLEROS" overline label + list of board rows (icon `square-kanban` + name)
-     - Bottom: user row (icon `circle-user-round` + name), pinned to bottom
+     - App/workspace name at top (fixed height)
+     - A flexible middle region (fills remaining height between the workspace name and the pinned user row) split into exactly two independent, **collapsible, height-capped** regions:
+       - `NOTAS` region — overline label + `chevron-down`/`chevron-right` collapse toggle (same chevron affordance already used on individual folder rows, now also on the section header itself) + the folder/note list. **Capped at `max-height: 50%`** of the flexible middle region, with its own `overflow-y: auto` — once content exceeds the cap, it scrolls internally rather than pushing `TABLEROS` down or off-screen. Collapsed state shows only the header row.
+       - `TABLEROS` region — identical pattern: overline label + collapse chevron + board list, independently capped at `max-height: 50%`, independent scroll.
+     - **Implementation: CSS Grid, not flex-grow or a static `max-height`**. The middle region is `display: grid; grid-template-rows: 1fr 1fr;` when both sections are expanded — this gives an exact, content-independent 50/50 split (satisfies "never more than half" trivially, since 1fr+1fr = 100% split evenly), with each row's own `overflow-y: auto; min-height: 0` for internal scroll. When either section is collapsed (a `.collapsed` class toggled by the existing Stimulus controller, same one driving the row's chevron), the grid template swaps via a CSS `:has()` selector — `.sidebar-middle:has(.notas.collapsed) { grid-template-rows: auto 1fr; }` (NOTAS shrinks to just its header, TABLEROS expands to fill the freed space) and the mirror rule for TABLEROS collapsed; both collapsed → `grid-template-rows: auto auto`. This needs **no JS height recalculation** — Stimulus only toggles the `.collapsed` class, the grid reacts on its own. (Earlier draft of this section proposed a static `max-height: 50%` with no reflow when collapsed — corrected after review: a collapsed section should free its space for its sibling, which a static percentage cap cannot express, but a `:has()`-driven grid template can.)
+     - Bottom: user row (icon `circle-user-round` + name), pinned to bottom, fixed height, outside the flexible middle region.
   2. `Main Panel (placeholder)` — fill remaining width, empty/neutral background, can reuse Screen 2's content when composing the real app, but for this frame keep it a simple placeholder panel with a centered "Select a note or board" empty state.
+- **Documented states** (see Screen 10 for the mocked-up variants): NOTAS with enough folders to hit its 50% row and show its internal scrollbar/cutoff; NOTAS collapsed with TABLEROS visibly expanded to fill the freed space (not a fixed 50% anymore in this state).
 
 ### Screen 2 — Note Editor
 - **Root frame**: `Note Editor`, 900×0 (auto-height), vertical layout, padding 32/36.
@@ -134,6 +137,60 @@ App
   2. `Form` — Name field (labeled input look, inset background), Description field (labeled textarea look, taller inset background, 3-4 lines tall), Column field: a dropdown/select control listing the board's current columns (not a fixed segmented control, since columns are user-defined) with a chevron-down icon, showing the task's current column selected.
   3. `Footer` — right-aligned "Guardar" primary button (accent background, white text, 8px radius) + "Cancelar" secondary/ghost button.
 
+### Screen 5 — Log In
+- **Root frame**: `Log In`, 1440×900, `background` fill, content centered (both axes) — this and every auth screen below reuse the shared **Auth Card** component (see §9), no Sidebar/App Shell chrome.
+- **Auth Card contents**: workspace wordmark (small, top of card) → heading "Iniciar sesión" (Title 1) → Email field (leading `mail` icon) → Password field (leading `lock` icon, trailing `eye`/`eye-off` toggle icon) → "Recordarme" checkbox row (reuses the `square`/`square-check-big` checkbox pattern from Screen 2) → primary button "Iniciar sesión" (full card width) → secondary links, centered, stacked with 8px gap: "¿Olvidaste tu contraseña?" and "¿No recibiste las instrucciones de confirmación?" (both `accent`-colored text, no underline, hover underlines).
+- No "Crear cuenta" link here — registration stays closed/unlinked per the `initial-rails-scaffold` decision; this screen must not imply public sign-up is available.
+- Top-right of the viewport (outside the card): the **Theme Toggle** icon button (see §9) — replaces the raw "Toggle theme" text button from the current unstyled scaffold.
+
+### Screen 6 — Sign Up
+- **Root frame**: `Sign Up`, 1440×900, same centered Auth Card layout as Screen 5.
+- **Auth Card contents**: wordmark → heading "Crear cuenta" (Title 1) → Email field (`mail` icon) → Password field (`lock` icon, show/hide toggle) → Confirm Password field (`lock` icon, show/hide toggle) → primary button "Crear cuenta" (full width) → single centered link back: "¿Ya tenés cuenta? Iniciar sesión".
+- **Note**: designed for completeness even though the route is currently unlinked/closed (per proposal — the model stays multi-user-ready). Use when registration is reopened or accessed directly.
+
+### Screen 7 — Forgot Password
+- **Root frame**: `Forgot Password`, 1440×900, same centered Auth Card layout.
+- **Auth Card contents**: wordmark → heading "¿Olvidaste tu contraseña?" (Title 1) → subtitle "Te enviaremos instrucciones para restablecerla." (Body, `secondary` color) → Email field (`mail` icon) → primary button "Enviar instrucciones" (full width) → single centered link back: "Iniciar sesión".
+
+### Screen 8 — Reset Password
+- **Root frame**: `Reset Password`, 1440×900, same centered Auth Card layout. Reached via the emailed reset link (carries a token, not user-entered — no token field shown in the UI).
+- **Auth Card contents**: wordmark → heading "Restablecer contraseña" (Title 1) → New Password field (`lock` icon, show/hide toggle) → Confirm New Password field (`lock` icon, show/hide toggle) → primary button "Cambiar contraseña" (full width) → single centered link back: "Iniciar sesión".
+
+### Screen 9 — Resend Confirmation Instructions
+- **Root frame**: `Resend Confirmation`, 1440×900, same centered Auth Card layout.
+- **Auth Card contents**: wordmark → heading "Reenviar instrucciones de confirmación" (Title 1) → subtitle "Te reenviaremos el email para confirmar tu cuenta." (Body, `secondary`) → Email field (`mail` icon) → primary button "Reenviar instrucciones" (full width) → secondary links, centered, stacked: "Iniciar sesión" and "¿Olvidaste tu contraseña?".
+
+### Screen 10 — Sidebar Interaction States
+- **Root frame**: `Sidebar Interaction States`, 900×0, vertical layout, padding 32 — a documentation-style frame (not a real app screen) showing the sidebar row states from §8 side by side, since a static mockup can't show hover/focus interactively.
+- **Sections** (each a labeled row-group, small caption above each example):
+  1. `Folder row — default` — collapsed folder row, no hover.
+  2. `Folder row — hover` — same row, showing the two on-hover icons: leading `plus` ("agregar nota") + trailing `more-horizontal` (context menu), both `tertiary` color.
+  3. `Folder row — creating/renaming` — the row's label replaced by an active inline text input (`inset` background, `accent` focus border, cursor caret), placeholder "Nueva carpeta".
+  4. `Board row — hover` — same on-hover pattern as Folder (`plus` + `more-horizontal`), board icon leading.
+  5. `Context Menu — open` — reuses the existing Context Menu popover component, anchored under a Folder row's `more-horizontal` icon, "Renombrar"/"Eliminar" options visible.
+  6. `NOTAS region — at its 50% row, overflowing` — a `NOTAS` section mock (~200px tall box representing its `1fr` grid-row height when both sections are expanded) containing enough folder rows that the last one is visibly cut off at the box edge, plus a thin scroll-indicator affordance (slim `border`/`tertiary`-colored vertical bar along the right edge) — demonstrates the internal `overflow-y: auto` behavior concretely.
+  7. `NOTAS region — collapsed, TABLEROS expanded` — the `NOTAS` header row only (label + `chevron-right`, rotated from the expanded `chevron-down`), no folder rows beneath it; directly below it, the `TABLEROS` region shown taller than its normal 50% split — visibly expanded to occupy the freed space, with a caption note "TABLEROS ocupa el espacio libre cuando NOTAS está colapsada (CSS Grid `:has()`, sin recálculo de alturas por JS)" to make the reflow behavior visually explicit.
+
+### Screen 11 — Delete Confirmation Dialog (cascade variant)
+- **Root frame**: `Delete Confirmation Dialog — Cascade`, 480×0, same shell as the existing Delete Confirmation Dialog (Screen from §8: warning icon, title, Cancelar/Eliminar buttons).
+- Body copy example: "¿Eliminar 'Trabajo'?" title, body "Esta acción también eliminará sus 3 notas. No se puede deshacer." — demonstrates the contents-aware copy variant (vs. the existing dialog's plain leaf-item copy) so both states are documented as concrete mockups, not just spec text.
+
+## 9. Shared auth components
+
+### Auth Card
+Centered card, max-width 420px, `surface` background, `border` 1px, 12px radius, subtle shadow (same modal treatment as Screen 4's Task Detail) — padding 32px. Vertical stack, gap 20px between field groups, gap 12px between a field's label/input/error-text trio.
+
+**Field pattern** (Email/Password/etc.): label (Label scale, `text` color) above an input with `inset` background, `border` 1px, 8px radius, leading icon (16px, `tertiary` color) inset-left, 44-48px tall. Focus state: `border` → `accent`. Password fields add a trailing `eye`/`eye-off` icon button (toggles visibility, purely client-side).
+
+**Validation error state** (all fields): invalid field gets `error`-colored border instead of `border`/`accent`, plus a small helper text line below the field in `error` color (Caption scale) with the specific message (e.g. "Email inválido", "La contraseña es muy corta") — replaces Devise's default unstyled red-bullet error list at the top of the form. Do not stack a separate error-summary block above the form; errors live inline, next to their field.
+
+**Primary button**: full card width, `accent` background, `onAccent` text, 8px radius, 48px tall — same token pattern as Screen 4's "Guardar".
+
+**Secondary links row**: Body/Caption scale, `accent` colored text, centered, no underline by default (matches the rest of the app's link styling more than the current scaffold's default blue-underlined Rails links).
+
+### Theme Toggle (icon button)
+A small ghost icon button — `sun` icon in light mode / `moon` icon in dark mode (swaps on click, matches the already-implemented Stimulus toggle behavior), 36×36px, `tertiary` icon color, `surface` background on hover, no border. Replaces the current raw "Toggle theme" text button visible in the unstyled scaffold screenshots. Position: top-right corner, 24px inset, on every screen (auth screens today; the App Shell should adopt the same treatment in a follow-up pass since it currently has no toggle placement defined).
+
 ## 6. Reusable components (name consistently across screens for future codegen)
 
 | Component | Used in |
@@ -142,9 +199,15 @@ App
 | Block row (drag handle + content) | Screen 2 |
 | Task card | Screens 3 |
 | Column dropdown/select | Screen 4 |
-| Primary/secondary button | Screen 4 |
+| Primary/secondary button | Screen 4, Screens 5-9 |
 | Context menu popover (Renombrar/Eliminar) | Screen 1 (note/board rows), Screen 3 (task cards) |
 | Delete confirmation dialog | Generic — Note, Task, Board, Folder |
+| Auth Card | Screens 5-9 (Log In, Sign Up, Forgot/Reset Password, Resend Confirmation) |
+| Form field (label + icon input + inline error) | Screen 4, Screens 5-9 |
+| Theme Toggle icon button | Screens 5-9 today; App Shell in a future pass |
+| Sidebar row hover affordances (`plus`/`more-horizontal`) | Screen 1 (App Shell), documented in Screen 10 |
+| Inline create/rename text input | Screen 10 — Folder/Board rows; generalizes the existing note-creation inline pattern |
+| Delete Confirmation Dialog — cascade copy variant | Screen 11 |
 
 ## 7. Implementation workflow (OpenPencil MCP)
 
@@ -155,14 +218,18 @@ For each screen: `design_skeleton` (root + sections, with the style guide above)
 Applies uniformly to **Notes** and **Tasks** (and generalizes to Boards/Folders).
 
 ### Creating
-- **Note**: a `plus` affordance next to the "NOTAS" label (same ghost/dashed visual language as "Agregar bloque"/"Agregar columna") creates a blank note titled "Sin título" and opens it directly in the Note Editor — no separate modal, matches Notion.
+- **Folder**: a `plus` affordance next to the "NOTAS" label (ghost/dashed visual language, same as "Agregar bloque"/"Agregar columna") inserts a new folder row in-place with an active inline text input (placeholder "Nueva carpeta"). Enter confirms the name (empty → falls back to "Sin título", same convention as notes); the folder appears collapsed and empty in the list — no modal.
+- **Board**: same pattern, `plus` next to "TABLEROS" — inline text input row (placeholder "Nuevo tablero"), Enter confirms (empty → "Tablero sin título"). A newly created board is seeded with the 3 starter columns (To Do / In Progress / Done) rather than zero columns — gives the user something to drop a card into immediately; all 3 remain fully rename/reorder/delete-able like any other column, per the unlimited-columns decision. Seeding, not a hard default: the user can empty the board down to zero columns if they want.
+- **Note**: within an expanded Folder, a `plus` icon appears **on-hover** on the Folder's own row (leading position, before the `more-horizontal` menu icon) — clicking it creates a blank note titled "Sin título" *inside that folder* and opens it directly in the Note Editor. (Corrects the prior draft of this section, which placed note-creation at the "NOTAS" section header — notes must belong to a folder per the data model, `Folder has_many :notes`, so creation is scoped to a specific folder row, not the section as a whole.)
 - **Task**: a "+ Agregar tarjeta" ghost control at the bottom of each kanban column expands into an inline single-line name input. Enter creates the card (name only, empty description) appended to that column — no modal required for the fast path.
 
 ### Editing
 - **Note**: the Note Editor screen (Screen 2) IS the edit surface — no distinct "edit mode", content is directly editable inline.
 - **Task**: clicking a card opens the existing Task Detail modal (Screen 4), pre-filled with its current name/description/column.
+- **Folder/Board name**: "Renombrar" from the row's Context Menu (see Deleting below) turns the row's label into the same inline text input used at creation — no modal, consistent affordance for naming and renaming.
 
 ### Deleting
-- Note rows (sidebar) and task cards (kanban) get a `more-horizontal` icon, visible on hover, opening a small **Context Menu** popover: "Renombrar" (icon `edit`) and "Eliminar" (icon `trash`, error-red text — destructive action styled distinctly).
-- "Eliminar" opens a generic **Delete Confirmation Dialog** (reusable for Note/Task/Board/Folder): warning icon, "¿Eliminar '{name}'?" title, "Esta acción no se puede deshacer." body copy, Cancelar (ghost) + Eliminar (destructive, error-red fill) buttons.
+- Note rows, Folder rows, Board rows (sidebar) and task cards (kanban) all get a `more-horizontal` icon, visible on hover, opening a small **Context Menu** popover: "Renombrar" (icon `edit`) and "Eliminar" (icon `trash`, error-red text — destructive action styled distinctly).
+- "Eliminar" opens a generic **Delete Confirmation Dialog** (reusable for Note/Task/Board/Folder): warning icon, "¿Eliminar '{name}'?" title, Cancelar (ghost) + Eliminar (destructive, error-red fill) buttons.
+- **Body copy is contents-aware, not one-size-fits-all**: a leaf item (Note, Task) with nothing nested inside it uses "Esta acción no se puede deshacer." A container with children (Folder with N notes, Board with N tasks) uses "Esta acción también eliminará sus {N} notas/tareas. No se puede deshacer." — the cascade must be stated explicitly, not hidden behind a generic warning. An empty Folder/Board (0 children) uses the plain leaf-item copy.
 - The Task Detail modal (Screen 4) also gets a persistent "Eliminar tarea" destructive link in its footer, far-left (`justifyContent: space_between` against the Cancelar/Guardar pair), for deleting without leaving the edit flow.

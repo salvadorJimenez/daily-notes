@@ -19,8 +19,8 @@ RSpec.describe 'Theme toggle', type: :system do
   def login_as(user, password)
     visit new_user_session_path
     fill_in 'Email', with: user.email
-    fill_in 'Password', with: password
-    click_button 'Log in'
+    fill_in 'Contraseña', with: password
+    click_button 'Iniciar sesión'
   end
 
   def emulate_prefers_color_scheme(scheme)
@@ -41,7 +41,7 @@ RSpec.describe 'Theme toggle', type: :system do
   end
 
   it 'writes a theme=dark cookie (1yr, SameSite=Lax) and reflects it immediately' do
-    click_button 'Toggle theme'
+    find('.theme-toggle').click
 
     expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
     expect(theme_cookie).not_to be_nil
@@ -50,7 +50,7 @@ RSpec.describe 'Theme toggle', type: :system do
   end
 
   it 'persists the toggled theme across a reload' do
-    click_button 'Toggle theme'
+    find('.theme-toggle').click
 
     visit current_path
 
@@ -58,11 +58,23 @@ RSpec.describe 'Theme toggle', type: :system do
   end
 
   it 'toggles back to light on a second activation' do
-    click_button 'Toggle theme'
-    click_button 'Toggle theme'
+    find('.theme-toggle').click
+    find('.theme-toggle').click
 
     expect(page).to have_selector('html[data-theme="light"]', visible: :all)
     expect(theme_cookie[:value]).to eq('light')
+  end
+
+  it 'shows the sun icon in light mode and swaps to the moon icon on toggle' do
+    expect(page).to have_selector('[data-theme-target="sunIcon"]:not(.hidden)', visible: :all)
+    expect(page).to have_selector('[data-theme-target="moonIcon"].hidden', visible: :all)
+
+    find('.theme-toggle').click
+
+    expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
+    expect(page).to have_selector('[data-theme-target="sunIcon"].hidden', visible: :all)
+    expect(page).to have_selector('[data-theme-target="moonIcon"]:not(.hidden)', visible: :all)
+    expect(theme_cookie[:value]).to eq('dark')
   end
 
   it 'honors prefers-color-scheme when no cookie has been set' do

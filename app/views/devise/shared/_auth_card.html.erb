@@ -1,0 +1,20 @@
+<%#
+  Auth Card shell (design-brief §9). Rendered as a partial *layout* so
+  callers pass their fields as the block body: render with
+  layout: "devise/shared/auth_card" and locals { heading:, subtitle: }
+  wrapping a do/end block that yields the fields as the card content.
+
+  Locals: heading: (required), subtitle: (optional, nil by default).
+%>
+<div class="auth-screen">
+  <div class="auth-card">
+    <p class="auth-card__wordmark">Daily Todo List</p>
+    <h1 class="auth-card__heading"><%= heading %></h1>
+    <% if local_assigns[:subtitle].present? %>
+      <p class="auth-card__subtitle"><%= subtitle %></p>
+    <% end %>
+    <div class="auth-card__body">
+      <%= yield %>
+    </div>
+  </div>
+</div>

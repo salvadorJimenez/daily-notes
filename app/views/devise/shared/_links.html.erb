@@ -1,16 +1,34 @@
 <%# Overrides Devise's default shared/_links partial: the "Sign up" link is
     intentionally omitted everywhere. Registration is wired at the model,
     route, and controller level (see Users::RegistrationsController) but is
-    not publicly reachable in this slice — no UI affordance may link to it. %>
+    not publicly reachable in this slice — no UI affordance may link to it.
 
-<%- if controller_name != 'sessions' %>
-  <p><%= link_to 'Log in', new_session_path(resource_name) %></p>
+    Spanish copy verbatim from docs/design-brief.md §5. Centered/no-underline
+    layout styling (design-brief §9 "Secondary links row") is applied via the
+    `.auth-links` wrapper the caller renders around this partial — every
+    screen wraps `render 'devise/shared/links'` in `<div class="auth-links">`
+    (see app/views/devise/sessions/new.html.erb and the other 4 screens).
+
+    Per-screen link SET is controller-specific and matches design-brief §5's
+    exact per-screen list (spec.md scenarios), not a single generic set:
+      - sessions (Log In):        forgot-password + resend-confirmation
+      - registrations (Sign Up):  a single "¿Ya tenés cuenta? Iniciar sesión"
+                                   link back to login, wording differs from
+                                   the plain "Iniciar sesión" used elsewhere
+      - passwords (Forgot/Reset):  a single "Iniciar sesión" link
+      - confirmations (Resend):    "Iniciar sesión" + forgot-password %>
+
+<%- if controller_name == 'registrations' %>
+  <p><%= link_to '¿Ya tenés cuenta? Iniciar sesión', new_session_path(resource_name) %></p>
+<% elsif controller_name != 'sessions' %>
+  <p><%= link_to 'Iniciar sesión', new_session_path(resource_name) %></p>
 <% end %>
 
 <%- if devise_mapping.recoverable? && controller_name != 'passwords' && controller_name != 'registrations' %>
-  <p><%= link_to 'Forgot your password?', new_password_path(resource_name) %></p>
+  <p><%= link_to '¿Olvidaste tu contraseña?', new_password_path(resource_name) %></p>
 <% end %>
 
-<%- if devise_mapping.confirmable? && controller_name != 'confirmations' %>
-  <p><%= link_to "Didn't receive confirmation instructions?", new_confirmation_path(resource_name) %></p>
+<%- if devise_mapping.confirmable? && controller_name != 'confirmations' && controller_name != 'passwords' &&
+      controller_name != 'registrations' %>
+  <p><%= link_to '¿No recibiste las instrucciones de confirmación?', new_confirmation_path(resource_name) %></p>
 <% end %>

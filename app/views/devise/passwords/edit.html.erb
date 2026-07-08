@@ -1,0 +1,24 @@
+<%#
+  Reset Password screen (design-brief §5 Screen 8). Reached via the emailed
+  reset link, which carries a token, not user-entered — the token travels as
+  a hidden field only, no visible token input in the UI.
+%>
+<%= render layout: 'devise/shared/auth_card', locals: { heading: 'Restablecer contraseña' } do %>
+  <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :put }) do |f| %>
+    <%= f.hidden_field :reset_password_token %>
+
+    <%= render 'devise/shared/form_field', form: f, attribute: :password, type: :password_field,
+               icon: 'lock', label: 'Nueva contraseña', resource: resource, autocomplete: 'new-password',
+               password_toggle: true %>
+
+    <%= render 'devise/shared/form_field', form: f, attribute: :password_confirmation, type: :password_field,
+               icon: 'lock', label: 'Confirmar nueva contraseña', resource: resource, autocomplete: 'new-password',
+               password_toggle: true %>
+
+    <%= f.submit 'Cambiar contraseña', class: 'auth-button' %>
+  <% end %>
+
+  <div class="auth-links">
+    <%= render 'devise/shared/links' %>
+  </div>
+<% end %>

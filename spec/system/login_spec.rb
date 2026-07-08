@@ -15,8 +15,8 @@ RSpec.describe 'Login flow', type: :system do
     expect(page).to have_current_path(new_user_session_path)
 
     fill_in 'Email', with: user.email
-    fill_in 'Password', with: password
-    click_button 'Log in'
+    fill_in 'Contraseña', with: password
+    click_button 'Iniciar sesión'
 
     expect(page).to have_current_path(root_path)
     expect(page).to have_content('Sesión iniciada')
