@@ -77,20 +77,22 @@ Single Table Inheritance, and `Block` is not an STI hierarchy.
 
 ### Requirement: Block content shape by type
 
-A Block's `content` MUST be stored as JSONB. For `type = table`, `content`
-MUST conform to a fixed shape of `rows` (array) × `columns` (array), each
-cell holding plain text. For all other types, `content` MUST hold plain
-text (or, for `checklist`/`bulleted_list`, a plain-text array of items).
+A Block's `content` MUST be stored as JSONB. For `block_type = table`,
+`content` MUST conform to `{ "columns" => [String, ...], "rows" => [[String,
+...], ...] }` — every row's length MUST match the `columns` length, and
+every cell MUST be plain text. For all other types, `content` MUST hold
+plain text (`{ "text" => "..." }`), or, for `checklist`/`bulleted_list`, a
+plain-text array of items.
 
 #### Scenario: Table block content matches fixed shape
 
-- GIVEN a Block with `type = table` and `content = { rows: 2, columns: 3, cells: [...] }`
+- GIVEN a Block with `block_type = table` and `content = { "columns" => ["A", "B"], "rows" => [["a1", "b1"]] }`
 - WHEN it is validated
-- THEN validation passes because `content` matches the rows/columns/cells shape
+- THEN validation passes because every row's length matches `columns` and every cell is a String
 
-#### Scenario: Table block content missing rows/columns is invalid
+#### Scenario: Table block content missing columns/rows is invalid
 
-- GIVEN a Block with `type = table` and `content = { cells: [...] }` (no `rows`/`columns`)
+- GIVEN a Block with `block_type = table` and `content = {}` (no `columns`/`rows`)
 - WHEN it is validated
 - THEN validation fails on `content` shape
 
