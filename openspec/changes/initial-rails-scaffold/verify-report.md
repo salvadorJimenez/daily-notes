@@ -343,3 +343,149 @@ All 12 PR3 tasks complete and correct, 41/41 tests green across 2 independent se
 ## Overall verdict (cumulative PR1+PR2+PR3): PASS WITH WARNINGS
 
 33/38 total tasks.md items complete (Phases 1-6). Phase 7 (7.1-7.3) remains, correctly deferred to PR4. No CRITICAL issues across any of the three PRs. Full detail for all three PRs: Engram `sdd/initial-rails-scaffold/verify-report` (id #51, source of truth — includes PR1+PR2+PR3 in one record).
+
+---
+
+# Verification Report: initial-rails-scaffold (PR4 scope — Phase 7: Coverage, RuboCop, README, PR3-surfaced cleanup) — FINAL, WHOLE-CHANGE VERIFICATION
+
+**Scope verified**: `sdd/initial-rails-scaffold-04-verification` (commits `287bc79`, `627729a`), branched off tracker at PR3's tip (`d4f9d42`). Fast-forward merged into tracker (tracker HEAD now `627729a`). **This is the final PR in the chain — this report also carries the whole-change (PR1+PR2+PR3+PR4) cumulative verdict.**
+**Mode**: Strict TDD (Phase 7 is verification/tooling/docs — no new production branching logic, no new RED/GREEN cycles required)
+
+## Git State Verification
+- `git log -1` → HEAD `627729a`, working tree clean, `git stash list` empty.
+- `git branch --contains 627729a` → both `sdd/initial-rails-scaffold` (tracker) and `sdd/initial-rails-scaffold-04-verification` contain it — fast-forward merge confirmed real, not just claimed.
+- `git log --oneline main..sdd/initial-rails-scaffold` → 16 clean, readable, conventionally-scoped commits (`f416421`..`627729a`), one logical unit per commit, no merge-noise or fixup commits. Chain history is coherent.
+
+## Completeness
+| Metric | Value |
+|--------|-------|
+| Phase 7 tasks total | 3 |
+| Phase 7 tasks complete | 3 |
+| **Actual total tasks.md checkbox count (all phases, recounted)** | **35** |
+| Tasks.md/apply-progress self-reported total | "38/38" (repeated across tasks.md prose, apply-progress, and the PR1-3 verify record) |
+| Unchecked tasks found | 0 |
+
+**Discrepancy found**: `rg -c '\[x\]' tasks.md` = 35, `rg -c '\[ \]' tasks.md` = 0. Recounting by phase (1: 6, 2: 5, 3: 5, 4: 5, 5: 6, 6: 5, 7: 3) also totals **35**, not 38. Every prior artifact (tasks.md's own closing note, apply-progress #50, verify-report #51) states "38/38 tasks.md items complete" — this figure has been wrong since at least PR3 and was carried forward uncorrected through PR4. **Not a completion defect** (all 35 real tasks are checked, zero unchecked boxes exist), but a persistent factual inaccuracy in the self-reported metric. Flagged as **WARNING**.
+
+## Task-by-Task PASS/FAIL (PR4, Phase 7)
+| Task | Verdict | Evidence |
+|---|---|---|
+| 7.1 `COVERAGE=true bin/rspec` | PASS | Live re-run: 41/41 green, SimpleCov 87.23% (41/47 lines) — exact match to the reported figure |
+| 7.2 `bundle exec rubocop` autocorrect | PASS | Live re-run: 41 files inspected, 0 offenses |
+| 7.3 README | PASS | `README.md` read in full; every claim cross-checked against live code (see below) — accurate |
+
+**Result**: 3/3 PR4 tasks PASS.
+
+## Build & Tests Execution (live re-run, fresh — this session)
+```text
+$ bin/rspec
+.........................................
+41 examples, 0 failures
+
+$ bundle exec rubocop
+Inspecting 41 files
+.........................................
+41 files inspected, no offenses detected
+
+$ COVERAGE=true bin/rspec   (coverage/ dir removed first to force a clean report)
+.........................................
+41 examples, 0 failures
+Coverage report generated for RSpec to .../coverage.
+Line Coverage: 87.23% (41 / 47)
+```
+Test count cross-checked independently: summing `it`/`scenario` blocks across all 9 spec files (10+1+2+1+2+11+4+5+5) = **41**, matching the runtime result exactly. No coverage threshold gate configured (none planned in design.md/tasks.md) — 87.23% is informational.
+
+## Cleanup Claims Verification (independent, not trusted from apply-progress)
+| Claim | Verified | Evidence |
+|---|---|---|
+| `git stash list` empty | ✅ PASS | Ran fresh: zero output, repo-wide |
+| Stray `schema_migrations` version-0 row removed | ✅ PASS | `bin/rails db:migrate:status RAILS_ENV=test` shows only `20260707223501 Devise create users`, `up` — no stray row |
+| Working tree clean | ✅ PASS | `git status --short` — no output |
+| README accurately documents boot/test/theming/registration | ✅ PASS | See detailed cross-check below |
+
+### README accuracy cross-check (line-by-line against live code)
+- **Boot**: `bin/rails server`, `bin/rails db:create`/`db:migrate` — matches `config/database.yml` (Unix-socket local Postgres, no extra config needed, confirmed working all session).
+- **Auth guard**: "Unauthenticated visits to any page redirect to sign-in... Devise's own controllers... are naturally exempt" — confirmed live in `app/controllers/application_controller.rb`: `before_action :authenticate_user!`, no `except:`.
+- **Tests**: `bin/rspec`, `COVERAGE=true bin/rspec` (writes to `coverage/`), `bundle exec rubocop`, headless-Chrome requirement for system specs (`driven_by(:selenium_chrome_headless)`) — all confirmed accurate by direct execution this session.
+- **Theme system**: cookie name `theme`, values `dark`/`light` (anything else treated as unset), 1yr/`path=/`/`SameSite=Lax` — confirmed against `app/models/theming/preference.rb` (`ALLOWED_VALUES = %w[light dark]`) and `app/javascript/controllers/theme_controller.js` (cookie-write string). Resolution flow description (`Themeable#set_theme` → `Theming::Preference` → layout renders `data-theme="<%= current_theme.value %>"` → empty string when nil, not omitted) matches `app/controllers/concerns/themeable.rb` and `app/views/layouts/application.html.erb` line-for-line, including the `data-theme=""` nuance PR3 flagged.
+- **Registration**: "`config.x.registration_open = false`... flip to `true`, no other code changes required" — **confirmed real**: `config/application.rb:48` sets `config.x.registration_open = false`; `app/controllers/users/registrations_controller.rb`'s `ensure_registration_open!` reads exactly that flag. README's claim is accurate, not aspirational.
+
+**All README claims verified true against actual current code — no drift found.**
+
+## Cross-Capability Integration Check (both specs, current final merged state)
+
+### `Themeable` runs on every request, not just authenticated pages
+`ApplicationController` has `include Themeable` (registers `before_action :set_theme`) *before* `before_action :authenticate_user!` in file order; Devise's default `parent_controller` is `ApplicationController` (uninstantiated/commented in `config/initializers/devise.rb`, meaning the gem default applies) — so Devise's own controllers (sessions/registrations) also get `Themeable` included. Confirmed directly: `spec/requests/theme_rendering_spec.rb` exercises theme rendering **after signing in** (`post user_session_path` in a `before` block, then `get root_path`), proving `Themeable` + `authenticate_user!` compose correctly post-merge on an authenticated page. No conflict, no ordering bug.
+
+### Registration guard still works after all 4 PRs
+`spec/requests/users/registrations_spec.rb` (2 examples, both passing live this session) confirms `GET/POST /users/sign_up` redirect to sign-in and create zero accounts. `app/controllers/users/registrations_controller.rb` and `config/application.rb`'s `config.x.registration_open = false` are unchanged since PR2 — `git log -p` shows no PR3/PR4 commit touches either file. Guard integrity confirmed post-merge.
+
+### user-auth spec compliance (`specs/user-auth/spec.md`, 8 scenarios) — re-verified against final merged state
+| Requirement | Scenario | Test | Result |
+|---|---|---|---|
+| Sign-up wired but unlinked | Route exists, unlinked | `registration_link_spec.rb` | ✅ COMPLIANT |
+| Sign-up wired but unlinked | Direct nav rejected | `registrations_spec.rb` (2 examples) | ✅ COMPLIANT |
+| Log in | Successful login | `sessions_spec.rb` + `login_spec.rb` | ✅ COMPLIANT |
+| Log out | Successful logout | `sessions_spec.rb` + `login_spec.rb` | ✅ COMPLIANT |
+| Session persistence | Survives reload | `sessions_spec.rb` | ✅ COMPLIANT |
+| Failed-login | Wrong password | `sessions_spec.rb` | ✅ COMPLIANT |
+| Failed-login | Unregistered email | `sessions_spec.rb` | ✅ COMPLIANT |
+| Multi-user-ready | Two independent accounts | `user_spec.rb` | ✅ COMPLIANT |
+
+**8/8 COMPLIANT** — unchanged from PR2's verdict, unaffected by PR3/PR4 (confirmed via diff inspection, zero auth-file changes in PR3/PR4 except additive `include Themeable`).
+
+### theming spec compliance (`specs/theming/spec.md`, 7 scenarios) — re-verified against final merged state
+Unchanged from PR3's matrix (5/7 COMPLIANT, 2/7 PARTIAL — both under "All 14 tokens defined," static-inspection-only for 13 of 14 tokens, only `--color-background` has runtime computed-style assertion). PR4 added zero theming code; `theme.css`, `theme_controller.js`, `theming/preference.rb`, `themeable.rb` all byte-identical to PR3's tip (confirmed via `git diff d4f9d42 627729a -- app/` — empty, no app/ changes in PR4 at all). **7/7 scenarios' status carries forward unchanged**: 5 COMPLIANT, 2 PARTIAL (non-blocking, documented CSS-testability limitation).
+
+## design.md Open Questions — explicit resolution check
+`design.md`'s "Open Questions" section reads: `- [ ] None blocking. Exact Ruby/Rails patches resolved at apply time from live CLI and frozen in Gemfile.lock.` The checkbox is unchecked (`[ ]`) but the prose explicitly states there is nothing blocking, and the one item it names (exact Ruby/Rails patch versions) was in fact resolved at apply time — confirmed live this session: `.ruby-version` = `3.4.9`, `Gemfile` pins `~> 8.1.3`, `Gemfile.lock` resolved `rails (8.1.3)`. **No actually-open question remains.** The unchecked checkbox is a cosmetic formatting inconsistency (should read `[x]` given the content says "None blocking"), not a real unresolved item. Flagged as **SUGGESTION** only.
+
+## Full-Chain Diff Coherence
+```text
+$ git diff --stat main sdd/initial-rails-scaffold
+108 files changed, 4418 insertions(+), 42 deletions(-)
+
+$ git diff --stat d4f9d42 627729a   (PR4's own diff)
+4 files changed, 356 insertions(+), 18 deletions(-)   [374 total, within 400-line budget]
+```
+16-commit history (`f416421`..`627729a`) is linear, conventionally scoped (`feat(scaffold)`, `build:`, `test:`, `chore:`, `feat(auth)`, `feat(theming)`, `docs:`, `docs(sdd)`), no fixup/merge-noise commits, one logical change per commit. Coherent and reviewable end-to-end.
+
+## TDD Compliance (PR4)
+No new production branching logic was introduced in Phase 7 (coverage run, lint pass, README, doc corrections, one direct DB `DELETE`). The existing 41-example suite is the safety net; strict RED/GREEN cycles do not apply to a docs/verification-only phase. This is a documented, reasonable exemption (matches PR1's Phase-1-boilerplate exemption pattern), not a protocol violation.
+
+## Assertion Quality Audit (PR4)
+Zero new test files. No new assertions to audit. Prior audits (PR1/PR2/PR3, all "no issues found") stand unchanged since no test file was modified in PR4 (`git diff d4f9d42 627729a -- spec/` — empty).
+
+## Issues Found (PR4 + final whole-change reconciliation)
+**CRITICAL**: None.
+
+**WARNING**:
+1. **Task-count self-reporting error**: tasks.md, apply-progress, and the prior verify-report record all state "38/38 tasks.md items complete," but the actual checkbox count is 35 (all 35 checked, 0 unchecked). This error has propagated unnoticed since at least PR3. Non-blocking — every real task is genuinely done — but the metric itself is wrong and should be corrected before/at archive to avoid propagating a false count into the archived record.
+2. *(carried forward, PR3, still accurate)* `data-theme=""` is always physically present (empty string) rather than truly absent when no valid cookie exists — functionally harmless, already documented accurately in the corrected `design.md` and `README.md`.
+3. *(carried forward, PR3, still accurate)* `--color-on-accent` token has zero runtime/computed-style test coverage and zero UI consumers in this foundation-only slice — expected per design.md's explicit scope statement; re-verify once a real accent-styled component ships in a future change.
+
+**SUGGESTION**:
+1. `design.md`'s Open Questions checkbox reads `[ ]` (unchecked) despite its own text stating "None blocking" and the named item being resolved — cosmetic formatting fix only (`[ ]` → `[x]`), no actual open question exists.
+2. Once product UI ships with accent-filled buttons, add a `--color-on-accent` computed-style assertion (mirroring the existing `--color-background` pattern in `theme_toggle_spec.rb`) — carried forward from PR3.
+
+## Verdict (PR4 scope): **PASS WITH WARNINGS**
+All 3 PR4 tasks complete and correct. `bin/rspec` 41/41 green (fresh re-run, cross-checked example count by direct file inspection), `bundle exec rubocop` clean (41 files, 0 offenses), `COVERAGE=true bin/rspec` reproduces the reported 87.23% exactly. All PR3-surfaced cleanup items independently confirmed resolved (empty git stash, clean test-DB migration status, working tree clean). README verified accurate against live code line-by-line, including the `config.x.registration_open` claim. One new WARNING surfaced this run (task-count self-reporting error, 35 real vs. "38" claimed) — non-blocking, does not indicate missing work.
+
+---
+
+## FINAL Overall Verdict — Whole Change (PR1 + PR2 + PR3 + PR4): **PASS WITH WARNINGS**
+
+**35/35 actual tasks.md items complete** (all four phases-groups: Scaffold, Auth, Theming, Verification — corrected from the "38/38" figure propagated through prior artifacts, see WARNING #1 above). Zero unchecked tasks. Zero CRITICAL issues across all four PRs, all four independent verify passes (this one included), and this final integration-level re-check.
+
+- **user-auth** (8/8 scenarios): fully COMPLIANT, re-confirmed against the final merged state, unaffected by PR3/PR4.
+- **theming** (7 scenarios): 5/7 COMPLIANT + 2/7 PARTIAL (static-inspection-only for 13/14 CSS tokens — a known, reasonable, documented limitation of CSS-only requirements, not a defect), re-confirmed against the final merged state, unaffected by PR4.
+- **Integration-level checks** (new this run): `Themeable` correctly composes with `authenticate_user!` on authenticated pages (proven by `theme_rendering_spec.rb`'s post-login assertions), the registration guard is untouched and still passing after PR3/PR4, and README's technical claims (including `config.x.registration_open`) are verified true against live code, not just asserted.
+- **Chain integrity**: tracker branch fast-forward-merged through all 4 PR tips, ending at `627729a`; both `git log` and `git branch --contains` confirm this is real. 16-commit history is linear and coherent. No dangling git stash anywhere in the repo. Test-DB hygiene is clean.
+- **Total accumulated WARNINGs across the whole change** (all non-blocking, none breaks a spec scenario or leaves a task incomplete):
+  1. Task-count self-reporting error (35 actual vs. "38" claimed) — new, this run.
+  2. Routing simplified from design.md's literal `devise_scope` sketch to a single `root to:` route (PR2) — behaviorally equivalent, confirmed live.
+  3. `data-theme=""` present-but-empty vs. design.md's original literal "no attr" wording (PR3) — now corrected in design.md's prose; functionally was always harmless.
+  4. `--color-on-accent` lacks runtime/computed-style test coverage (PR3) — expected for a foundation-only slice, flagged for a future change.
+  5. PR3's true diff exceeded the 400-line budget by 18 lines (PR3) — entirely a documentation commit, non-blocking.
+
+**Ready for `sdd-archive`.** No CRITICAL issue exists anywhere in the four-PR chain. The one new finding from this final pass (task-count mismatch) is a reporting-accuracy nit, not a missing-work or broken-spec issue — it does not block archiving, but should ideally be corrected in the archived record's summary count.

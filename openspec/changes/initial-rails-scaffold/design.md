@@ -97,4 +97,4 @@ Single `devise_create_users` migration; `db:create db:migrate`. First commit —
 
 ## Open Questions
 
-- [ ] None blocking. Exact Ruby/Rails patches resolved at apply time from live CLI and frozen in `Gemfile.lock`.
+- [x] None blocking. Exact Ruby/Rails patches resolved at apply time from live CLI and frozen in `Gemfile.lock`.
