@@ -31,13 +31,13 @@ Blocks). A Folder MUST require a non-blank `name`.
 
 A Note MUST belong to exactly one Folder and MUST have many Blocks.
 Deleting a Note MUST cascade-delete its Blocks. A Note MUST require a
-non-blank `name`.
+non-blank `title`.
 
-#### Scenario: Note without a name is invalid
+#### Scenario: Note without a title is invalid
 
-- GIVEN a new Note with `name` blank
+- GIVEN a new Note with `title` blank
 - WHEN it is validated
-- THEN validation fails on `name` presence
+- THEN validation fails on `title` presence
 
 #### Scenario: Deleting a note deletes its blocks
 
@@ -64,12 +64,14 @@ defaulting to `sans` when not explicitly set.
 
 ### Requirement: Block belongs to a note with a typed enum
 
-A Block MUST belong to exactly one Note and MUST have a `type` enum
+A Block MUST belong to exactly one Note and MUST have a `block_type` enum
 restricted to `paragraph`, `heading`, `checklist`, `bulleted_list`, `table`.
+The field is named `block_type`, not `type` — Rails reserves `type` for
+Single Table Inheritance, and `Block` is not an STI hierarchy.
 
-#### Scenario: Block requires a valid type
+#### Scenario: Block requires a valid block_type
 
-- GIVEN a new Block with `type = "quote"`
+- GIVEN a new Block with `block_type = "quote"`
 - WHEN it is validated
 - THEN the assignment is rejected (not one of the allowed enum values)
 

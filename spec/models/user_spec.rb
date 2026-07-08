@@ -11,6 +11,30 @@ RSpec.describe User, type: :model do
     }
   end
 
+  describe 'associations' do
+    it 'has many folders, notes, and blocks, all destroyed with the user' do
+      expect(described_class.reflect_on_association(:folders).macro).to eq(:has_many)
+      expect(described_class.reflect_on_association(:notes).macro).to eq(:has_many)
+      expect(described_class.reflect_on_association(:blocks).macro).to eq(:has_many)
+      expect(described_class.reflect_on_association(:folders).options[:dependent]).to eq(:destroy)
+      expect(described_class.reflect_on_association(:notes).options[:dependent]).to eq(:destroy)
+      expect(described_class.reflect_on_association(:blocks).options[:dependent]).to eq(:destroy)
+    end
+
+    it 'exposes a user-scoped lookup chain for authorization (current_user.blocks.find(id))' do
+      user = create(:user, :confirmed)
+      other_user = create(:user, :confirmed)
+      folder = create(:folder, user: other_user)
+      note = create(:note, folder: folder)
+      block = create(:block, note: note)
+
+      expect(user.folders).to be_empty
+      expect(user.notes).to be_empty
+      expect(user.blocks).to be_empty
+      expect(other_user.blocks).to contain_exactly(block)
+    end
+  end
+
   describe 'Devise modules' do
     it 'enables the full authentication module set required by the spec' do
       expect(User.devise_modules).to include(

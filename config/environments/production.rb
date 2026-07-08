@@ -42,8 +42,16 @@ Rails.application.configure do
   # string ("[req-id] ...") ahead of the message, which would stringify our
   # structured Hash payloads instead of keeping them as real JSON keys.
   config.logger = ActiveSupport::Logger.new($stdout)
-  config.log_formatter = JsonLogFormatter.new
-  config.logger.formatter = config.log_formatter
+
+  # `JsonLogFormatter` lives under app/lib and isn't safe to reference at
+  # top level here — this file is evaluated while building the
+  # Configuration object, before Zeitwerk's autoloader is set up, so a
+  # direct reference raises `NameError: uninitialized constant`.
+  # `config.to_prepare` defers the block until after autoloading is ready.
+  config.to_prepare do
+    Rails.application.config.log_formatter = JsonLogFormatter.new
+    Rails.application.config.logger.formatter = Rails.application.config.log_formatter
+  end
 
   # Change to "debug" to log everything (including potentially personally-identifiable information!).
   config.log_level = ENV.fetch('RAILS_LOG_LEVEL', 'info')
