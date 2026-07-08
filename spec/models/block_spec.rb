@@ -47,6 +47,30 @@ RSpec.describe Block, type: :model do
     end
   end
 
+  describe 'content shape validation' do
+    it 'is invalid when content does not match the shape for its block_type' do
+      block = described_class.new(note: note, block_type: :paragraph, content: { 'wrong_key' => 'value' })
+
+      expect(block).not_to be_valid
+      expect(block.errors[:content]).to be_present
+    end
+
+    it 'is invalid when a table block content is missing rows/columns' do
+      block = described_class.new(note: note, block_type: :table, content: { 'cells' => [] })
+
+      expect(block).not_to be_valid
+      expect(block.errors[:content]).to be_present
+    end
+
+    it 'is valid when content matches the shape for its block_type' do
+      block = described_class.new(
+        note: note, block_type: :table, content: { 'columns' => %w[A B], 'rows' => [%w[1 2]] }
+      )
+
+      expect(block).to be_valid
+    end
+  end
+
   describe 'position' do
     it 'is unique within its parent note scope' do
       described_class.create!(note: note, block_type: :paragraph, position: 0, content: { 'text' => 'first' })
