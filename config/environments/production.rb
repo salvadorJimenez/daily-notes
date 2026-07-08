@@ -35,9 +35,15 @@ Rails.application.configure do
   # Skip http-to-https redirect for the default health check endpoint.
   # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
-  # Log to STDOUT with the current request id as a default log tag.
-  config.log_tags = [:request_id]
-  config.logger   = ActiveSupport::TaggedLogging.logger($stdout)
+  # Log to STDOUT as one JSON object per line (JsonLogFormatter) — Datadog's
+  # log pipeline auto-recognizes `timestamp`/`level`/`message` and facets
+  # any extra keys `Log.*` calls pass as context. Not using
+  # ActiveSupport::TaggedLogging here: its request-id tag prepends a plain
+  # string ("[req-id] ...") ahead of the message, which would stringify our
+  # structured Hash payloads instead of keeping them as real JSON keys.
+  config.logger = ActiveSupport::Logger.new($stdout)
+  config.log_formatter = JsonLogFormatter.new
+  config.logger.formatter = config.log_formatter
 
   # Change to "debug" to log everything (including potentially personally-identifiable information!).
   config.log_level = ENV.fetch('RAILS_LOG_LEVEL', 'info')
