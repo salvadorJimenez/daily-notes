@@ -16,6 +16,7 @@ RSpec.describe 'devise/confirmations/new (Resend Confirmation screen)', type: :s
       expect(page).to have_button('Reenviar instrucciones')
       expect(page).to have_link('Iniciar sesión')
       expect(page).to have_link('¿Olvidaste tu contraseña?')
+      expect(page).to have_no_link('Crear cuenta')
     end
   end
 

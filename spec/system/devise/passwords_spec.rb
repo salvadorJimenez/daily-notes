@@ -23,6 +23,7 @@ RSpec.describe 'devise/passwords (Forgot/Reset Password screens)', type: :system
         expect(page).to have_button('Enviar instrucciones')
         expect(page).to have_link('Iniciar sesión')
         expect(page).to have_no_link('¿No recibiste las instrucciones de confirmación?')
+        expect(page).to have_no_link('Crear cuenta')
       end
     end
   end
@@ -40,6 +41,7 @@ RSpec.describe 'devise/passwords (Forgot/Reset Password screens)', type: :system
         expect(page).to have_button('Cambiar contraseña')
         expect(page).to have_link('Iniciar sesión')
         expect(page).to have_no_link('¿No recibiste las instrucciones de confirmación?')
+        expect(page).to have_no_link('Crear cuenta')
       end
 
       expect(page).to have_selector("input[type=hidden][name='user[reset_password_token]'][value='#{token}']",
