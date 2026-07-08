@@ -1,0 +1,48 @@
+<%#
+  Form field: label + leading icon + input + inline error (design-brief §9
+  "Field pattern"). Reads resource.errors[attribute] for aria-invalid /
+  aria-describedby / the inline error span — no top error-summary block.
+
+  Locals:
+    form:            - the FormBuilder (form_for/form_with resource)
+    attribute:       - Symbol, e.g. :email
+    type:            - FormBuilder method, e.g. :email_field, :password_field
+    icon:            - icon() name, e.g. "mail"
+    label:           - visible label text
+    resource:        - the resource instance (for resource.errors[attribute])
+    autocomplete:    - autocomplete attribute value
+    required:        - defaults to true
+    password_toggle: - defaults to false; renders the eye/eye-off show/hide
+                       button (wired up by password_visibility_controller)
+%>
+<%
+  required = local_assigns.fetch(:required, true)
+  password_toggle = local_assigns.fetch(:password_toggle, false)
+  field_errors = resource.errors[attribute]
+  has_error = field_errors.present?
+  error_id = "#{attribute}_error"
+  input_id = [resource.class.model_name.param_key, attribute].join('_')
+  input_class = ['form-field__input', ('form-field__input--has-toggle' if password_toggle)].compact.join(' ')
+%>
+<div class="form-field<%= ' form-field--error' if has_error %>">
+  <label class="form-field__label" for="<%= input_id %>"><%= label %></label>
+  <div class="form-field__control">
+    <span class="form-field__icon"><%= icon(icon) %></span>
+    <%= form.send(type, attribute,
+                   id: input_id,
+                   class: input_class,
+                   autocomplete: autocomplete,
+                   required: required,
+                   "aria-invalid": (true if has_error),
+                   "aria-describedby": (error_id if has_error)) %>
+    <% if password_toggle %>
+      <button type="button" class="form-field__toggle" aria-label="Mostrar contraseña">
+        <%= icon('eye', class: 'form-field__toggle-icon form-field__toggle-icon--show') %>
+        <%= icon('eye_off', class: 'form-field__toggle-icon form-field__toggle-icon--hide hidden') %>
+      </button>
+    <% end %>
+  </div>
+  <% if has_error %>
+    <span class="form-field__error" id="<%= error_id %>"><%= field_errors.first %></span>
+  <% end %>
+</div>

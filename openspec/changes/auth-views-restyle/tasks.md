@@ -29,12 +29,12 @@ Orchestrator: ask user for chain strategy (stacked-to-main / feature-branch-chai
 
 ## Phase 1: Foundation (icon system + shared partials)
 
-- [ ] 1.1 RED: `spec/helpers/application_helper_spec.rb` — `icon("mail")` returns inline SVG, `icon("unknown")` raises
-- [ ] 1.2 GREEN: Add `ApplicationHelper#icon(name, class:, **opts)` rendering `app/views/icons/_<name>.html.erb`
-- [ ] 1.3 Create `app/views/icons/_mail.html.erb`, `_lock.html.erb`, `_eye.html.erb`, `_eye_off.html.erb`, `_sun.html.erb`, `_moon.html.erb` (inline Lucide SVG, `stroke: currentColor`)
-- [ ] 1.4 Create `app/assets/stylesheets/auth.css` (existing `--color-*` tokens only); wire into Propshaft manifest matching `theme.css` (resolves design Open Question)
-- [ ] 1.5 Create `app/views/devise/shared/_auth_card.html.erb` (locals: `heading:`, `subtitle: nil`, `&block`)
-- [ ] 1.6 Create `app/views/devise/shared/_form_field.html.erb` (locals per design Interfaces; reads `resource.errors[attribute]` for `aria-invalid`/`aria-describedby`/inline error span)
+- [x] 1.1 RED: `spec/helpers/application_helper_spec.rb` — `icon("mail")` returns inline SVG, `icon("unknown")` raises
+- [x] 1.2 GREEN: Add `ApplicationHelper#icon(name, class:, **opts)` rendering `app/views/icons/_<name>.html.erb`
+- [x] 1.3 Create `app/views/icons/_mail.html.erb`, `_lock.html.erb`, `_eye.html.erb`, `_eye_off.html.erb`, `_sun.html.erb`, `_moon.html.erb` (inline Lucide SVG, `stroke: currentColor`)
+- [x] 1.4 Create `app/assets/stylesheets/auth.css` (existing `--color-*` tokens only); wire into Propshaft manifest matching `theme.css` (resolves design Open Question)
+- [x] 1.5 Create `app/views/devise/shared/_auth_card.html.erb` (locals: `heading:`, `subtitle: nil`, `&block`)
+- [x] 1.6 Create `app/views/devise/shared/_form_field.html.erb` (locals per design Interfaces; reads `resource.errors[attribute]` for `aria-invalid`/`aria-describedby`/inline error span)
 
 ## Phase 2: Core Implementation (Login end-to-end)
 

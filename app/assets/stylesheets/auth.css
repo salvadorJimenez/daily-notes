@@ -1,0 +1,149 @@
+/*
+ * Auth Card: shared shell + field styles for the 5 Devise screens
+ * (Log In, Sign Up, Forgot/Reset Password, Resend Confirmation).
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as theme.css — no manifest edit needed.
+ *
+ * See openspec/changes/auth-views-restyle/design.md §9 Auth Card /
+ * docs/design-brief.md §9 Shared auth components for the exact spec this
+ * file must match.
+ */
+
+.auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-background);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  padding: 32px;
+}
+
+.auth-card__wordmark {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-secondary);
+  margin: 0 0 8px;
+  text-align: center;
+}
+
+.auth-card__heading {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0 0 4px;
+  text-align: center;
+}
+
+.auth-card__subtitle {
+  font-size: 0.875rem;
+  color: var(--color-secondary);
+  margin: 0 0 20px;
+  text-align: center;
+}
+
+.auth-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Form field: label + leading icon + input + inline error, per §9 "Field pattern" */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-field__label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.form-field__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.form-field__icon {
+  position: absolute;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  color: var(--color-tertiary);
+  pointer-events: none;
+}
+
+.form-field__input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px 0 40px;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: 1rem;
+}
+
+.form-field__input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.form-field__input.form-field__input--has-toggle {
+  padding-right: 40px;
+}
+
+.form-field--error .form-field__input {
+  border-color: var(--color-error);
+}
+
+.form-field__toggle {
+  position: absolute;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-tertiary);
+  cursor: pointer;
+}
+
+.form-field__error {
+  font-size: 0.75rem;
+  color: var(--color-error);
+}
+
+/*
+ * Icon-swap utility (design decision "Icon swaps via hidden toggle, not
+ * innerHTML"): both icon states render inline; the owning Stimulus
+ * controller toggles this class on the target that should be hidden.
+ */
+.hidden {
+  display: none;
+}
+
+/*
+ * Primary/secondary buttons, the secondary-links row, and the theme-toggle
+ * icon button (design-brief §9 "Primary button" / "Secondary links row" /
+ * "Theme Toggle") land with the markup that first uses them — the Log In
+ * screen (PR2) and the global toggle restyle (PR4) — not here, so this
+ * file's diff stays scoped to what Phase 1 actually renders.
+ */
