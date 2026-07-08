@@ -1,0 +1,81 @@
+# Tasks: Notes Core (Folders, Notes, Block Editor)
+
+## Review Workload Forecast
+
+| Field | Value |
+|---|---|
+| Estimated changed lines | ~2,000–2,500 total (5 units, ~400–550 each) |
+| 400-line budget risk | High |
+| Chained PRs recommended | Yes |
+| Suggested split | PR1 WU1 → PR2 WU2 → PR3 WU3 → PR4 WU4 → PR5 WU5 |
+| Delivery strategy | ask-on-risk |
+| Chain strategy | pending |
+
+Decision needed before apply: Yes
+Chained PRs recommended: Yes
+Chain strategy: pending
+400-line budget risk: High
+
+### Suggested Work Units
+
+| Unit | Goal | Likely PR | Notes |
+|---|---|---|---|
+| 1 | notes-data-model: migrations, models, `Blocks::Content::*` POROs | PR 1 | base: main; ~450–550 lines; no UI |
+| 2 | app-shell: sidebar grid, `collapse`, folder/note tree, TABLEROS placeholder | PR 2 | base: PR1 branch; ~350–450 lines; depends WU1 |
+| 3 | note-editor (read-only): show partials, position order, title render | PR 3 | base: PR2 branch; ~350–450 lines; depends WU1+WU2 |
+| 4 | block CRUD: type picker, forms, autosave, `popover`/`autosave` controllers | PR 4 | base: PR3 branch; ~500–600 lines; depends WU3 |
+| 5 | folder/note CRUD: inline create/rename, delete dialog, `inline_edit`/`dialog` | PR 5 | base: PR2 or PR4 branch (reuses WU4 `popover`/`inline_edit`); ~400–500 lines; depends WU2 (+WU4 controllers) |
+
+Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-exception) before `sdd-apply`.
+
+## Phase 1 — WU1 notes-data-model (spec: notes-data-model)
+
+- [ ] 1.1 [RED] `spec/models/folder_spec.rb` — name presence, `belongs_to :user`, `has_many :notes`, cascade destroy
+- [ ] 1.2 [GREEN] `db/migrate/*_create_folders.rb`, `app/models/folder.rb`
+- [ ] 1.3 [RED] `spec/models/note_spec.rb` — title presence, `font_family` enum default `sans`/rejects invalid, denorm `user_id` backfill from folder, cascade destroy blocks
+- [ ] 1.4 [GREEN] `db/migrate/*_create_notes.rb`, `app/models/note.rb`
+- [ ] 1.5 [RED] `spec/models/block_spec.rb` — `block_type` enum rejects invalid, `position` unique per note, new block appends at max+1, denorm `user_id` backfill from note
+- [ ] 1.6 [GREEN] `db/migrate/*_create_blocks.rb`, `app/models/block.rb`
+- [ ] 1.7 [RED] `spec/models/blocks/content_spec.rb` — shape validation for Paragraph/Heading/Checklist/BulletedList/Table (incl. table row/col length mismatch)
+- [ ] 1.8 [GREEN] `app/models/blocks/content.rb` (dispatcher) + `app/models/blocks/content/{paragraph,heading,checklist,bulleted_list,table}.rb`
+- [ ] 1.9 [REFACTOR] wire `Block#validate` to `Blocks::Content.for(self).errors`; full WU1 suite green
+
+## Phase 2 — WU2 app-shell (spec: app-shell)
+
+- [ ] 2.1 [RED] `spec/requests/notes_spec.rb` — `GET /` renders empty NOTAS + centered main-panel empty state (zero folders)
+- [ ] 2.2 [GREEN] `root to: "notes#index"`; `app/controllers/notes_controller.rb#index`; `app/views/notes/index.html.erb`
+- [ ] 2.3 [RED] `spec/requests/notes_spec.rb` — NOTAS renders folder/note tree (expanded shows nested notes, collapsed hides them); TABLEROS placeholder, no error
+- [ ] 2.4 [GREEN] `app/views/layouts/application.html.erb` sidebar mount; `app/views/folders/_folder.html.erb`, `app/views/notes/_note.html.erb`, `app/views/shared/_tableros_placeholder.html.erb`
+- [ ] 2.5 [GREEN] sidebar grid CSS (`.sidebar-middle`/`.sidebar-section` + `:has()` reflow rules per design.md)
+- [ ] 2.6 [GREEN] `app/javascript/controllers/collapse_controller.js` (toggle `.collapsed` + chevron), register in `controllers/index.js`
+- [ ] 2.7 [RED+GREEN] `spec/system/app_shell_spec.rb` — 50/50 split both expanded; collapse-one grows sibling past 50%; both-collapsed headers-only; independent toggle; internal overflow scroll
+
+## Phase 3 — WU3 note-editor read-only (spec: note-editor, partial)
+
+- [ ] 3.1 [RED] `spec/requests/notes_spec.rb` — `GET /notes/:id` renders blocks in ascending `position` order, applies `font_family`
+- [ ] 3.2 [GREEN] `notes_controller#show`; `app/views/notes/show.html.erb`
+- [ ] 3.3 [GREEN] `app/views/blocks/{paragraph,heading,checklist,bulleted_list,table}/_show.html.erb` (static render per type per spec table)
+- [ ] 3.4 [RED+GREEN] `spec/system/note_editor_spec.rb` — position order across all 5 types; title renders as large text at top
+
+## Phase 4 — WU4 block CRUD (spec: note-editor, remainder)
+
+- [ ] 4.1 [RED] `spec/requests/blocks_spec.rb` — `POST /notes/:id/blocks` appends block at `position = max+1` (all 5 types), turbo_stream append
+- [ ] 4.2 [GREEN] `app/controllers/blocks_controller.rb#create`; `app/javascript/controllers/popover_controller.js` (type picker); `app/views/notes/_add_block.html.erb`
+- [ ] 4.3 [RED] `spec/requests/blocks_spec.rb` — `GET /blocks/:id/edit` loads form partial in frame; `PATCH /blocks/:id` saves + swaps to static, 422 re-renders form w/ inline error
+- [ ] 4.4 [GREEN] `blocks_controller#edit/#update`; `app/views/blocks/{type}/_form.html.erb` (x5: textarea/input, checklist item rows, table grid cells)
+- [ ] 4.5 [GREEN] `app/javascript/controllers/autosave_controller.js` — debounced blur `requestSubmit()`; no-op/blank blur causes no save
+- [ ] 4.6 [RED+GREEN] `spec/system/block_editor_spec.rb` — click-to-edit + autosave-on-blur all 5 types; checklist checkbox toggles without opening full form
+- [ ] 4.7 [RED+GREEN] `spec/requests/blocks_spec.rb` — 404 on another user's note/block (authz)
+
+## Phase 5 — WU5 folder/note CRUD (spec: notes-crud)
+
+- [ ] 5.1 [RED] `spec/requests/folders_spec.rb` — `POST /folders` creates (typed name; blank → "Sin título"), turbo_stream append
+- [ ] 5.2 [GREEN] `app/controllers/folders_controller.rb#create`; `app/javascript/controllers/inline_edit_controller.js`; `app/views/folders/_inline_form.html.erb`
+- [ ] 5.3 [RED] `spec/requests/notes_spec.rb` — `POST /folders/:id/notes` creates blank "Sin título" note, turbo_stream updates `#main-panel` with editor (no full nav)
+- [ ] 5.4 [GREEN] `notes_controller#create`
+- [ ] 5.5 [RED] `spec/requests/{folders,notes}_spec.rb` — context-menu "Renombrar" PATCH updates name via inline input pattern
+- [ ] 5.6 [GREEN] `folders_controller#update`, `notes_controller#update`; `app/views/shared/_context_menu.html.erb` (reuses `popover`)
+- [ ] 5.7 [RED] `spec/requests/{folders,notes}_spec.rb` — `GET confirm_delete` renders correct copy (plain for note/empty folder; cascade+N for non-empty folder); `DELETE` cascades folder→notes→blocks
+- [ ] 5.8 [GREEN] `folders_controller#confirm_delete/#destroy`, `notes_controller#confirm_delete/#destroy`; `app/javascript/controllers/dialog_controller.js`; `app/views/delete_confirmations/_dialog.html.erb`
+- [ ] 5.9 [RED+GREEN] `spec/system/notes_crud_spec.rb` — inline create/rename; delete cascade copy; cancel leaves data untouched
+- [ ] 5.10 [REFACTOR] confirm `inline_edit`/`popover` reused from WU4 (not duplicated); full suite green

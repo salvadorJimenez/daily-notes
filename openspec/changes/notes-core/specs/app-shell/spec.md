@@ -1,0 +1,102 @@
+# App Shell Specification
+
+## Purpose
+
+Defines the persistent sidebar shell (NOTAS/TABLEROS) and main panel that
+hosts the Note Editor and future Board view, including the collapsible
+regions' reflow behavior.
+
+## Requirements
+
+### Requirement: NOTAS renders the real Folder→Note tree
+
+The sidebar's NOTAS region MUST render the current user's Folders as a
+one-level tree, each Folder expandable to show its own Notes nested beneath
+it. Folders MUST render collapsed by default unless the user has expanded
+them in the current session.
+
+#### Scenario: NOTAS shows folders with notes nested when expanded
+
+- GIVEN the user has a Folder "Trabajo" containing 2 Notes
+- WHEN the sidebar renders and "Trabajo" is expanded
+- THEN both Notes render as rows nested under "Trabajo"
+
+#### Scenario: Collapsed folder hides its notes
+
+- GIVEN a Folder "Trabajo" is collapsed
+- WHEN the sidebar renders
+- THEN "Trabajo" shows only its row (name + chevron), no Note rows beneath it
+
+### Requirement: TABLEROS renders an empty placeholder
+
+The sidebar's TABLEROS region MUST render as an empty-state placeholder
+(no Board model exists yet). It MUST NOT attempt to query or render real
+board data in this change.
+
+#### Scenario: TABLEROS shows a placeholder, not an error
+
+- GIVEN the user opens the app
+- WHEN the sidebar renders
+- THEN the TABLEROS region shows an empty-state placeholder and no error
+
+### Requirement: Sections are independently collapsible
+
+Both NOTAS and TABLEROS MUST expose a chevron toggle on their section
+header that collapses/expands that section independently of the other.
+
+#### Scenario: Collapsing NOTAS leaves TABLEROS state unchanged
+
+- GIVEN both NOTAS and TABLEROS are expanded
+- WHEN the user clicks NOTAS's chevron
+- THEN NOTAS collapses to its header row only
+- AND TABLEROS's expansion state does not change
+
+### Requirement: Sidebar middle region reflows on collapse
+
+The flexible middle region hosting NOTAS and TABLEROS MUST redistribute
+vertical space so a collapsed section frees its space for its sibling,
+observable as follows:
+
+- Both expanded → each region occupies an equal (50/50) share of the
+  middle region, each scrolling internally if its content overflows.
+- One collapsed → the collapsed region shrinks to just its header row; the
+  still-expanded region grows to fill the freed space (not capped at 50%
+  anymore).
+- Both collapsed → both regions shrink to header-row height only.
+
+#### Scenario: Both sections expanded split evenly
+
+- GIVEN NOTAS and TABLEROS are both expanded
+- WHEN the sidebar renders
+- THEN NOTAS and TABLEROS each occupy half of the middle region's height
+
+#### Scenario: One collapsed, the other expands to fill freed space
+
+- GIVEN NOTAS and TABLEROS are both expanded
+- WHEN the user collapses NOTAS
+- THEN NOTAS shrinks to its header row only
+- AND TABLEROS grows to occupy the space NOTAS freed (more than its prior 50%)
+
+#### Scenario: Both collapsed shrink to headers only
+
+- GIVEN NOTAS and TABLEROS are both expanded
+- WHEN the user collapses both sections
+- THEN both regions render as header rows only, with no list content visible
+
+#### Scenario: Overflowing content scrolls within its own region, not the page
+
+- GIVEN NOTAS is expanded and its Folder list exceeds its allotted height
+- WHEN the sidebar renders
+- THEN NOTAS shows an internal scrollbar for its own content
+- AND TABLEROS's position/height is unaffected
+
+### Requirement: Main panel shows an empty state with nothing selected
+
+The main panel MUST show a centered empty-state message when no Note or
+Board is currently selected, instead of a blank panel.
+
+#### Scenario: No note or board selected
+
+- GIVEN the user has not selected any Note or Board
+- WHEN the app shell renders
+- THEN the main panel shows a centered "select a note or board" empty state
