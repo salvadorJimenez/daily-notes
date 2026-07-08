@@ -70,6 +70,30 @@ RSpec.describe 'devise/registrations/new (Sign Up screen)', type: :system do
     end
   end
 
+  it 'clears the inline error on a valid resubmission after a failed attempt' do
+    visit new_user_registration_path
+    fill_in 'Email', with: 'retry@example.com'
+    fill_in 'Contraseña', with: 'walk-in-secret-1'
+    fill_in 'Confirmar contraseña', with: 'mismatched-1'
+    click_button 'Crear cuenta'
+
+    within('.auth-card') do
+      expect(page).to have_selector('[aria-invalid="true"]')
+      expect(page).to have_selector('.form-field__error')
+    end
+
+    # Devise does not re-populate password inputs after a failed submit
+    # (correct security behavior) — a full page reload clears both fields,
+    # so a real user must retype both, not just the one that failed.
+    fill_in 'Contraseña', with: 'walk-in-secret-1'
+    fill_in 'Confirmar contraseña', with: 'walk-in-secret-1'
+    click_button 'Crear cuenta'
+
+    expect(page).to have_no_selector('[aria-invalid="true"]')
+    expect(page).to have_no_selector('.form-field__error')
+    expect(page).to have_no_current_path(new_user_registration_path)
+  end
+
   it 'toggles password visibility independently on Password and Confirm Password' do
     visit new_user_registration_path
 
