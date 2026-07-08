@@ -53,10 +53,10 @@ Orchestrator: ask user for chain strategy (stacked-to-main / feature-branch-chai
 
 ## Phase 4: Global Toggle & Flash
 
-- [ ] 4.1 RED: system spec — theme toggle icon reflects/toggles active theme and persists (spec: Icon reflects and toggles active theme)
-- [ ] 4.2 GREEN: Modify `app/javascript/controllers/theme_controller.js` additively (icon target, `connect()` sync, `toggle()` swap)
-- [ ] 4.3 GREEN: Modify `app/views/layouts/application.html.erb` — replace text toggle with `icon()` button (36x36, top-right, ghost); apply flash classes
-- [ ] 4.4 RED→GREEN: request/system spec — flash renders with Auth Card styling (spec: Flash renders in Auth Card styling)
+- [x] 4.1 RED: system spec — theme toggle icon reflects/toggles active theme and persists (spec: Icon reflects and toggles active theme)
+- [x] 4.2 GREEN: Modify `app/javascript/controllers/theme_controller.js` additively (icon target, `connect()` sync, `toggle()` swap)
+- [x] 4.3 GREEN: Modify `app/views/layouts/application.html.erb` — replace text toggle with `icon()` button (36x36, top-right, ghost); apply flash classes
+- [x] 4.4 Verified (no-op): flash styling (spec: Flash renders in Auth Card styling) was already added in PR2 (`.flash`/`.flash-notice`/`.flash-alert` in `auth.css`) and is already exercised by existing specs — `spec/system/devise/confirmations_spec.rb` (`.flash.flash-notice`) and `spec/requests/devise/sessions_spec.rb` + `spec/system/devise/sessions_spec.rb` (`.flash.flash-alert`). `notice`/`alert` are the only two flash types used anywhere in this app (no `flash[:custom]` assignments found); no gap, no new spec needed.
 
 ## Phase 5: Verification & Cleanup
 

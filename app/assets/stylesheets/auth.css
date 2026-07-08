@@ -197,8 +197,7 @@
  * Flash messages (design-brief spec "Flash Message Styling"): styled with
  * the same Auth Card visual language — behavior/content is unchanged,
  * only presentation. Global (not scoped under .auth-screen) since the
- * layout renders flash for every page, not just the 5 auth screens; the
- * theme-toggle icon button restyle (PR4) lands separately in the layout.
+ * layout renders flash for every page, not just the 5 auth screens.
  */
 .flash {
   max-width: 420px;
@@ -217,4 +216,35 @@
 .flash-alert {
   background-color: var(--color-error);
   color: var(--color-on-accent);
+}
+
+/*
+ * Theme Toggle (design-brief §9 "Theme Toggle (icon button)"): a small
+ * ghost icon button — sun in light mode, moon in dark mode, swapped by
+ * theme_controller.js. Global (layout, not scoped under .auth-screen) so
+ * the single instance already satisfies every screen, auth or not.
+ */
+.theme-toggle {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--color-tertiary);
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  background-color: var(--color-surface);
+}
+
+.theme-toggle__icon {
+  width: 20px;
+  height: 20px;
 }
