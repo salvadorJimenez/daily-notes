@@ -140,10 +140,81 @@
   display: none;
 }
 
+/* Remember-me checkbox row, Log In screen (design-brief §5 Screen 5) */
+.auth-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.auth-checkbox label {
+  cursor: pointer;
+}
+
+/* Primary button, per §9 "Primary button" */
+.auth-button {
+  width: 100%;
+  min-height: 48px;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-button:hover {
+  background-color: var(--color-accent-hover);
+}
+
+/* Secondary links row, per §9 "Secondary links row" */
+.auth-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.auth-links p {
+  margin: 0;
+}
+
+.auth-links a {
+  color: var(--color-accent);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.auth-links a:hover {
+  text-decoration: underline;
+}
+
 /*
- * Primary/secondary buttons, the secondary-links row, and the theme-toggle
- * icon button (design-brief §9 "Primary button" / "Secondary links row" /
- * "Theme Toggle") land with the markup that first uses them — the Log In
- * screen (PR2) and the global toggle restyle (PR4) — not here, so this
- * file's diff stays scoped to what Phase 1 actually renders.
+ * Flash messages (design-brief spec "Flash Message Styling"): styled with
+ * the same Auth Card visual language — behavior/content is unchanged,
+ * only presentation. Global (not scoped under .auth-screen) since the
+ * layout renders flash for every page, not just the 5 auth screens; the
+ * theme-toggle icon button restyle (PR4) lands separately in the layout.
  */
+.flash {
+  max-width: 420px;
+  margin: 24px auto 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.flash-notice {
+  background-color: var(--color-success);
+  color: var(--color-on-accent);
+}
+
+.flash-alert {
+  background-color: var(--color-error);
+  color: var(--color-on-accent);
+}

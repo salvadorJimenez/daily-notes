@@ -38,12 +38,12 @@ Orchestrator: ask user for chain strategy (stacked-to-main / feature-branch-chai
 
 ## Phase 2: Core Implementation (Login end-to-end)
 
-- [ ] 2.1 RED: `spec/system/devise/sessions_spec.rb` — Login renders Auth Card fields/copy (spec: Log In renders correct fields), no sign-up link
-- [ ] 2.2 GREEN: Create `app/views/devise/sessions/new.html.erb` using `_auth_card`/`_form_field`
-- [ ] 2.3 RED: system spec — password visibility toggle swaps type + eye/eye-off icon (spec: Toggling visibility)
-- [ ] 2.4 GREEN: Create `app/javascript/controllers/password_visibility_controller.js`; wire into `_form_field` `password_toggle` branch
-- [ ] 2.5 RED: `spec/requests/devise/sessions_spec.rb` — invalid login shows inline field error, no top summary (spec: Invalid Per-Field Validation Errors)
-- [ ] 2.6 GREEN: verify/adjust `_form_field` error branch to satisfy 2.5
+- [x] 2.1 RED: `spec/system/devise/sessions_spec.rb` — Login renders Auth Card fields/copy (spec: Log In renders correct fields), no sign-up link
+- [x] 2.2 GREEN: Create `app/views/devise/sessions/new.html.erb` using `_auth_card`/`_form_field`
+- [x] 2.3 RED: system spec — password visibility toggle swaps type + eye/eye-off icon (spec: Toggling visibility)
+- [x] 2.4 GREEN: Create `app/javascript/controllers/password_visibility_controller.js`; wire into `_form_field` `password_toggle` branch
+- [x] 2.5 RED: `spec/requests/devise/sessions_spec.rb` — bad credentials re-render with generic flash and NO per-field error (design.md decision #2: Devise's auth failure doesn't run resource validations, so `resource.errors` stays empty on this path — adjusted from the original "shows inline field error" wording, which doesn't apply to sessions#new; confirmed empirically via `bin/rails runner` before writing the spec)
+- [x] 2.6 GREEN: confirmed `_form_field`'s existing error branch already satisfies 2.5 as-is (no-op on this screen: `has_error` is always false for a bad-credentials failure, so aria-invalid/aria-describedby/error span correctly never render); no code change needed beyond `_links.html.erb` Spanish copy + `auth.css` flash styling
 
 ## Phase 3: Remaining Screens
 

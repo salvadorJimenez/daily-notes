@@ -13,7 +13,8 @@
     autocomplete:    - autocomplete attribute value
     required:        - defaults to true
     password_toggle: - defaults to false; renders the eye/eye-off show/hide
-                       button (wired up by password_visibility_controller)
+                       button, wired up by password_visibility_controller
+                       (Stimulus scope + targets added below when true)
 %>
 <%
   required = local_assigns.fetch(:required, true)
@@ -26,7 +27,7 @@
 %>
 <div class="form-field<%= ' form-field--error' if has_error %>">
   <label class="form-field__label" for="<%= input_id %>"><%= label %></label>
-  <div class="form-field__control">
+  <div class="form-field__control"<%= ' data-controller="password-visibility"'.html_safe if password_toggle %>>
     <span class="form-field__icon"><%= icon(icon) %></span>
     <%= form.send(type, attribute,
                    id: input_id,
@@ -34,11 +35,17 @@
                    autocomplete: autocomplete,
                    required: required,
                    "aria-invalid": (true if has_error),
-                   "aria-describedby": (error_id if has_error)) %>
+                   "aria-describedby": (error_id if has_error),
+                   "data-password-visibility-target": ('input' if password_toggle)) %>
     <% if password_toggle %>
-      <button type="button" class="form-field__toggle" aria-label="Mostrar contraseña">
-        <%= icon('eye', class: 'form-field__toggle-icon form-field__toggle-icon--show') %>
-        <%= icon('eye_off', class: 'form-field__toggle-icon form-field__toggle-icon--hide hidden') %>
+      <button type="button" class="form-field__toggle" data-password-visibility-target="button"
+              data-action="click->password-visibility#toggle" aria-label="Mostrar contraseña">
+        <span data-password-visibility-target="showIcon">
+          <%= icon('eye', class: 'form-field__toggle-icon form-field__toggle-icon--show') %>
+        </span>
+        <span data-password-visibility-target="hideIcon" class="hidden">
+          <%= icon('eye_off', class: 'form-field__toggle-icon form-field__toggle-icon--hide') %>
+        </span>
       </button>
     <% end %>
   </div>

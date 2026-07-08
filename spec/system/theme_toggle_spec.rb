@@ -19,8 +19,8 @@ RSpec.describe 'Theme toggle', type: :system do
   def login_as(user, password)
     visit new_user_session_path
     fill_in 'Email', with: user.email
-    fill_in 'Password', with: password
-    click_button 'Log in'
+    fill_in 'Contraseña', with: password
+    click_button 'Iniciar sesión'
   end
 
   def emulate_prefers_color_scheme(scheme)
