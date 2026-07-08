@@ -1,0 +1,82 @@
+/*
+ * Theming: 14 color tokens as CSS custom properties.
+ *
+ * Layering (cookie always wins):
+ *   1. :root                                            -> light defaults
+ *   2. @media (prefers-color-scheme: dark) :root:not([data-theme="light"]) -> OS-driven dark
+ *   3. :root[data-theme="dark"]                          -> explicit cookie override
+ *   4. :root[data-theme="light"]                         -> explicit cookie override
+ *
+ * See openspec/changes/initial-rails-scaffold/specs/theming/spec.md for the
+ * exact token table this file must match.
+ */
+
+:root {
+  --color-background: #F5F7FA;
+  --color-surface: #FFFFFF;
+  --color-inset: #EDF0F4;
+  --color-text: #1E293B;
+  --color-secondary: #475569;
+  --color-tertiary: #94A3B8;
+  --color-muted: #CBD5E1;
+  --color-accent: #64748B;
+  --color-accent-hover: #475569;
+  --color-on-accent: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-success: #22C55E;
+  --color-warning: #EAB308;
+  --color-error: #EF4444;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-background: #0F172A;
+    --color-surface: #1E293B;
+    --color-inset: #26344A;
+    --color-text: #F1F5F9;
+    --color-secondary: #CBD5E1;
+    --color-tertiary: #64748B;
+    --color-muted: #475569;
+    --color-accent: #94A3B8;
+    --color-accent-hover: #CBD5E1;
+    --color-on-accent: #0F172A;
+    --color-border: #334155;
+    --color-success: #4ADE80;
+    --color-warning: #FACC15;
+    --color-error: #F87171;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-background: #0F172A;
+  --color-surface: #1E293B;
+  --color-inset: #26344A;
+  --color-text: #F1F5F9;
+  --color-secondary: #CBD5E1;
+  --color-tertiary: #64748B;
+  --color-muted: #475569;
+  --color-accent: #94A3B8;
+  --color-accent-hover: #CBD5E1;
+  --color-on-accent: #0F172A;
+  --color-border: #334155;
+  --color-success: #4ADE80;
+  --color-warning: #FACC15;
+  --color-error: #F87171;
+}
+
+:root[data-theme="light"] {
+  --color-background: #F5F7FA;
+  --color-surface: #FFFFFF;
+  --color-inset: #EDF0F4;
+  --color-text: #1E293B;
+  --color-secondary: #475569;
+  --color-tertiary: #94A3B8;
+  --color-muted: #CBD5E1;
+  --color-accent: #64748B;
+  --color-accent-hover: #475569;
+  --color-on-accent: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-success: #22C55E;
+  --color-warning: #EAB308;
+  --color-error: #EF4444;
+}
