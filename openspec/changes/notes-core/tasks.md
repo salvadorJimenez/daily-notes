@@ -8,12 +8,12 @@
 | 400-line budget risk | High |
 | Chained PRs recommended | Yes |
 | Suggested split | PR1 WU1 → PR2 WU2 → PR3 WU3 → PR4 WU4 → PR5 WU5 |
-| Delivery strategy | ask-on-risk |
-| Chain strategy | pending |
+| Delivery strategy | auto-chain |
+| Chain strategy | feature-branch-chain |
 
-Decision needed before apply: Yes
+Decision needed before apply: No — resolved to auto-chain / feature-branch-chain
 Chained PRs recommended: Yes
-Chain strategy: pending
+Chain strategy: feature-branch-chain (tracker: `sdd/notes-core`; PR1: `sdd/notes-core-01-data-model`)
 400-line budget risk: High
 
 ### Suggested Work Units
@@ -30,15 +30,15 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 1 — WU1 notes-data-model (spec: notes-data-model)
 
-- [ ] 1.1 [RED] `spec/models/folder_spec.rb` — name presence, `belongs_to :user`, `has_many :notes`, cascade destroy
-- [ ] 1.2 [GREEN] `db/migrate/*_create_folders.rb`, `app/models/folder.rb`
-- [ ] 1.3 [RED] `spec/models/note_spec.rb` — title presence, `font_family` enum default `sans`/rejects invalid, denorm `user_id` backfill from folder, cascade destroy blocks
-- [ ] 1.4 [GREEN] `db/migrate/*_create_notes.rb`, `app/models/note.rb`
-- [ ] 1.5 [RED] `spec/models/block_spec.rb` — `block_type` enum rejects invalid, `position` unique per note, new block appends at max+1, denorm `user_id` backfill from note
-- [ ] 1.6 [GREEN] `db/migrate/*_create_blocks.rb`, `app/models/block.rb`
-- [ ] 1.7 [RED] `spec/models/blocks/content_spec.rb` — shape validation for Paragraph/Heading/Checklist/BulletedList/Table (incl. table row/col length mismatch)
-- [ ] 1.8 [GREEN] `app/models/blocks/content.rb` (dispatcher) + `app/models/blocks/content/{paragraph,heading,checklist,bulleted_list,table}.rb`
-- [ ] 1.9 [REFACTOR] wire `Block#validate` to `Blocks::Content.for(self).errors`; full WU1 suite green
+- [x] 1.1 [RED] `spec/models/folder_spec.rb` — name presence, `belongs_to :user`, `has_many :notes`, cascade destroy
+- [x] 1.2 [GREEN] `db/migrate/*_create_folders.rb`, `app/models/folder.rb`
+- [x] 1.3 [RED] `spec/models/note_spec.rb` — title presence, `font_family` enum default `sans`/rejects invalid, denorm `user_id` backfill from folder, cascade destroy blocks
+- [x] 1.4 [GREEN] `db/migrate/*_create_notes.rb`, `app/models/note.rb`
+- [x] 1.5 [RED] `spec/models/block_spec.rb` — `block_type` enum rejects invalid, `position` unique per note, new block appends at max+1, denorm `user_id` backfill from note
+- [x] 1.6 [GREEN] `db/migrate/*_create_blocks.rb`, `app/models/block.rb`
+- [x] 1.7 [RED] `spec/models/blocks/content_spec.rb` — shape validation for Paragraph/Heading/Checklist/BulletedList/Table (incl. table row/col length mismatch)
+- [x] 1.8 [GREEN] `app/models/blocks/content.rb` (dispatcher) + `app/models/blocks/content/{paragraph,heading,checklist,bulleted_list,table}.rb`
+- [x] 1.9 [REFACTOR] wire `Block#validate` to `Blocks::Content.for(self).errors`; full WU1 suite green
 
 ## Phase 2 — WU2 app-shell (spec: app-shell)
 
