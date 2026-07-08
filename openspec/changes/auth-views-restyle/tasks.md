@@ -47,9 +47,9 @@ Orchestrator: ask user for chain strategy (stacked-to-main / feature-branch-chai
 
 ## Phase 3: Remaining Screens
 
-- [ ] 3.1 RED: system specs for Sign Up, Forgot Password, Reset Password, Resend Confirmation (spec Scenarios per screen; no sign-up link on the 4 non-signup screens)
-- [ ] 3.2 GREEN: Create `registrations/new.html.erb`, `passwords/new.html.erb`, `passwords/edit.html.erb`, `confirmations/new.html.erb`
-- [ ] 3.3 Modify `app/views/devise/shared/_links.html.erb` — centered, no-underline; verify spec Scenario "No sign-up link exposed"
+- [x] 3.1 RED: system specs for Sign Up, Forgot Password, Reset Password, Resend Confirmation (spec Scenarios per screen; no sign-up link on the 4 non-signup screens)
+- [x] 3.2 GREEN: Create `registrations/new.html.erb`, `passwords/new.html.erb`, `passwords/edit.html.erb`, `confirmations/new.html.erb`
+- [x] 3.3 Modify `app/views/devise/shared/_links.html.erb` — centered, no-underline; verify spec Scenario "No sign-up link exposed"
 
 ## Phase 4: Global Toggle & Flash
 

@@ -1,0 +1,30 @@
+<%#
+  Sign Up screen (design-brief §5 Screen 6). Auth Card + shared form-field
+  partials, same authoring pattern as sessions/new.html.erb (see PR2).
+
+  Designed for completeness even though the route stays closed/unlinked by
+  default (Users::RegistrationsController#ensure_registration_open! guard,
+  untouched by this PR) — nothing here re-opens or links to sign-up from
+  elsewhere; this view only renders when the guard lets the request through
+  or in tests that flip `config.x.registration_open`.
+%>
+<%= render layout: 'devise/shared/auth_card', locals: { heading: 'Crear cuenta' } do %>
+  <%= form_for(resource, as: resource_name, url: registration_path(resource_name)) do |f| %>
+    <%= render 'devise/shared/form_field', form: f, attribute: :email, type: :email_field,
+               icon: 'mail', label: 'Email', resource: resource, autocomplete: 'email' %>
+
+    <%= render 'devise/shared/form_field', form: f, attribute: :password, type: :password_field,
+               icon: 'lock', label: 'Contraseña', resource: resource, autocomplete: 'new-password',
+               password_toggle: true %>
+
+    <%= render 'devise/shared/form_field', form: f, attribute: :password_confirmation, type: :password_field,
+               icon: 'lock', label: 'Confirmar contraseña', resource: resource, autocomplete: 'new-password',
+               password_toggle: true %>
+
+    <%= f.submit 'Crear cuenta', class: 'auth-button' %>
+  <% end %>
+
+  <div class="auth-links">
+    <%= render 'devise/shared/links' %>
+  </div>
+<% end %>

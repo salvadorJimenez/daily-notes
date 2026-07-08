@@ -1,0 +1,18 @@
+<%#
+  Resend Confirmation screen (design-brief §5 Screen 9). Auth Card + shared
+  form-field partial, same authoring pattern as sessions/new.html.erb.
+%>
+<%= render layout: 'devise/shared/auth_card',
+           locals: { heading: 'Reenviar instrucciones de confirmación',
+                      subtitle: 'Te reenviaremos el email para confirmar tu cuenta.' } do %>
+  <%= form_for(resource, as: resource_name, url: confirmation_path(resource_name), html: { method: :post }) do |f| %>
+    <%= render 'devise/shared/form_field', form: f, attribute: :email, type: :email_field,
+               icon: 'mail', label: 'Email', resource: resource, autocomplete: 'email' %>
+
+    <%= f.submit 'Reenviar instrucciones', class: 'auth-button' %>
+  <% end %>
+
+  <div class="auth-links">
+    <%= render 'devise/shared/links' %>
+  </div>
+<% end %>
