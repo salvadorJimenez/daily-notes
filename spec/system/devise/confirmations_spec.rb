@@ -30,4 +30,19 @@ RSpec.describe 'devise/confirmations/new (Resend Confirmation screen)', type: :s
 
     expect(page).to have_selector('.flash.flash-notice')
   end
+
+  it 'renders the Auth Card under both light and dark themes (spec: Theme Token Fidelity)' do
+    visit new_user_confirmation_path
+    page.driver.browser.manage.add_cookie(name: 'theme', value: 'dark')
+    visit new_user_confirmation_path
+
+    expect(page).to have_selector('html[data-theme="dark"]')
+    expect(page).to have_selector('.auth-card')
+
+    page.driver.browser.manage.add_cookie(name: 'theme', value: 'light')
+    visit new_user_confirmation_path
+
+    expect(page).to have_selector('html[data-theme="light"]')
+    expect(page).to have_selector('.auth-card')
+  end
 end

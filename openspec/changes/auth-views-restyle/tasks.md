@@ -60,7 +60,7 @@ Orchestrator: ask user for chain strategy (stacked-to-main / feature-branch-chai
 
 ## Phase 5: Verification & Cleanup
 
-- [ ] 5.1 System spec sweep: all 5 screens render correctly under `data-theme=light` and `data-theme=dark`, no hardcoded colors (spec: Theme Token Fidelity)
-- [ ] 5.2 Run full `bin/rspec`; fix regressions
-- [ ] 5.3 Confirm no `devise:views` generator artifacts committed (design decision: hand-authored only)
-- [ ] 5.4 Update `design.md` Open Questions — mark CSS manifest wiring resolved with chosen approach
+- [x] 5.1 System spec sweep: all 5 screens render correctly under `data-theme=light` and `data-theme=dark`, no hardcoded colors (spec: Theme Token Fidelity)
+- [x] 5.2 Run full `bin/rspec`; fix regressions
+- [x] 5.3 Confirm no `devise:views` generator artifacts committed (design decision: hand-authored only)
+- [x] 5.4 Update `design.md` Open Questions — mark CSS manifest wiring resolved with chosen approach

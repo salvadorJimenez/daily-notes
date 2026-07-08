@@ -26,6 +26,21 @@ RSpec.describe 'devise/passwords (Forgot/Reset Password screens)', type: :system
         expect(page).to have_no_link('Crear cuenta')
       end
     end
+
+    it 'renders the Auth Card under both light and dark themes (spec: Theme Token Fidelity)' do
+      visit new_user_password_path
+      page.driver.browser.manage.add_cookie(name: 'theme', value: 'dark')
+      visit new_user_password_path
+
+      expect(page).to have_selector('html[data-theme="dark"]')
+      expect(page).to have_selector('.auth-card')
+
+      page.driver.browser.manage.add_cookie(name: 'theme', value: 'light')
+      visit new_user_password_path
+
+      expect(page).to have_selector('html[data-theme="light"]')
+      expect(page).to have_selector('.auth-card')
+    end
   end
 
   describe 'devise/passwords/edit (Reset Password screen)' do
@@ -69,6 +84,23 @@ RSpec.describe 'devise/passwords (Forgot/Reset Password screens)', type: :system
       click_button 'Cambiar contraseña'
 
       expect(page).to have_current_path(root_path)
+    end
+
+    it 'renders the Auth Card under both light and dark themes (spec: Theme Token Fidelity)' do
+      token = user.send_reset_password_instructions
+      visit edit_user_password_path(reset_password_token: token)
+
+      page.driver.browser.manage.add_cookie(name: 'theme', value: 'dark')
+      visit edit_user_password_path(reset_password_token: token)
+
+      expect(page).to have_selector('html[data-theme="dark"]')
+      expect(page).to have_selector('.auth-card')
+
+      page.driver.browser.manage.add_cookie(name: 'theme', value: 'light')
+      visit edit_user_password_path(reset_password_token: token)
+
+      expect(page).to have_selector('html[data-theme="light"]')
+      expect(page).to have_selector('.auth-card')
     end
   end
 end

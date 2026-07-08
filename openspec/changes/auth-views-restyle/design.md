@@ -86,4 +86,6 @@ No migration. View/CSS/JS only; `git revert` restores gem defaults + text toggle
 
 ## Open Questions
 
-- [ ] Confirm at apply time how `auth.css` joins the Propshaft load path — mirror how `theme.css` is wired through the single `stylesheet_link_tag :app` (added tag vs. manifest `@import`).
+- [x] Confirm at apply time how `auth.css` joins the Propshaft load path — mirror how `theme.css` is wired through the single `stylesheet_link_tag :app` (added tag vs. manifest `@import`).
+
+  **Resolved (PR1, `app/assets/stylesheets/auth.css`):** No manifest edit needed. Propshaft's `stylesheet_link_tag :app` in `app/views/layouts/application.html.erb` already bulk-includes every stylesheet under `app/assets/stylesheets/`, the same way it already picks up `theme.css`. Dropping `auth.css` in that directory is sufficient — it is auto-bundled alongside `theme.css` with zero additional wiring.

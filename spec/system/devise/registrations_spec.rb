@@ -83,4 +83,19 @@ RSpec.describe 'devise/registrations/new (Sign Up screen)', type: :system do
     all('.form-field__toggle')[1].click
     expect(find_field('Confirmar contraseña')[:type]).to eq('text')
   end
+
+  it 'renders the Auth Card under both light and dark themes (spec: Theme Token Fidelity)' do
+    visit new_user_registration_path
+    page.driver.browser.manage.add_cookie(name: 'theme', value: 'dark')
+    visit new_user_registration_path
+
+    expect(page).to have_selector('html[data-theme="dark"]')
+    expect(page).to have_selector('.auth-card')
+
+    page.driver.browser.manage.add_cookie(name: 'theme', value: 'light')
+    visit new_user_registration_path
+
+    expect(page).to have_selector('html[data-theme="light"]')
+    expect(page).to have_selector('.auth-card')
+  end
 end
