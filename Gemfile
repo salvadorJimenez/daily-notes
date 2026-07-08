@@ -58,6 +58,10 @@ group :development, :test do
   # RuboCop cops for Rails idioms [https://github.com/rubocop/rubocop-rails]
   gem 'rubocop-rails', require: false
 
+  # Detects N+1 queries and unused eager loading; raises in test so N+1s
+  # fail specs instead of only warning in dev [https://github.com/flyerhzm/bullet]
+  gem 'bullet'
+
   # RSpec for Rails [https://github.com/rspec/rspec-rails]
   gem 'rspec-rails'
 
