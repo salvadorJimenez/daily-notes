@@ -47,18 +47,18 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 2 — WU2 board-view (spec: board-view, app-shell delta)
 
-- [ ] 2.1 [RED] `spec/requests/boards_spec.rb` — `POST /boards` creates board (inline name; blank → "Tablero sin título"), seeds 3 starter columns, turbo_stream appends to sidebar
-- [ ] 2.2 [GREEN] `app/controllers/boards_controller.rb#create`; `config/routes.rb` nested board/column/task routes; `app/views/boards/_inline_form.html.erb` (reuses `inline_edit_controller.js`)
-- [ ] 2.3 [RED] `spec/requests/boards_spec.rb` — `GET /` sidebar TABLEROS renders real flat board list (placeholder removed); `GET /boards/:id` renders kanban: columns in position order, task cards in position order, per-column count badge
-- [ ] 2.4 [GREEN] `SidebarNavigable` extended with `@sidebar_boards = current_user.boards.order(:position)`; `app/views/boards/_board.html.erb` (sidebar row); remove `app/views/shared/_tableros_placeholder.html.erb`; `boards_controller#show` eager-loads `current_user.boards.includes(columns: :tasks).find(id)`; `app/views/boards/show.html.erb`, `columns/_column.html.erb`, `tasks/_task.html.erb`
-- [ ] 2.5 [RED] `spec/requests/boards_spec.rb` (Bullet-tagged) — nested Board→Columns→Tasks render triggers zero N+1 queries
-- [ ] 2.6 [GREEN] confirm/adjust `.includes(columns: :tasks)` satisfies Bullet; `config/initializers/bullet.rb` raise enabled in test env
-- [ ] 2.7 [RED] `spec/requests/columns_spec.rb` — `POST /boards/:id/columns` appends column at max+1 ("+ Agregar columna"), turbo_stream append
-- [ ] 2.8 [GREEN] `columns_controller#create`; `app/views/boards/_add_column.html.erb`
-- [ ] 2.9 [RED] `spec/requests/tasks_spec.rb` — `POST /columns/:id/tasks` inline quick-add ("+ Agregar tarjeta") creates name-only task (blank description) at max+1, turbo_stream append, no modal
-- [ ] 2.10 [GREEN] `tasks_controller#create`; `app/views/columns/_add_task.html.erb`
-- [ ] 2.11 [RED+GREEN] `spec/system/board_view_spec.rb` — unlimited columns + cards render in order; append-only column/card creation; sidebar board list navigates into kanban
-- [ ] 2.12 [REFACTOR] confirm `inline_edit`/`collapse` Stimulus controllers reused from notes-core (not duplicated) for board create + sidebar row; full WU2 suite green
+- [x] 2.1 [RED] `spec/requests/boards_spec.rb` — `POST /boards` creates board (inline name; blank → "Tablero sin título"), seeds 3 starter columns, turbo_stream appends to sidebar
+- [x] 2.2 [GREEN] `app/controllers/boards_controller.rb#create`; `config/routes.rb` nested board/column/task routes; reuses `folders/_inline_form.html.erb` (not a new `boards/_inline_form.html.erb` — see Deviations) via `inline_edit_controller.js`
+- [x] 2.3 [RED] `spec/requests/boards_spec.rb` — `GET /` sidebar TABLEROS renders real flat board list (placeholder removed); `GET /boards/:id` renders kanban: columns in position order, task cards in position order, per-column count badge
+- [x] 2.4 [GREEN] `SidebarNavigable` extended with `@sidebar_boards = current_user.boards.order(:position)`; `app/views/boards/_board.html.erb` (sidebar row); removed `app/views/shared/_tableros_placeholder.html.erb`; `boards_controller#show` eager-loads `current_user.boards.includes(columns: :tasks).find(id)`; `app/views/boards/show.html.erb`, `columns/_column.html.erb`, `tasks/_task.html.erb`
+- [x] 2.5 [RED] `spec/requests/boards_spec.rb` (Bullet-tagged) — nested Board→Columns→Tasks render triggers zero N+1 queries
+- [x] 2.6 [GREEN] confirmed `.includes(columns: :tasks)` satisfies Bullet; `config.after_initialize` raise enabled in test env (`config/environments/test.rb`, already in place from notes-core)
+- [x] 2.7 [RED] `spec/requests/columns_spec.rb` — `POST /boards/:id/columns` appends column at max+1 ("+ Agregar columna"), turbo_stream append
+- [x] 2.8 [GREEN] `columns_controller#create`; `app/views/boards/_add_column.html.erb`
+- [x] 2.9 [RED] `spec/requests/tasks_spec.rb` — `POST /columns/:id/tasks` inline quick-add ("+ Agregar tarjeta") creates name-only task (blank description) at max+1, turbo_stream append, no modal
+- [x] 2.10 [GREEN] `tasks_controller#create`; `app/views/columns/_add_task.html.erb`
+- [x] 2.11 [RED+GREEN] `spec/system/board_view_spec.rb` — unlimited columns + cards render in order; append-only column/card creation; sidebar board list navigates into kanban
+- [x] 2.12 [REFACTOR] confirmed `inline_edit`/`collapse` Stimulus controllers reused from notes-core (not duplicated) for board create + sidebar row; full WU2 suite green (319/319 full repo suite)
 
 ## Phase 3 — WU3 task-detail (spec: task-detail)
 
