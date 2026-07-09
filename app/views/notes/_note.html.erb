@@ -1,8 +1,8 @@
 <%# Note row nested under its Folder — links to notes#show (note-editor
-    read-only, WU3). `inline_edit` toggles the row between its display
+    read-only, WU3). `inline-edit` toggles the row between its display
     state (`.note__row`) and the rename form, reused from
     `folders/_inline_form` (spec: notes-crud "Rename via Context Menu"). %>
-<li id="<%= dom_id(note) %>" class="note" data-controller="inline_edit">
+<li id="<%= dom_id(note) %>" class="note" data-controller="inline-edit">
   <div class="note__row" data-inline-edit-target="display">
     <%= link_to note.title, note_path(note), class: 'note__link' %>
     <div class="note__actions">

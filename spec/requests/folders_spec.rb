@@ -81,8 +81,8 @@ RSpec.describe 'Folders', type: :request do
       expect do
         delete folder_path(folder)
       end.to change(Folder, :count).by(-1)
-        .and change(Note, :count).by(-2)
-        .and change(Block, :count).by(-2)
+                                   .and change(Note, :count).by(-2)
+                                                            .and change(Block, :count).by(-2)
 
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
       expect(response.body).to include('action="remove"')

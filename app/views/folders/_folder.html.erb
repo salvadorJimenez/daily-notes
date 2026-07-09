@@ -3,9 +3,9 @@
     folder"). Renders collapsed by default; notes are eager-rendered and
     only visibility-toggled by the same `collapse` controller (design.md)
     so a future CRUD/autosave action always hits live DOM, not a re-fetch.
-    `inline_edit` toggles the row between its display state (`.folder__row`)
+    `inline-edit` toggles the row between its display state (`.folder__row`)
     and the rename form, reused from `folders/_inline_form`. %>
-<li id="<%= dom_id(folder) %>" class="folder collapsed" data-controller="collapse inline_edit">
+<li id="<%= dom_id(folder) %>" class="folder collapsed" data-controller="collapse inline-edit">
   <div class="folder__row" data-inline-edit-target="display">
     <button type="button" class="folder__header" data-action="collapse#toggle">
       <span data-collapse-target="chevronRight"><%= icon('chevron-right', class: 'folder__chevron') %></span>

@@ -31,7 +31,8 @@ RSpec.describe 'Note Editor (read-only)', type: :system do
     # descendant one, still asserting the same real behavior (title text at
     # the top, above the blocks), just no longer coupled to the exact
     # wrapper depth.
-    expect(page).to have_selector('.note-editor__title-wrap:first-child h1.note-editor__title', text: 'Plan de proyecto')
+    expect(page).to have_selector('.note-editor__title-wrap:first-child h1.note-editor__title',
+                                  text: 'Plan de proyecto')
 
     # WU4 (block CRUD) wraps every block in a Turbo Frame for click-to-edit
     # (design.md decision #5), so `.block` is now a descendant, not a
