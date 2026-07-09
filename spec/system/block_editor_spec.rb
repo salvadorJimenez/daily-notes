@@ -128,6 +128,28 @@ RSpec.describe 'Block Editor (click-to-edit + autosave)', type: :system do
     expect(block.reload.content).to eq({ 'text' => 'Texto sin cambios' })
   end
 
+  it 'does not submit or persist a change when the field is edited then cleared back to blank before blur' do
+    block = create(:block, :paragraph, note: note, content: { 'text' => 'Texto original' })
+    visit note_path(note)
+
+    find('.block--paragraph').click
+    field = find('.block-form__textarea')
+    field.set('Texto temporal')
+    field.set('')
+    blur(field)
+
+    # Give the 300ms debounce window a chance to fire before asserting
+    # nothing happened — a bare `have_selector` check can otherwise
+    # false-pass by observing the form before the timer runs.
+    sleep 0.5
+
+    # Blank content is skipped, same as an unmodified blur (design.md
+    # decision #5: debounce + skip both no-op AND blank-content blur) — the
+    # form stays open and the stored content is untouched.
+    expect(page).to have_selector('.block-form__textarea')
+    expect(block.reload.content).to eq({ 'text' => 'Texto original' })
+  end
+
   it 'creates a new block via the "+ Agregar bloque" type picker, appended at the end' do
     create(:block, :paragraph, note: note, content: { 'text' => 'Primer bloque' })
     visit note_path(note)

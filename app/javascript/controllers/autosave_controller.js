@@ -7,9 +7,12 @@ import { Controller } from "@hotwired/stimulus"
 // changed since focus, it waits a short debounce window then submits the
 // enclosing form. An unmodified blur is a no-op — it must not create a
 // spurious save (spec: "Unmodified blur does not create a spurious save
-// conflict"). Placed on the `<form>` itself (`data-controller="autosave"`
-// in each blocks/{type}/_form.html.erb partial) so `this.element` is
-// always the form to submit.
+// conflict"). A blur that leaves the field blank/whitespace-only is also a
+// no-op (design.md decision #5: debounce + skip both no-op AND
+// blank-content blur) — clearing a field back to empty must not persist
+// blank content. Placed on the `<form>` itself
+// (`data-controller="autosave"` in each blocks/{type}/_form.html.erb
+// partial) so `this.element` is always the form to submit.
 const DEBOUNCE_MS = 300
 
 export default class extends Controller {
@@ -23,7 +26,9 @@ export default class extends Controller {
 
   save(event) {
     const field = event.target
-    if (String(this.fieldValue(field)) === field.dataset.autosaveOriginalValue) return
+    const currentValue = this.fieldValue(field)
+    if (String(currentValue) === field.dataset.autosaveOriginalValue) return
+    if (typeof currentValue === "string" && currentValue.trim() === "") return
 
     clearTimeout(this.timeout)
     this.timeout = setTimeout(() => this.element.requestSubmit(), DEBOUNCE_MS)
