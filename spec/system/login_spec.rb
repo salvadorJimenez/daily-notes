@@ -19,7 +19,9 @@ RSpec.describe 'Login flow', type: :system do
     click_button 'Iniciar sesión'
 
     expect(page).to have_current_path(root_path)
-    expect(page).to have_content('Sesión iniciada')
+    expect(page).to have_content('Signed in successfully.')
+    expect(page).to have_content('NOTAS')
+    expect(page).to have_content('Selecciona una nota o un tablero')
 
     click_button 'Log out'
 

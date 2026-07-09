@@ -1,0 +1,18 @@
+<%# Edit form for a bulleted_list Block (Blocks::Content::BulletedList shape:
+    { "items" => ["...", ...] }). One text input per existing item, explicit
+    index keys so `Blocks::Content::BulletedList.from_params` can rebuild
+    the array in order (see Blocks::Content::Base.ordered_array). Adding or
+    removing items is out of scope for this change, same as the table
+    grid's fixed row/column count (design.md "Open Questions"). %>
+<%= turbo_frame_tag(block, class: "block-frame") do %>
+  <%= form_with url: block_path(block), method: :patch, data: { controller: 'autosave' },
+        class: 'block-form block-form--bulleted-list' do %>
+    <% block.content['items'].each_with_index do |item, index| %>
+      <%= text_field_tag "block[content][items][#{index}]", item, class: 'block-form__text-input',
+            data: { action: 'focus->autosave#focus blur->autosave#save' } %>
+    <% end %>
+    <% if block.errors[:content].present? %>
+      <p class="block-form__error"><%= block.errors[:content].to_sentence %></p>
+    <% end %>
+  <% end %>
+<% end %>

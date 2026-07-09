@@ -1,0 +1,14 @@
+<%# Edit form for a paragraph Block (Blocks::Content::Paragraph shape:
+    { "text" => "..." }). Autosaves on debounced blur (spec: note-editor
+    "Autosave on blur, no explicit save button") — no plain helpers used
+    (`_tag` helpers only) since `:content` is not a real AR attribute. %>
+<%= turbo_frame_tag(block, class: "block-frame") do %>
+  <%= form_with url: block_path(block), method: :patch, data: { controller: 'autosave' },
+        class: 'block-form block-form--paragraph' do %>
+    <%= text_area_tag 'block[content][text]', block.content['text'], class: 'block-form__textarea',
+          data: { action: 'focus->autosave#focus blur->autosave#save' } %>
+    <% if block.errors[:content].present? %>
+      <p class="block-form__error"><%= block.errors[:content].to_sentence %></p>
+    <% end %>
+  <% end %>
+<% end %>

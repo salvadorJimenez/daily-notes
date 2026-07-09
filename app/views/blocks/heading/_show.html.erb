@@ -1,0 +1,8 @@
+<%# Shape: { "text" => "..." } (Blocks::Content::Heading). Clicking the
+    block swaps it to its edit form via the enclosing Turbo Frame (spec:
+    note-editor "Static render vs. click-to-edit form per block type"). %>
+<%= turbo_frame_tag(block, class: "block-frame") do %>
+  <%= link_to edit_block_path(block), class: "block block--heading" do %>
+    <h2 class="block__heading"><%= block.content['text'] %></h2>
+  <% end %>
+<% end %>

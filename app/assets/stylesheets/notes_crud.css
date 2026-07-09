@@ -1,0 +1,215 @@
+/*
+ * Folder/Note CRUD (notes-core WU5, spec: notes-crud): inline create/rename
+ * forms, the row Context Menu popover, the Delete Confirmation Dialog, and
+ * the Note Editor's inline title edit (task 5.11).
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as sidebar.css/note_editor.css — no manifest edit needed.
+ */
+
+/* Generic inline create/rename text input (folders/_inline_form,
+   design-brief §5 Screen 10 "Folder row — creating/renaming"). */
+.inline-form {
+  display: block;
+}
+
+.inline-form__input {
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.inline-form__input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+/* Row Context Menu popover (design-brief §8 "Deleting", reuses the WU4
+   `popover` Stimulus controller). */
+.context-menu {
+  position: relative;
+}
+
+.context-menu__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--color-tertiary);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.context-menu__trigger:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.context-menu__trigger-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.context-menu__panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 2;
+  min-width: 160px;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+}
+
+.context-menu__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.context-menu__option:hover {
+  background-color: var(--color-inset);
+}
+
+.context-menu__option--destructive {
+  color: var(--color-error);
+}
+
+.context-menu__option-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Delete Confirmation Dialog (design-brief §5 Screen 11, §8 "Deleting") —
+   native <dialog>, styled to match the app's modal treatment (Auth Card /
+   Task Detail pattern from design-brief §9). */
+.delete-dialog {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+
+.delete-dialog::backdrop {
+  background-color: rgb(0 0 0 / 40%);
+}
+
+.delete-dialog__icon-svg {
+  width: 24px;
+  height: 24px;
+  color: var(--color-error);
+}
+
+.delete-dialog__title {
+  margin: 12px 0 8px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.delete-dialog__body {
+  margin: 0 0 20px;
+  color: var(--color-secondary);
+  font-size: 0.9375rem;
+}
+
+.delete-dialog__error {
+  margin: -8px 0 20px;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.delete-dialog__error[hidden] {
+  display: none;
+}
+
+.delete-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.delete-dialog__cancel {
+  padding: 8px 16px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.delete-dialog__cancel:hover {
+  background-color: var(--color-inset);
+}
+
+.delete-dialog__confirm {
+  padding: 8px 16px;
+  color: var(--color-on-accent);
+  font-size: 0.875rem;
+  background-color: var(--color-error);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.delete-dialog__confirm:hover {
+  opacity: 0.9;
+}
+
+/* Note title inline-edit (task 5.11, spec: note-editor "Note title is
+   directly editable inline"). */
+.note-editor__title-wrap {
+  margin: 0 0 24px;
+}
+
+.note-editor__title[data-inline-edit-target='display'] {
+  margin: 0;
+  cursor: text;
+}
+
+.note-editor__title-form[hidden] {
+  display: none;
+}
+
+.note-editor__title-input {
+  width: 100%;
+  padding: 0;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 700;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--color-accent);
+  outline: none;
+}

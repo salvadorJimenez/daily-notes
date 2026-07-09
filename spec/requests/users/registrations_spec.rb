@@ -9,6 +9,14 @@ RSpec.describe 'Users::Registrations', type: :request do
 
       expect(response).to redirect_to(new_user_session_path)
     end
+
+    it 'logs the rejected attempt' do
+      allow(Log).to receive(:warn)
+
+      get new_user_registration_path
+
+      expect(Log).to have_received(:warn).with('sign-up attempt rejected: registration closed', ip: anything)
+    end
   end
 
   describe 'POST /users/sign_up' do

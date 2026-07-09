@@ -1,0 +1,8 @@
+<%# Full-page entry point for the Note Editor (spec: note-editor). The
+    actual markup lives in `notes/_editor`, shared with `notes#create`'s
+    turbo_stream response (see app/controllers/notes_controller.rb#create)
+    so a newly-created note opens the same editor without a full page
+    navigation. `content_for(:title, ...)` only makes sense for a real
+    layout render, so it stays here rather than in the shared partial. %>
+<% content_for :title, @note.title %>
+<%= render 'notes/editor', note: @note %>

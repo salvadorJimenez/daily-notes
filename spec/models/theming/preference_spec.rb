@@ -25,6 +25,33 @@ RSpec.describe Theming::Preference, type: :model do
     end
   end
 
+  describe 'logging' do
+    it 'logs a warning for a present but malformed cookie value' do
+      allow(Log).to receive(:warn)
+
+      described_class.new('blue')
+
+      expect(Log).to have_received(:warn).with('malformed theme cookie ignored', raw_value: 'blue')
+    end
+
+    it 'does not log when the cookie is simply missing (nil/blank, not malformed)' do
+      allow(Log).to receive(:warn)
+
+      described_class.new(nil)
+      described_class.new('')
+
+      expect(Log).not_to have_received(:warn)
+    end
+
+    it 'does not log for a valid cookie value' do
+      allow(Log).to receive(:warn)
+
+      described_class.new('dark')
+
+      expect(Log).not_to have_received(:warn)
+    end
+  end
+
   describe '#dark?' do
     it 'is true when the value is "dark"' do
       expect(described_class.new('dark')).to be_dark

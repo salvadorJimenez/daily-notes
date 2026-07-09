@@ -1,0 +1,24 @@
+<%# Shape: { "items" => [{ "text" => "...", "checked" => true|false }, ...] }
+    (Blocks::Content::Checklist). spec: note-editor "Checklist item checkbox
+    is toggleable in static render ... without opening the full edit form"
+    — the checkbox is its own `PATCH /blocks/:id` button (toggles just that
+    item, re-renders this same static partial); clicking an item's text
+    opens the full edit form via the enclosing Turbo Frame instead. %>
+<%= turbo_frame_tag(block, class: "block-frame") do %>
+  <div class="block block--checklist">
+    <ul class="checklist-list">
+      <% block.content['items'].each_with_index do |item, index| %>
+        <li class="checklist-item<%= ' checklist-item--checked' if item['checked'] %>">
+          <%= button_to block_path(block), method: :patch,
+                params: checklist_toggle_params(block, index),
+                class: 'checklist-item__checkbox-btn',
+                form: { class: 'checklist-item__checkbox-form' },
+                aria: { label: item['checked'] ? 'Desmarcar' : 'Marcar' } do %>
+            <%= icon(item['checked'] ? 'square-check-big' : 'square', class: 'checklist-item__icon') %>
+          <% end %>
+          <%= link_to item['text'], edit_block_path(block), class: 'checklist-item__text' %>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

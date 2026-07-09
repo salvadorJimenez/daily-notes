@@ -58,8 +58,18 @@ group :development, :test do
   # RuboCop cops for Rails idioms [https://github.com/rubocop/rubocop-rails]
   gem 'rubocop-rails', require: false
 
+  # Detects N+1 queries and unused eager loading; raises in test so N+1s
+  # fail specs instead of only warning in dev [https://github.com/flyerhzm/bullet]
+  gem 'bullet'
+
   # RSpec for Rails [https://github.com/rspec/rspec-rails]
   gem 'rspec-rails'
+
+  # Adds a schema comment block above each model class definition, and
+  # keeps it in sync automatically after every migration. Rails 8 / Ruby
+  # 3.4+ compatible fork of the unmaintained `annotate` gem
+  # [https://github.com/eddyjaga/annotate_models-rails8]
+  gem 'db-annotate', require: 'annotate'
 end
 
 group :development do
@@ -71,6 +81,9 @@ group :development do
 end
 
 group :test do
+  # Test data builder, used instead of fixtures [https://github.com/thoughtbot/factory_bot_rails]
+  gem 'factory_bot_rails'
+
   # Simulates a browser for integration/system tests [https://github.com/teamcapybara/capybara]
   gem 'capybara'
 

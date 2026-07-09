@@ -52,4 +52,13 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # Turns N+1 queries and unused-eager-loading into spec FAILURES (not just
+  # log warnings) so they're caught the moment the offending code is written,
+  # not discovered later in production under real data volume.
+  config.after_initialize do
+    Bullet.enable = true
+    Bullet.bullet_logger = true
+    Bullet.raise = true
+  end
 end

@@ -16,6 +16,7 @@ module Users
     def ensure_registration_open!
       return if Rails.application.config.x.registration_open
 
+      Log.warn('sign-up attempt rejected: registration closed', ip: request.remote_ip)
       redirect_to new_user_session_path, alert: closed_registration_message
     end
 

@@ -10,9 +10,45 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_07_223501) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_08_150003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "blocks", force: :cascade do |t|
+    t.integer "block_type", null: false
+    t.jsonb "content", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.bigint "note_id", null: false
+    t.integer "position", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["note_id", "position"], name: "index_blocks_on_note_id_and_position", unique: true
+    t.index ["note_id"], name: "index_blocks_on_note_id"
+    t.index ["user_id"], name: "index_blocks_on_user_id"
+  end
+
+  create_table "folders", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["user_id", "position"], name: "index_folders_on_user_id_and_position"
+    t.index ["user_id"], name: "index_folders_on_user_id"
+  end
+
+  create_table "notes", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "folder_id", null: false
+    t.integer "font_family", default: 0, null: false
+    t.integer "position", default: 0, null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["folder_id", "position"], name: "index_notes_on_folder_id_and_position"
+    t.index ["folder_id"], name: "index_notes_on_folder_id"
+    t.index ["user_id"], name: "index_notes_on_user_id"
+  end
 
   create_table "users", force: :cascade do |t|
     t.datetime "confirmation_sent_at"
@@ -30,4 +66,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_07_223501) do
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
+
+  add_foreign_key "blocks", "notes"
+  add_foreign_key "blocks", "users"
+  add_foreign_key "folders", "users"
+  add_foreign_key "notes", "folders"
+  add_foreign_key "notes", "users"
 end

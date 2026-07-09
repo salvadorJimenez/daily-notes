@@ -1,0 +1,338 @@
+/*
+ * App Shell: persistent sidebar (NOTAS/TABLEROS) + main panel.
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as auth.css — no manifest edit needed.
+ *
+ * See openspec/changes/notes-core/design.md "Sidebar grid CSS (real rules)"
+ * for the exact reflow rules below — CSS Grid `:has()` template swap, NOT
+ * flex-grow or a static `max-height: 50%` (both explicitly rejected: they
+ * cannot let a collapsed section free its space for its sibling).
+ */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  /* Fixed (not min-height): the shell must NOT grow past the viewport, or
+     .sidebar-section's 1fr row would size to fit its content instead of
+     clipping it — breaking "overflowing content scrolls within its own
+     region, not the page" (spec: app-shell). */
+  height: 100vh;
+}
+
+.sidebar {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 0;
+  background-color: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.sidebar-header {
+  padding: 20px 16px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Flexible middle region: NOTAS + TABLEROS, 50/50 by default (design.md decision #4). */
+.sidebar-middle {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar-section {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sidebar-section.collapsed {
+  overflow: hidden;
+  grid-template-rows: auto;
+}
+
+.sidebar-section.collapsed .sidebar-section__body {
+  display: none;
+}
+
+/* :has() reflow: a collapsed section frees its space for its expanded sibling. */
+.sidebar-middle:has(.notas.collapsed):not(:has(.tableros.collapsed)) {
+  grid-template-rows: auto 1fr;
+}
+
+.sidebar-middle:has(.tableros.collapsed):not(:has(.notas.collapsed)) {
+  grid-template-rows: 1fr auto;
+}
+
+.sidebar-middle:has(.notas.collapsed):has(.tableros.collapsed) {
+  grid-template-rows: auto auto;
+}
+
+.sidebar-section__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* NOTAS' "+ Nueva carpeta" create-affordance (WU5, spec: notes-crud
+   "Inline folder creation") — absolutely positioned over the header row,
+   NOT a grid-row sibling of `.sidebar-section__header`, so it does not
+   participate in `.sidebar-section`'s own `grid-template-rows: auto` sizing
+   when collapsed (a second in-flow grid item there would size the "auto"
+   row to an inflated max-content estimate instead of the header's actual
+   rendered height — see the collapse-to-header-height system spec). */
+.sidebar-section__add {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--color-tertiary);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sidebar-section__add:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.sidebar-section__add-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar-section__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--color-tertiary);
+}
+
+.sidebar-section__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-tertiary);
+}
+
+.sidebar-section__body {
+  min-height: 0;
+  padding: 0 8px 8px;
+}
+
+.folder-list,
+.folder__body {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Folder row (spec: notes-crud "Inline note creation inside a folder",
+   "Rename via Context Menu") — header (collapse toggle) + on-hover action
+   icons (design-brief §5 Screen 10 "Folder row — hover"). */
+.folder__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.folder__header {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-text);
+}
+
+.folder__header:hover {
+  background-color: var(--color-inset);
+}
+
+.folder__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--color-tertiary);
+}
+
+.folder__name {
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On-hover leading "+" (add note) + trailing context-menu icon
+   (design-brief §5 Screen 10 "Folder row — hover"): hidden until the row
+   is hovered/focused, so the default row stays visually quiet. */
+.folder__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  opacity: 0;
+}
+
+.folder__row:hover .folder__actions,
+.folder__row:focus-within .folder__actions {
+  opacity: 1;
+}
+
+.folder__add-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--color-tertiary);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.folder__add-note:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.folder__add-note-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.folder__inline-form {
+  padding: 2px 8px;
+}
+
+.folder__body {
+  padding-left: 20px;
+}
+
+.folder.collapsed .folder__body {
+  display: none;
+}
+
+/* Note row (spec: notes-crud "Rename via Context Menu") — same on-hover
+   context-menu affordance as the Folder row, no leading "+" (notes have no
+   children). */
+.note__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.note__link {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.note__link:hover {
+  background-color: var(--color-inset);
+  color: var(--color-text);
+}
+
+.note__actions {
+  display: flex;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.note__row:hover .note__actions,
+.note__row:focus-within .note__actions {
+  opacity: 1;
+}
+
+.note__inline-form {
+  padding: 2px 8px;
+}
+
+.tableros-placeholder {
+  padding: 8px;
+  font-size: 0.875rem;
+  color: var(--color-tertiary);
+}
+
+.sidebar-user-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sidebar-user-row__icon {
+  width: 20px;
+  height: 20px;
+  color: var(--color-tertiary);
+  flex-shrink: 0;
+}
+
+.sidebar-user-row__name {
+  flex: 1;
+  overflow: hidden;
+  font-size: 0.875rem;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-row__logout {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.sidebar-user-row__logout:hover {
+  color: var(--color-accent-hover);
+}
+
+.main-panel {
+  overflow-y: auto;
+}
+
+.main-panel__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--color-tertiary);
+  font-size: 0.9375rem;
+}

@@ -65,3 +65,47 @@ jobs:
       - name: Lint code for consistent style
         run: bin/rubocop -f github
 
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        ports: [ "5432:5432" ]
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      RAILS_ENV: test
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      # spec/system/*_spec.rb use `driven_by(:selenium_chrome_headless)` —
+      # a real Chrome binary is required so selenium-webdriver's Selenium
+      # Manager can resolve/download a matching chromedriver.
+      - name: Set up Chrome for system specs
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Prepare test database
+        run: bin/rails db:test:prepare
+
+      - name: Run test suite
+        run: bin/rspec
+

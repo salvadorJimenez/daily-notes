@@ -1,0 +1,19 @@
+<%# "+ Agregar bloque" affordance + type picker (spec: note-editor
+    "Add-block affordance with type picker"). Reuses the generic `popover`
+    Stimulus controller (design.md decision #7) — no menu-specific JS. %>
+<div class="add-block" data-controller="popover">
+  <button type="button" class="add-block__trigger" data-action="click->popover#toggle">
+    <%= icon('plus', class: 'add-block__icon') %>
+    Agregar bloque
+  </button>
+  <ul class="add-block__menu" data-popover-target="panel" hidden>
+    <% { paragraph: 'Párrafo', heading: 'Título', checklist: 'Lista de tareas',
+         bulleted_list: 'Lista con viñetas', table: 'Tabla' }.each do |type, label| %>
+      <li>
+        <%= button_to note_blocks_path(note), params: { block_type: type }, class: 'add-block__option' do %>
+          <%= label %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</div>

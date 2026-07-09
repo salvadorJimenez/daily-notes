@@ -1,0 +1,27 @@
+<%# Shape: { "columns" => ["Col 1", ...], "rows" => [["a", "b", ...], ...] }
+    (Blocks::Content::Table) — every row's length matches columns.length.
+    Clicking the block swaps it to its edit form via the enclosing Turbo
+    Frame (spec: note-editor "Static render vs. click-to-edit form per
+    block type"). %>
+<%= turbo_frame_tag(block, class: "block-frame") do %>
+  <%= link_to edit_block_path(block), class: "block block--table" do %>
+    <table class="block-table">
+      <thead>
+        <tr>
+          <% block.content['columns'].each do |column| %>
+            <th class="block-table__cell"><%= column %></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% block.content['rows'].each do |row| %>
+          <tr>
+            <% row.each do |cell| %>
+              <td class="block-table__cell"><%= cell %></td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+<% end %>

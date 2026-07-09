@@ -16,13 +16,6 @@ RSpec.describe 'Theme toggle', type: :system do
     login_as(user, password)
   end
 
-  def login_as(user, password)
-    visit new_user_session_path
-    fill_in 'Email', with: user.email
-    fill_in 'Contraseña', with: password
-    click_button 'Iniciar sesión'
-  end
-
   def emulate_prefers_color_scheme(scheme)
     page.driver.browser.execute_cdp(
       'Emulation.setEmulatedMedia',

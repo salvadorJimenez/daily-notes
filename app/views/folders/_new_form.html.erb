@@ -1,0 +1,13 @@
+<%#
+  Hidden by default; the NOTAS section's "+ Nueva carpeta" button (see
+  app/views/shared/_sidebar.html.erb) activates it via the section's own
+  `inline-edit` controller instance (no `display` target on that instance —
+  the "+" button itself stays visible throughout). Reuses
+  `folders/_inline_form` (spec: notes-crud "Inline folder creation"). Its
+  own id lets `folders_controller#create`'s turbo_stream response replace
+  it with a fresh, blank, hidden copy after a successful create.
+%>
+<li class="folder folder--inline-form" id="new-folder-form" data-inline-edit-target="form" hidden>
+  <%= render "folders/inline_form", url: folders_path, method: :post, value: nil,
+        placeholder: "Nueva carpeta", field_name: "folder[name]" %>
+</li>

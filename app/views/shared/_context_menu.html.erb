@@ -1,0 +1,31 @@
+<%#
+  Generic row Context Menu popover — "Renombrar"/"Eliminar" (spec:
+  notes-crud "Rename via Context Menu", design-brief §8 "Deleting"). Reuses
+  the WU4 `popover` Stimulus controller (design.md decision #7) for
+  open/close, not a duplicate menu-specific one (task 5.10 refactor check).
+  "Renombrar" delegates to the enclosing row's own `inline-edit` controller
+  instance (Folder/Note row markup wraps this partial in
+  `data-controller="... inline-edit"`) — this partial itself is
+  record-agnostic, only `delete_path` differs per call site.
+%>
+<div class="context-menu" data-controller="popover">
+  <button type="button" class="context-menu__trigger" data-action="click->popover#toggle" aria-label="Más opciones">
+    <%= icon('more-horizontal', class: 'context-menu__trigger-icon') %>
+  </button>
+  <ul class="context-menu__panel" data-popover-target="panel" hidden>
+    <li>
+      <button type="button" class="context-menu__option" data-action="click->inline-edit#activate click->popover#close">
+        <%= icon('edit', class: 'context-menu__option-icon') %>
+        Renombrar
+      </button>
+    </li>
+    <li>
+      <%= link_to confirm_delete_path,
+            class: 'context-menu__option context-menu__option--destructive',
+            data: { turbo_frame: 'delete-dialog', action: 'click->popover#close' } do %>
+        <%= icon('trash', class: 'context-menu__option-icon') %>
+        Eliminar
+      <% end %>
+    </li>
+  </ul>
+</div>

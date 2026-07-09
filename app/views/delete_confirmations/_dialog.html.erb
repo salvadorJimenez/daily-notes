@@ -1,0 +1,28 @@
+<%#
+  Generic Delete Confirmation Dialog (design-brief §8 "Deleting" — native
+  <dialog>, no modal infra, design.md decision #7), reusable for both
+  Folder and Note. Body copy is contents-aware (spec: notes-crud
+  "Contents-aware delete confirmation copy") — computed once by the calling
+  controller action (`confirm_delete`), not here, so a leaf item (Note, or
+  a Folder with 0 notes) gets the plain copy while a Folder with N notes
+  gets the cascade copy with the count.
+%>
+<%# The trigger link navigates `data-turbo-frame="delete-dialog"` — Turbo
+    only swaps content into that frame if the RESPONSE itself contains a
+    matching `<turbo-frame id="delete-dialog">` element (the always-empty
+    shell in the layout is just the initial placeholder), so this partial
+    wraps itself in one instead of rendering a bare `<dialog>`. %>
+<%= turbo_frame_tag 'delete-dialog' do %>
+  <dialog class="delete-dialog" data-controller="dialog"
+          data-action="turbo:submit-end->dialog#handleSubmitEnd">
+    <div class="delete-dialog__icon"><%= icon('triangle-alert', class: 'delete-dialog__icon-svg') %></div>
+    <h2 class="delete-dialog__title">¿Eliminar "<%= name %>"?</h2>
+    <p class="delete-dialog__body"><%= body_copy %></p>
+    <%# Hidden until a failed DELETE surfaces it (dialog_controller.js#handleSubmitEnd). %>
+    <p class="delete-dialog__error" data-dialog-target="error" hidden>No se pudo eliminar. Inténtalo de nuevo.</p>
+    <div class="delete-dialog__actions">
+      <button type="button" class="delete-dialog__cancel" data-action="click->dialog#close">Cancelar</button>
+      <%= button_to 'Eliminar', destroy_url, method: :delete, class: 'delete-dialog__confirm' %>
+    </div>
+  </dialog>
+<% end %>

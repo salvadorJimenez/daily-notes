@@ -1,0 +1,29 @@
+<%# Folder row (spec: app-shell "NOTAS renders the real Folder→Note tree";
+    notes-crud "Rename via Context Menu", "Inline note creation inside a
+    folder"). Renders collapsed by default; notes are eager-rendered and
+    only visibility-toggled by the same `collapse` controller (design.md)
+    so a future CRUD/autosave action always hits live DOM, not a re-fetch.
+    `inline-edit` toggles the row between its display state (`.folder__row`)
+    and the rename form, reused from `folders/_inline_form`. %>
+<li id="<%= dom_id(folder) %>" class="folder collapsed" data-controller="collapse inline-edit">
+  <div class="folder__row" data-inline-edit-target="display">
+    <button type="button" class="folder__header" data-action="collapse#toggle">
+      <span data-collapse-target="chevronRight"><%= icon('chevron-right', class: 'folder__chevron') %></span>
+      <span data-collapse-target="chevronDown" class="hidden"><%= icon('chevron-down', class: 'folder__chevron') %></span>
+      <span class="folder__name"><%= folder.name %></span>
+    </button>
+    <div class="folder__actions">
+      <%= button_to folder_notes_path(folder), method: :post, class: 'folder__add-note', form: { title: 'Nueva nota' } do %>
+        <%= icon('plus', class: 'folder__add-note-icon') %>
+      <% end %>
+      <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_folder_path(folder) %>
+    </div>
+  </div>
+  <div class="folder__inline-form" data-inline-edit-target="form" hidden>
+    <%= render 'folders/inline_form', url: folder_path(folder), method: :patch, value: folder.name,
+          placeholder: 'Nueva carpeta', field_name: 'folder[name]' %>
+  </div>
+  <ul class="folder__body" id="folder-<%= folder.id %>-notes">
+    <%= render partial: 'notes/note', collection: folder.notes, as: :note %>
+  </ul>
+</li>

@@ -1,0 +1,286 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# WU2 app-shell (spec: app-shell): GET / is the persistent sidebar shell's
+# entry point. Real note content (notes#show) arrives in WU3 — this PR only
+# covers the sidebar's NOTAS/TABLEROS rendering and the main panel's empty
+# state.
+RSpec.describe 'Notes', type: :request do
+  let(:password) { 'correct-horse-1' }
+  let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
+
+  before { post user_session_path, params: { user: { email: user.email, password: password } } }
+
+  describe 'GET / with no folders (spec: Main panel shows an empty state with nothing selected)' do
+    it 'renders an empty NOTAS section' do
+      get root_path
+
+      expect(response.body).to include('sidebar-section notas')
+      expect(response.body).to include('NOTAS')
+      expect(response.body).not_to include('folder__name')
+    end
+
+    it 'renders the centered main-panel empty state' do
+      get root_path
+
+      expect(response.body).to include('main-panel__empty')
+      expect(response.body).to include('Selecciona una nota o un tablero')
+    end
+  end
+
+  describe 'GET / — TABLEROS (spec: TABLEROS renders an empty placeholder)' do
+    it 'shows the placeholder text with no error' do
+      get root_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('No hay tableros todavía')
+    end
+  end
+
+  describe 'GET / — NOTAS folder/note tree (spec: NOTAS renders the real Folder→Note tree)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note1) { create(:note, folder: folder, title: 'Nota uno') }
+    let!(:note2) { create(:note, folder: folder, title: 'Nota dos') }
+
+    it 'renders the folder name and its notes (eager-rendered; visibility is CSS/JS-only)' do
+      get root_path
+
+      expect(response.body).to include('Trabajo')
+      expect(response.body).to include('Nota uno')
+      expect(response.body).to include('Nota dos')
+    end
+
+    it 'renders the folder row collapsed by default' do
+      get root_path
+
+      # WU5 (notes-crud) adds an `id="folder_<id>"` attribute ahead of
+      # `class` on the row (spec: notes-crud rename/delete turbo_stream
+      # targeting) — attribute order is not the behavior under test, so the
+      # regex no longer anchors on `class` coming first.
+      expect(response.body).to match(/<li[^>]*class="folder collapsed"[^>]*>[\s\S]*?Trabajo/)
+    end
+
+    it 'does not N+1 query notes across multiple folders (Bullet raises on regression)' do
+      other_folder = create(:folder, user: user, name: 'Personal')
+      create(:note, folder: other_folder, title: 'Otra nota')
+
+      expect { get root_path }.not_to raise_error
+    end
+  end
+
+  describe 'GET /notes/:id (spec: note-editor "Blocks render in position order")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto', font_family: :serif) }
+    # Created out of position order on purpose: creation order must not
+    # determine render order, only the stored `position` does.
+    let!(:heading) { create(:block, :heading, note: note, position: 1) }
+    let!(:paragraph) { create(:block, :paragraph, note: note, position: 0) }
+
+    it 'renders the blocks in ascending position order regardless of creation order' do
+      get note_path(note)
+
+      paragraph_index = response.body.index(paragraph.content['text'])
+      heading_index = response.body.index(heading.content['text'])
+
+      expect(paragraph_index).to be < heading_index
+    end
+
+    it "applies the note's font_family" do
+      get note_path(note)
+
+      expect(response.body).to include('note-editor--serif')
+    end
+
+    it "renders the note's title" do
+      get note_path(note)
+
+      expect(response.body).to include('Plan de proyecto')
+    end
+  end
+
+  describe 'GET /notes/:id for another user\'s note (spec: notes-data-model "User-scoped data access")' do
+    let!(:other_note) do
+      other_folder = create(:folder, name: 'Ajena')
+      create(:note, folder: other_folder, title: 'Secreto')
+    end
+
+    it 'returns 404, not the other user\'s note (current_user.notes.find scoped lookup)' do
+      get note_path(other_note)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'logs the denied lookup' do
+      allow(Log).to receive(:warn)
+
+      get note_path(other_note)
+
+      expect(Log).to have_received(:warn).with('record not found', message: anything, path: anything)
+    end
+  end
+
+  describe 'POST /folders/:id/notes (spec: notes-crud "Inline note creation inside a folder")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+
+    it 'creates a blank "Sin título" note inside the folder' do
+      expect do
+        post folder_notes_path(folder)
+      end.to change { folder.notes.count }.by(1)
+
+      expect(folder.notes.last.title).to eq('Sin título')
+    end
+
+    it 'updates #main-panel with the note editor and appends the note row, without a full navigation' do
+      post folder_notes_path(folder)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="update"')
+      expect(response.body).to include('target="main-panel"')
+      expect(response.body).to include('action="append"')
+      expect(response.body).to include("target=\"folder-#{folder.id}-notes\"")
+      expect(response.body).to include('Sin título')
+    end
+
+    it 'renders the inline-edit-controlled row and title markup (regression: Stimulus identifier typo)' do
+      post folder_notes_path(folder)
+
+      expect(response.body).to include('data-controller="inline-edit"')
+    end
+  end
+
+  describe 'PATCH /notes/:id (spec: notes-crud "Renaming a note via context menu")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Sin título') }
+
+    it "updates the note's title" do
+      patch note_path(note), params: { note: { title: 'Plan Q3' } }
+
+      expect(note.reload.title).to eq('Plan Q3')
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('Plan Q3')
+    end
+
+    it 'renders the inline-edit-controlled markup (regression: Stimulus identifier typo)' do
+      patch note_path(note), params: { note: { title: 'Plan Q3' } }
+
+      expect(response.body).to include('data-controller="inline-edit"')
+    end
+
+    it 'falls back to "Sin título" when renamed with a blank title (before_validation fires on update too)' do
+      patch note_path(note), params: { note: { title: '' } }
+
+      expect(note.reload.title).to eq('Sin título')
+      expect(response.body).to include('Sin título')
+    end
+  end
+
+  describe 'GET /notes/:id/confirm_delete (spec: notes-crud "Deleting a note shows plain copy")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'renders the plain leaf-item copy (a note has no children)' do
+      get confirm_delete_note_path(note)
+
+      expect(response.body).to include('Esta acción no se puede deshacer.')
+    end
+
+    it 'wraps the dialog in the delete-dialog turbo frame (regression: missing frame wrapper)' do
+      get confirm_delete_note_path(note)
+
+      expect(response.body).to include('turbo-frame id="delete-dialog"')
+    end
+  end
+
+  describe 'DELETE /notes/:id (spec: notes-crud "Confirmed delete cascades correctly")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    before { create(:block, :paragraph, note: note) }
+
+    it 'destroys the note and its blocks' do
+      expect do
+        delete note_path(note)
+      end.to change(Note, :count).by(-1).and change(Block, :count).by(-1)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="remove"')
+    end
+  end
+
+  describe 'error handling on write failures (BLOCKER: no rescue/observability on create!/update!/destroy!)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'redirects with an alert and logs when note creation fails at the DB level' do
+      allow_any_instance_of(Note).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      post folder_notes_path(folder)
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects with an alert and logs when note rename fails at the DB level' do
+      allow_any_instance_of(Note).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      patch note_path(note), params: { note: { title: 'Plan Q3 v2' } }
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects with an alert and logs when note deletion fails at the DB level' do
+      allow_any_instance_of(Note).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete note_path(note)
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+      expect(Note.exists?(note.id)).to be(true)
+    end
+  end
+
+  describe 'cross-user authorization for notes-crud actions (spec: notes-data-model "User-scoped data access")' do
+    let!(:other_folder) { create(:folder, name: 'Ajena') }
+    let!(:other_note) { create(:note, folder: other_folder, title: 'Secreto') }
+
+    it 'returns 404 creating a note inside another user\'s folder' do
+      expect do
+        post folder_notes_path(other_folder)
+      end.not_to(change { other_folder.notes.count })
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'returns 404 renaming another user\'s note' do
+      patch note_path(other_note), params: { note: { title: 'Hijacked' } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_note.reload.title).not_to eq('Hijacked')
+    end
+
+    it 'returns 404 viewing another user\'s delete confirmation' do
+      get confirm_delete_note_path(other_note)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'returns 404 destroying another user\'s note, and does not destroy it' do
+      expect do
+        delete note_path(other_note)
+      end.not_to change(Note, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+end

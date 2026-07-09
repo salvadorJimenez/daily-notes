@@ -35,9 +35,23 @@ Rails.application.configure do
   # Skip http-to-https redirect for the default health check endpoint.
   # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
-  # Log to STDOUT with the current request id as a default log tag.
-  config.log_tags = [:request_id]
-  config.logger   = ActiveSupport::TaggedLogging.logger($stdout)
+  # Log to STDOUT as one JSON object per line (JsonLogFormatter) — Datadog's
+  # log pipeline auto-recognizes `timestamp`/`level`/`message` and facets
+  # any extra keys `Log.*` calls pass as context. Not using
+  # ActiveSupport::TaggedLogging here: its request-id tag prepends a plain
+  # string ("[req-id] ...") ahead of the message, which would stringify our
+  # structured Hash payloads instead of keeping them as real JSON keys.
+  config.logger = ActiveSupport::Logger.new($stdout)
+
+  # `JsonLogFormatter` lives under app/lib and isn't safe to reference at
+  # top level here — this file is evaluated while building the
+  # Configuration object, before Zeitwerk's autoloader is set up, so a
+  # direct reference raises `NameError: uninitialized constant`.
+  # `config.to_prepare` defers the block until after autoloading is ready.
+  config.to_prepare do
+    Rails.application.config.log_formatter = JsonLogFormatter.new
+    Rails.application.config.logger.formatter = Rails.application.config.log_formatter
+  end
 
   # Change to "debug" to log everything (including potentially personally-identifiable information!).
   config.log_level = ENV.fetch('RAILS_LOG_LEVEL', 'info')

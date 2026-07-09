@@ -37,6 +37,18 @@
       </span>
     </button>
 
-    <%= yield %>
+    <% if user_signed_in? %>
+      <div class="app-shell">
+        <%= render 'shared/sidebar' %>
+        <main class="main-panel" id="main-panel"><%= yield %></main>
+      </div>
+      <%# Always-present empty frame the row Context Menu's "Eliminar" link
+          navigates into (spec: notes-crud "Contents-aware delete
+          confirmation copy") — design.md decision #7: native <dialog>, no
+          modal infra. Reused for both Folder and Note. %>
+      <%= turbo_frame_tag 'delete-dialog' %>
+    <% else %>
+      <%= yield %>
+    <% end %>
   </body>
 </html>

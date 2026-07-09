@@ -1,0 +1,20 @@
+<%#
+  Note title inline-edit (spec: note-editor "Note title is directly
+  editable inline") — same click-to-edit + autosave-on-blur pattern as
+  block editing: clicking the static title swaps to an editable field
+  (`inline-edit`, no Turbo Frame round-trip needed here since the title is
+  already known client-side), and the field autosaves on debounced blur
+  via the same `autosave` Stimulus controller used for blocks (including
+  its unmodified/blank-blur skip behavior, PR4 fix). `notes_controller#update`
+  re-renders this partial in display mode, swapping the field back via
+  turbo_stream (see NotesController#update).
+%>
+<div id="note-title-<%= note.id %>" class="note-editor__title-wrap" data-controller="inline-edit">
+  <h1 class="note-editor__title" data-inline-edit-target="display"
+      data-action="click->inline-edit#activate"><%= note.title %></h1>
+  <%= form_with url: note_path(note), method: :patch, class: 'note-editor__title-form',
+        data: { controller: 'autosave', "inline-edit-target": 'form' }, hidden: true do %>
+    <%= text_field_tag 'note[title]', note.title, class: 'note-editor__title-input',
+          data: { action: 'focus->autosave#focus blur->autosave#save', "inline-edit-target": 'input' } %>
+  <% end %>
+</div>

@@ -1,0 +1,37 @@
+<%# Edit form for a table Block (Blocks::Content::Table shape:
+    { "columns" => [...], "rows" => [[...], ...] }). Columns render
+    read-only (spec: note-editor "table | fixed grid of plain-text cells |
+    per-cell text inputs, same rows/columns" — only cell text is editable)
+    and are NOT resubmitted; `Blocks::Content::Table.from_params` keeps the
+    block's existing columns unchanged. Explicit row/col index keys so rows
+    rebuild in order (see Blocks::Content::Base.ordered_array). %>
+<%= turbo_frame_tag(block, class: "block-frame") do %>
+  <%= form_with url: block_path(block), method: :patch, data: { controller: 'autosave' },
+        class: 'block-form block-form--table' do %>
+    <table class="block-form__table">
+      <thead>
+        <tr>
+          <% block.content['columns'].each do |column| %>
+            <th class="block-form__table-cell"><%= column %></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% block.content['rows'].each_with_index do |row, row_index| %>
+          <tr>
+            <% row.each_with_index do |cell, col_index| %>
+              <td class="block-form__table-cell">
+                <%= text_field_tag "block[content][rows][#{row_index}][#{col_index}]", cell,
+                      class: 'block-form__text-input',
+                      data: { action: 'focus->autosave#focus blur->autosave#save' } %>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if block.errors[:content].present? %>
+      <p class="block-form__error"><%= block.errors[:content].to_sentence %></p>
+    <% end %>
+  <% end %>
+<% end %>

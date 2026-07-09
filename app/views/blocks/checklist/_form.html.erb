@@ -1,0 +1,24 @@
+<%# Edit form for a checklist Block (Blocks::Content::Checklist shape:
+    { "items" => [{ "text" => "...", "checked" => true|false }, ...] }). One
+    checkbox + text input row per existing item, explicit index keys (see
+    Blocks::Content::Base.ordered_array). `check_box_tag` has no hidden
+    fallback field — an unchecked box simply omits its param, which
+    `Blocks::Content::Checklist.from_params` already treats as `false`.
+    Adding/removing items is out of scope (see bulleted_list's form). %>
+<%= turbo_frame_tag(block, class: "block-frame") do %>
+  <%= form_with url: block_path(block), method: :patch, data: { controller: 'autosave' },
+        class: 'block-form block-form--checklist' do %>
+    <% block.content['items'].each_with_index do |item, index| %>
+      <div class="block-form__checklist-item">
+        <%= check_box_tag "block[content][items][#{index}][checked]", '1', item['checked'],
+              data: { action: 'focus->autosave#focus change->autosave#save' } %>
+        <%= text_field_tag "block[content][items][#{index}][text]", item['text'],
+              class: 'block-form__text-input',
+              data: { action: 'focus->autosave#focus blur->autosave#save' } %>
+      </div>
+    <% end %>
+    <% if block.errors[:content].present? %>
+      <p class="block-form__error"><%= block.errors[:content].to_sentence %></p>
+    <% end %>
+  <% end %>
+<% end %>

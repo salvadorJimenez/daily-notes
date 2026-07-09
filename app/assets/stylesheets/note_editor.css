@@ -1,0 +1,270 @@
+/*
+ * Note Editor (read-only render — notes-core WU3). Click-to-edit forms,
+ * autosave, and the "+ Agregar bloque" affordance arrive in WU4.
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as sidebar.css/auth.css — no manifest edit needed.
+ *
+ * Font stacks: fallback to system generics (Google Fonts loading is not in
+ * scope for this WU — see docs/design-brief.md §3 "Selectable note
+ * typography" for the eventual Atkinson Hyperlegible/Lora/JetBrains Mono
+ * choices) so `font_family` is still visibly, testably applied per note.
+ */
+
+.note-editor {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 36px;
+}
+
+.note-editor--sans {
+  font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+}
+
+.note-editor--serif {
+  font-family: Lora, Georgia, serif;
+}
+
+.note-editor--mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.note-editor__title {
+  /* Spacing lives on `.note-editor__title-wrap` (notes_crud.css, task
+     5.11 — the wrap also holds the hidden inline-edit form), not here, to
+     avoid stacking margins between the two. */
+  margin: 0;
+  color: var(--color-text);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.note-editor__blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.block {
+  display: block;
+  padding: 4px 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.block:hover {
+  background-color: var(--color-inset);
+}
+
+.block__text {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.block__heading {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.checklist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checklist-item__icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--color-tertiary);
+}
+
+.checklist-item--checked .checklist-item__text {
+  color: var(--color-tertiary);
+  text-decoration: line-through;
+}
+
+.bulleted-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.bulleted-list__item {
+  color: var(--color-text);
+  font-size: 0.9375rem;
+}
+
+.block-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.block-table__cell {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-inset);
+  padding: 8px 12px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+/* Checklist checkbox toggle (spec: note-editor "toggleable in static
+   render ... without opening the full edit form") — a `button_to` form
+   sitting next to the item's edit-link, not inside it. */
+.checklist-item__checkbox-form {
+  display: contents;
+}
+
+.checklist-item__checkbox-btn {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.checklist-item__text {
+  color: inherit;
+  text-decoration: none;
+}
+
+.checklist-item__text:hover {
+  text-decoration: underline;
+}
+
+/* Block edit forms (click-to-edit + autosave-on-blur, WU4). */
+.block-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.block-form__textarea,
+.block-form__text-input {
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--color-text);
+  font: inherit;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.block-form__textarea:focus,
+.block-form__text-input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.block-form__textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+.block-form__checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.block-form__table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.block-form__table-cell {
+  border: 1px solid var(--color-border);
+  padding: 4px;
+}
+
+.block-form__table-cell .block-form__text-input {
+  border: none;
+  border-radius: 0;
+}
+
+.block-form__error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: 0.8125rem;
+}
+
+/* "+ Agregar bloque" affordance + type picker (spec: note-editor
+   "Add-block affordance with type picker"). */
+.add-block {
+  position: relative;
+  margin-top: 8px;
+}
+
+.add-block__trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  color: var(--color-tertiary);
+  font-size: 0.875rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.add-block__trigger:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.add-block__icon {
+  width: 16px;
+  height: 16px;
+}
+
+.add-block__menu {
+  position: absolute;
+  z-index: 1;
+  min-width: 180px;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+}
+
+.add-block__option {
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.add-block__option:hover {
+  background-color: var(--color-inset);
+}
