@@ -21,6 +21,13 @@ RSpec.describe 'Note Editor (read-only)', type: :system do
     fill_in 'Email', with: user.email
     fill_in 'Contraseña', with: password
     click_button 'Iniciar sesión'
+
+    # WU4 (block CRUD) activated client-side Turbo Drive for the first time
+    # (config/importmap.rb/app/javascript/application.js) — the login form
+    # now submits asynchronously, so a `visit`/`find` issued immediately
+    # after `click_button` can race ahead of the redirect. Waiting for a
+    # post-login marker makes every subsequent step deterministic.
+    expect(page).to have_content('NOTAS')
   end
 
   it 'renders the title as large text at the top, above all 5 block types in position order' do
@@ -34,7 +41,12 @@ RSpec.describe 'Note Editor (read-only)', type: :system do
 
     expect(page).to have_selector('.note-editor > h1.note-editor__title:first-child', text: 'Plan de proyecto')
 
-    rendered_block_types = page.all('.note-editor__blocks > .block').pluck(:class)
+    # WU4 (block CRUD) wraps every block in a Turbo Frame for click-to-edit
+    # (design.md decision #5), so `.block` is now a descendant, not a
+    # direct child, of `.note-editor__blocks` — updated from `>` to a plain
+    # descendant selector; still asserts the same real behavior (block
+    # order/type), just no longer coupled to the exact wrapper depth.
+    rendered_block_types = page.all('.note-editor__blocks .block').pluck(:class)
     expect(rendered_block_types).to eq(
       [
         'block block--paragraph',

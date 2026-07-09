@@ -15,8 +15,16 @@ module Blocks
     }.freeze
 
     def self.for(block)
-      class_name = CLASS_NAMES.fetch(block.block_type)
-      "Blocks::Content::#{class_name}".constantize.new(block.content)
+      class_for(block.block_type).new(block.content)
+    end
+
+    # WU4 (block CRUD): `create`/`update` need the PORO class from a bare
+    # `block_type` string, before any `Block` record exists (create) or
+    # without re-fetching one (update already has `@block`, but this keeps
+    # both call sites symmetric).
+    def self.class_for(block_type)
+      class_name = CLASS_NAMES.fetch(block_type)
+      "Blocks::Content::#{class_name}".constantize
     end
   end
 end

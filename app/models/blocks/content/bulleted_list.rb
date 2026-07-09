@@ -4,6 +4,14 @@ module Blocks
   module Content
     # Shape: { "items" => ["...", "..."] }
     class BulletedList < Base
+      def self.blank_content
+        { 'items' => [] }
+      end
+
+      def self.from_params(content_params, _existing_content = {})
+        { 'items' => ordered_array(content_params['items']).map(&:to_s) }
+      end
+
       private
 
       def validate_shape

@@ -19,6 +19,13 @@ Rails.application.routes.draw do
   root to: 'notes#index'
 
   # note-editor read-only (notes-core WU3). `only: [:show]` — update/destroy
-  # arrive in WU5 (notes-crud), the nested `blocks` resource in WU4 (block CRUD).
-  resources :notes, only: [:show]
+  # arrive in WU5 (notes-crud).
+  # block CRUD (notes-core WU4): `create` is nested under its note
+  # (`POST /notes/:id/blocks`); `edit`/`update` are top-level, scoped by
+  # `current_user.blocks.find` in the controller instead (design.md
+  # "Routes": deep-nest for create only, shallow for members).
+  resources :notes, only: [:show] do
+    resources :blocks, only: [:create]
+  end
+  resources :blocks, only: %i[edit update]
 end
