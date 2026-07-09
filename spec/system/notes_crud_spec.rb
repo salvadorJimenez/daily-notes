@@ -232,5 +232,43 @@ RSpec.describe 'Notes CRUD (inline create/rename, delete confirmation)', type: :
       expect(page).to have_selector('.note-editor__title', text: 'Plan de proyecto')
       expect(note.reload.title).to eq('Plan de proyecto')
     end
+
+    # WARNING: the title field reuses the same `autosave` controller PR4
+    # fixed for blocks, but that reuse was never directly tested on the
+    # title field itself.
+    it 'does not submit or persist a change when the title field is blurred unmodified' do
+      visit note_path(note)
+
+      find('.note-editor__title').click
+      field = find('.note-editor__title-input')
+      blur(field)
+
+      # No edit was made before blur, so autosave must not submit at all:
+      # the field stays in edit mode (no turbo_stream swap happened, since
+      # nothing was submitted) and the stored title is untouched (spec:
+      # "Unmodified blur does not create a spurious save conflict").
+      expect(page).to have_selector('.note-editor__title-input')
+      expect(note.reload.title).to eq('Sin título')
+    end
+
+    it 'does not submit or persist a blank title when cleared and blurred' do
+      visit note_path(note)
+
+      find('.note-editor__title').click
+      field = find('.note-editor__title-input')
+      field.set('')
+      blur(field)
+
+      # Give the 300ms debounce window a chance to fire before asserting
+      # nothing happened — a bare `have_selector` check can otherwise
+      # false-pass by observing the field before the timer runs.
+      sleep 0.5
+
+      # Blank content is skipped, same as an unmodified blur (design.md
+      # decision #5, PR4) — the field stays in edit mode and the stored
+      # title is untouched.
+      expect(page).to have_selector('.note-editor__title-input')
+      expect(note.reload.title).to eq('Sin título')
+    end
   end
 end
