@@ -819,3 +819,117 @@ None.
 **PASS.** All 11 Phase 5 tasks are genuinely complete, matching both tasks.md and the notes-crud/note-editor spec.md requirements, with real runtime evidence (232/232 `bin/rspec`, 0 rubocop offenses, both freshly re-run and matching the apply agent's claims exactly). The cascade-delete count logic, the Bullet N+1 fix, the two real bugs found via browser system-spec execution (Stimulus identifier mismatch, missing turbo-frame wrapper), the WU4-controller reuse discipline (task 5.10), and the note-title inline-edit's genuine reuse of `autosave_controller.js` (task 5.11, including its PR4 blank/unmodified-blur fixes) were all independently verified against source, not merely trusted from the apply report. This is the final PR in the notes-core chain (PR1-PR5); all 4 originally-scoped capabilities (notes-data-model, app-shell, note-editor, notes-crud) are now genuinely implemented end-to-end, and the full-chain diff (`main..HEAD`, 117 files) contains no stray or unexplained content.
 
 **Recommended next step**: run a full-chain final verify pass (all 5 PRs together against the complete spec set) once the parallel 4R review fan-out (`review-risk`, `review-resilience`, `review-readability`, `review-reliability`) running on this same PR5 diff reports back, then proceed to `sdd-archive`.
+
+---
+
+# FULL-CHAIN FINAL VERIFY — notes-core (all 5 PRs, complete change)
+
+**Branch**: `sdd/notes-core-05-folder-note-crud` (tip), chain: `01-data-model` → `02-app-shell` → `03-note-editor` → `04-block-crud` → `05-folder-note-crud`, off tracker `sdd/notes-core`, off `main`.
+**HEAD confirmed**: `545a400` (`git log --oneline -5` → `545a400`, `2eeb283`, `0ed60fd`, `43f7caa`, `dd520d5` — all 5 requested commits present in that exact order).
+**Trigger**: PR5's second post-verify fix pass (6 findings from a 4R review fan-out on the PR5 diff: 1 BLOCKER, 2 CRITICAL, 3 WARNING — all fixed in 4 commits) + final full-chain gate before `sdd-archive`.
+**Mode**: Strict TDD.
+**Verdict**: **PASS — 0 CRITICAL, 0 WARNING, 1 SUGGESTION (carried forward, non-blocking). Ready for `sdd-archive`.**
+
+## 1. PR5 fix-pass re-verification (same rigor as the PR4 post-fix re-verify)
+
+### 1a. `WriteFailureHandling` + `DeleteConfirmable` concerns — genuine, not vacuous
+
+Read `app/controllers/concerns/write_failure_handling.rb` and `app/controllers/concerns/delete_confirmable.rb` directly:
+
+- `rescue_from ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed, ActiveRecord::StatementInvalid, with: :handle_write_failure` — all three are real, realistic AR exceptions: `RecordInvalid` (bang-method validation failure), `RecordNotDestroyed` (`destroy!` callback abort), `StatementInvalid` (DB-level failure: dropped connection, deadlock, statement timeout). `handle_write_failure` calls `Log.warn('write action failed', message:, path:)` then `redirect_to root_path, alert: WRITE_FAILURE_ALERT` — not a silent swallow.
+- Both `FoldersController` and `NotesController` `include WriteFailureHandling` and `include DeleteConfirmable`, confirmed by direct read of both controller files. All 6 write actions (`create`/`update`/`destroy` × 2 controllers) are covered — the concern's `rescue_from` is registered at the controller level, so it applies to every action, not just some.
+- `DeleteConfirmable::PLAIN_DELETE_COPY` deduplicates the previously-duplicated `'Esta acción no se puede deshacer.'` literal (the SUGGESTION from PR5's first verify pass) — both controllers now reference the shared constant; the cascade-copy string (which differs per controller by count) is correctly left un-shared, since it's genuinely not identical text.
+- **Test evidence is real, not tautological**: `dd520d5`'s 6 new request-spec examples (3 folders + 3 notes) stub `save!`/`destroy!` to raise `ActiveRecord::StatementInvalid` and assert `redirect_to(root_path)`, `flash[:alert]` present, `Log.warn` received, **and** — for the destroy case — that the record still exists post-failure (`Folder.exists?(folder.id)).to be(true)` / same for Note). This proves the rescue actually intercepts before/without completing the DB mutation, not just that a redirect happened. All 6 examples independently confirmed present and passing in the live 248/248 run below.
+
+### 1b. `dialog_controller.js` error handling — genuine, wired correctly with its system spec
+
+Read `dialog_controller.js` and `spec/system/notes_crud_spec.rb`'s new "delete confirmation error feedback" example together:
+- JS: `data-action="turbo:submit-end->dialog#handleSubmitEnd"` on the `<dialog>` element (`_dialog.html.erb`); `handleSubmitEnd(event)` checks `event.detail.success` and calls `showError()` (reveals the `error` Stimulus target, `hidden = false`) when the submission did not succeed.
+- View: `<p class="delete-dialog__error" data-dialog-target="error" hidden>No se pudo eliminar. Inténtalo de nuevo.</p>` — starts hidden, matches the JS's target/reveal logic exactly.
+- System spec: opens the real dialog via a real click-through flow (hover → context menu → Eliminar), then dispatches a synthetic `turbo:submit-end` with `detail: { success: false }` (justified in a code comment: a genuine network-level failure isn't deterministically reproducible over Selenium without flakiness; dispatching the exact event the controller listens for exercises the real Stimulus wiring end-to-end). Asserts the error message becomes visible **and** `Note.exists?(note.id)).to be(true)` (the record was never actually deleted). This is a real behavioral assertion, not a smoke test — it would fail under the pre-fix `dialog_controller.js` (no `handleSubmitEnd`/`error` target existed at all before `0ed60fd`).
+
+### 1c. Request-spec markup-regression guards — exact-string match confirmed against real rendered markup
+
+Cross-read the 4 new request-spec assertions against the actual view source (not just the spec):
+- `expect(response.body).to include('data-controller="collapse inline-edit"')` (folders create) — matches `app/views/folders/_folder.html.erb:8` **verbatim**: `<li id="<%= dom_id(folder) %>" class="folder collapsed" data-controller="collapse inline-edit">`.
+- `expect(response.body).to include('data-controller="inline-edit"')` (notes create/update) — matches `app/views/notes/_note.html.erb:5` **verbatim**: `<li id="<%= dom_id(note) %>" class="note" data-controller="inline-edit">`.
+- `expect(response.body).to include('turbo-frame id="delete-dialog"')` (both controllers' `confirm_delete`) — matches the real output of `turbo_frame_tag 'delete-dialog' do ... end` in `app/views/delete_confirmations/_dialog.html.erb:15`, which Rails' `turbo-rails` gem renders as `<turbo-frame id="delete-dialog">`.
+- None of these are typo'd strings that would pass regardless of the real markup — each was checked byte-for-byte against the actual `.erb` source, not just assumed. A leftover `inline_edit` (underscore) typo or a missing/bare `<dialog>` (no frame wrapper) would make these exact assertions fail.
+
+### 1d. Blank-rename and title-autosave regression tests — confirmed they exercise real guards, not vacuous no-ops
+
+- **Blank-rename** (`43f7caa`): `PATCH /folders/:id` / `PATCH /notes/:id` with an empty `name`/`title` asserts the record falls back to `"Sin título"`. Confirmed `Folder#default_name` / `Note#default_title` are plain `before_validation` callbacks with no `on: :create` restriction (`grep` of `folder.rb`/`note.rb` confirms no `on:` scoping) — meaning they genuinely fire on `update!` too, not just `create!`. This test would fail if a future refactor accidentally scoped the callback to create-only.
+- **Title-autosave regression** (`2eeb283`): two new system specs — unmodified-blur no-op and cleared-to-blank-blur no-op — for the note-title field specifically (previously only block-editing forms exercised `autosave_controller.js`'s guards directly). Both assert the field stays in edit mode (`.note-editor__title-input` still present, meaning no turbo_stream swap-back occurred because nothing was submitted) and `note.reload.title` is unchanged. The blank-blur case explicitly `sleep 0.5`s past the 300ms debounce window before asserting, avoiding the false-pass risk of asserting before the timer would have fired — same pattern PR4's fix-pass used for the equivalent block-level test. These are real regression guards on the *specific* title-field wiring (`notes/_title.html.erb`'s `data-controller="autosave"` usage), not the generic controller in isolation.
+
+## 2. Full suite live run (fresh, this session)
+
+```
+$ bin/rspec
+........................................................................................................................................................................................................................................................
+Finished in 17.63 seconds (files took 0.71273 seconds to load)
+248 examples, 0 failures
+```
+```
+$ bundle exec rubocop app config spec
+Inspecting 83 files
+...................................................................................
+83 files inspected, no offenses detected
+```
+Both **match the fix agent's claimed figures exactly** (248/248, 83 files/0 offenses). Growth from PR5's original 232 → 248 (+16) reconciled against the 4 fix commits: 6 write-failure-handling examples (`dd520d5`) + 7 markup/blank-rename request-spec examples (`43f7caa`) + 1 delete-error system spec (`0ed60fd`) + 2 title-autosave system specs (`2eeb283`) = 16. Exact match, no unaccounted-for test count drift.
+
+## 3. Full-chain spec compliance — all 4 capability spec.md files checked together as a whole
+
+Read all 4 spec files end-to-end (23 requirements total: 7 notes-data-model, 5 app-shell, 6 note-editor, 5 notes-crud) and cross-checked every requirement/scenario against implementation and test evidence spanning PR1–PR5, specifically looking for anything that fell through a PR boundary:
+
+| Capability | Requirements | Status |
+|---|---|---|
+| notes-data-model | 7/7 | ✅ All implemented (PR1), independently re-verified in PR1's re-verify pass (136→248 test growth carries the same model specs forward unchanged) |
+| app-shell | 5/5 | ✅ All implemented (PR2), including the highest-risk CSS Grid `:has()` reflow-past-50% requirement, independently deep-dived in PR2's verify pass |
+| note-editor | 6/6 | ✅ All implemented: position order + type picker + append (PR3/PR4), static-render vs. click-to-edit per type incl. checklist toggle and table grid shape (PR3/PR4), autosave on blur incl. unmodified/blank no-op (PR4, generic) **and now specifically re-verified for the title field** (PR5 fix pass, §1d above), title directly editable inline (PR5 task 5.11) |
+| notes-crud | 5/5 | ✅ All implemented: inline folder/note creation, rename via context menu (now incl. blank-rename edge case, PR5 fix pass), contents-aware delete copy (3 scenarios, exact-string-matched), cascade delete + cancel-untouched (both proven via real DB row-count assertions, not just 200 responses) |
+
+No requirement or scenario was found unimplemented, untested, or silently dropped between PR boundaries. The one genuine cross-PR gap that did exist — the note-title inline-edit requirement having no assigned task after PR4 — was caught by PR4's own verify pass, converted into task 5.11, and delivered in PR5 (confirmed genuine in both PR5's original verify and this pass's §1d). No second instance of that failure mode was found on this pass.
+
+## 4. tasks.md completeness — all 5 phases, including 5.11
+
+All tasks across Phases 1–5 (1.1–1.9, 2.1–2.7, 3.1–3.4, 4.1–4.7, 5.1–5.11 = 38 tasks total) are marked `[x]` in `openspec/changes/notes-core/tasks.md`, and — per the per-PR verify passes plus this session's own source reads (§1 above) — every checked task corresponds to genuine, working code and a passing covering test, not just a checked box. No task found `[ ]` or contradicted by the current code state.
+
+## 5. CI sanity — `test` job intact, unaffected by PR5
+
+Read `.github/workflows/ci.yml` in full: the `test` job added during PR4's fix pass (`c6af408`) is present and unchanged in structure — Postgres 17 service with health check, `PGHOST`/`PGUSER`/`PGPASSWORD` env matching `config/database.yml`'s libpq fallback, Chrome setup via `browser-actions/setup-chrome@v1` (matches `driven_by(:selenium_chrome_headless)` in `rails_helper.rb`), `bin/rails db:test:prepare` → `bin/rspec` ordering. No PR5 change touched this file (`git diff main..HEAD -- .github/workflows/ci.yml` shows the file only appears once in history, from PR4's fix commit — confirmed no second/conflicting edit from PR5). No regression.
+
+## 6. Scope discipline — full cumulative diff, `main..HEAD`
+
+```
+$ git diff main..HEAD --stat -- . ':!vendor/javascript' ':!.atl' ':!.codegraph'
+116 files changed, 6353 insertions(+), 27 deletions(-)
+```
+Grepped the full file list for `board`/`drag`/`drop`/`sortable` (boards-core and the deferred drag-and-drop fast-follow) — **zero matches**. The only "board"-adjacent artifact is `app/views/shared/_tableros_placeholder.html.erb`, which is the explicitly-in-scope app-shell empty-state placeholder (spec: app-shell "TABLEROS renders an empty placeholder"), not real board functionality.
+
+Files outside the obvious notes/folder/block/sidebar/CSS/JS-controller pattern were individually checked and are all legitimate, previously-reviewed carry-over from PR1's Log/JSON-formatter infra work (not new leakage): `.rubocop.yml`, `config/environments/{development,production,test}.rb`, `app/models/theming/preference.rb` + its spec (a one-line `Log.warn` added to an existing, pre-existing, unrelated cookie-parsing method — part of PR1's "wire logging into auth flows" commit, already reviewed in PR1's verify pass), `lib/tasks/auto_annotate_models.rake` (auto-generated by the `annotate` gem, dev-only), `app/controllers/home_controller.rb` + `app/views/home/index.html.erb` (deleted in PR2, replaced by `notes#index` per design.md's explicit migration instruction, already reviewed). No unexplained or unexpected file.
+
+**Optimistic locking / concurrency control**: confirmed absent, as expected and explicitly intentional — this was repeatedly and explicitly deferred by the user across both PR4 and PR5 fix passes (documented in both fix-pass verify sections above). **Not flagged as a finding** per the explicit instruction for this pass; this is a known, documented scope decision, not a gap.
+
+## Issues
+
+### CRITICAL
+None.
+
+### WARNING
+None.
+
+### SUGGESTION
+1. (Carried forward, unchanged, non-blocking, from PR5's first verify pass) The cascade-copy string (`"Esta acción también eliminará sus #{N} notas. No se puede deshacer."`) remains inline in both `FoldersController#confirm_delete` and `NotesController#confirm_delete` rather than a shared constant — the *plain* copy was already deduplicated into `DeleteConfirmable::PLAIN_DELETE_COPY` in this fix pass, but the cascade variant (which differs by controller only in whether it's ever reached, not in wording) was not further templated. Non-blocking; a future i18n/DRY pass if more deletable record types are added.
+
+## Full-Chain Verdict
+
+**PASS.** All 5 PRs (PR1 notes-data-model, PR2 app-shell, PR3 note-editor read-only, PR4 block CRUD, PR5 folder/note CRUD) are independently verified complete, and this final pass confirms:
+- PR5's second fix pass (4 commits: `dd520d5`, `43f7caa`, `0ed60fd`, `2eeb283`) is genuine, not superficial — every fix independently re-verified against live source and live test execution, not trusted from the fix agent's claims: realistic rescued exception classes with real DB-write-prevention proof (§1a), a real Stimulus event-wiring fix confirmed against both the JS source and its system spec (§1b), exact-string markup assertions verified byte-for-byte against real `.erb` output (§1c), and blank-rename/title-autosave regressions confirmed to exercise real, non-scoped guards (§1d).
+- Full suite: **248/248 green**, Rubocop: **83 files, 0 offenses** — both freshly re-run this session, exact match to the fix agent's claims.
+- All 23 requirements across all 4 capability spec.md files (notes-data-model, app-shell, note-editor, notes-crud) are genuinely implemented and covered by passing runtime tests, cross-checked as a whole for the first time (not PR-by-PR) — no requirement fell through a PR boundary.
+- All 38 tasks across Phases 1–5 (including 5.11) are `[x]` and genuinely done, matching real code.
+- CI's `test` job is intact and correctly configured, unaffected by PR5.
+- Full cumulative diff (`main..HEAD`, 116 files, 6353 insertions) contains zero boards-core or drag-and-drop leakage; all non-obvious files are legitimate PR1 Log-infra carryover, already reviewed.
+- Optimistic locking/concurrency control is intentionally absent per explicit, repeated user scope decisions — correctly not flagged as a gap.
+
+**The `notes-core` SDD change is complete, verified, and ready for `sdd-archive`.**
