@@ -45,9 +45,38 @@ class BlocksController < ApplicationController
   # is parsed/coerced by the same `Blocks::Content::*` PORO that validates
   # it (design.md decisions #3/#6) — the controller never hand-shapes JSONB.
   def update
+    return update_checklist_toggle if params[:block].key?(:toggle)
+
     content_params = params.dig(:block, :content)&.to_unsafe_h || {}
     new_content = Blocks::Content.class_for(@block.block_type).from_params(content_params, @block.content)
 
+    save_block(new_content)
+  end
+
+  private
+
+  # spec: note-editor "Checklist item checkbox is toggleable ... without
+  # opening the full edit form" — the checkbox button only submits the
+  # toggled index + its new `checked` value (`BlocksHelper#checklist_toggle_params`),
+  # not the full items array. `#reload` re-reads the block's CURRENTLY
+  # persisted content from the DB right before mutating, so only the
+  # targeted item's `checked` flag changes — any sibling item edited since
+  # this page last rendered is left exactly as currently persisted, not
+  # overwritten by stale render-time data.
+  def update_checklist_toggle
+    @block.reload
+
+    toggle = params.dig(:block, :toggle)
+    index = toggle[:index].to_i
+    checked = ActiveModel::Type::Boolean.new.cast(toggle[:checked])
+
+    items = @block.content['items']
+    items[index] = items[index].merge('checked' => checked)
+
+    save_block({ 'items' => items })
+  end
+
+  def save_block(new_content)
     if @block.update(content: new_content)
       render partial: "blocks/#{@block.block_type}/show", locals: { block: @block }
     else
@@ -55,8 +84,6 @@ class BlocksController < ApplicationController
       render partial: "blocks/#{@block.block_type}/form", locals: { block: @block }, status: :unprocessable_content
     end
   end
-
-  private
 
   def set_note
     @note = current_user.notes.find(params.expect(:note_id))

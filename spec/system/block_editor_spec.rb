@@ -112,6 +112,41 @@ RSpec.describe 'Block Editor (click-to-edit + autosave)', type: :system do
     expect(page).to have_no_selector('.block-form--checklist')
   end
 
+  it 'toggling one checklist item does not clobber a concurrently-persisted edit to a sibling item' do
+    block = create(:block, :checklist, note: note, content: {
+                     'items' => [
+                       { 'text' => 'Item A', 'checked' => false },
+                       { 'text' => 'Item B', 'checked' => false },
+                       { 'text' => 'Item C', 'checked' => false }
+                     ]
+                   })
+    visit note_path(note)
+
+    # Simulates a concurrent edit to Item A's text (e.g. from another tab)
+    # that persists after this page's checklist last rendered, but before
+    # Item B's checkbox below is toggled — the toggle's own submission must
+    # not reintroduce the stale pre-edit "Item A" text.
+    block.update!(content: {
+                    'items' => [
+                      { 'text' => 'Item A edited', 'checked' => false },
+                      { 'text' => 'Item B', 'checked' => false },
+                      { 'text' => 'Item C', 'checked' => false }
+                    ]
+                  })
+
+    all('.checklist-item__checkbox-btn')[1].click
+
+    expect(page).to have_selector('.checklist-item--checked', text: 'Item B')
+    expect(page).to have_content('Item A edited')
+    expect(block.reload.content['items']).to eq(
+      [
+        { 'text' => 'Item A edited', 'checked' => false },
+        { 'text' => 'Item B', 'checked' => true },
+        { 'text' => 'Item C', 'checked' => false }
+      ]
+    )
+  end
+
   it 'does not submit or persist a change when the edit form is blurred unmodified' do
     block = create(:block, :paragraph, note: note, content: { 'text' => 'Texto sin cambios' })
     visit note_path(note)
