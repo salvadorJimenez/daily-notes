@@ -42,13 +42,13 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 2 — WU2 app-shell (spec: app-shell)
 
-- [ ] 2.1 [RED] `spec/requests/notes_spec.rb` — `GET /` renders empty NOTAS + centered main-panel empty state (zero folders)
-- [ ] 2.2 [GREEN] `root to: "notes#index"`; `app/controllers/notes_controller.rb#index`; `app/views/notes/index.html.erb`
-- [ ] 2.3 [RED] `spec/requests/notes_spec.rb` — NOTAS renders folder/note tree (expanded shows nested notes, collapsed hides them); TABLEROS placeholder, no error
-- [ ] 2.4 [GREEN] `app/views/layouts/application.html.erb` sidebar mount; `app/views/folders/_folder.html.erb`, `app/views/notes/_note.html.erb`, `app/views/shared/_tableros_placeholder.html.erb`
-- [ ] 2.5 [GREEN] sidebar grid CSS (`.sidebar-middle`/`.sidebar-section` + `:has()` reflow rules per design.md)
-- [ ] 2.6 [GREEN] `app/javascript/controllers/collapse_controller.js` (toggle `.collapsed` + chevron), register in `controllers/index.js`
-- [ ] 2.7 [RED+GREEN] `spec/system/app_shell_spec.rb` — 50/50 split both expanded; collapse-one grows sibling past 50%; both-collapsed headers-only; independent toggle; internal overflow scroll
+- [x] 2.1 [RED] `spec/requests/notes_spec.rb` — `GET /` renders empty NOTAS + centered main-panel empty state (zero folders)
+- [x] 2.2 [GREEN] `root to: "notes#index"`; `app/controllers/notes_controller.rb#index`; `app/views/notes/index.html.erb`
+- [x] 2.3 [RED] `spec/requests/notes_spec.rb` — NOTAS renders folder/note tree (expanded shows nested notes, collapsed hides them); TABLEROS placeholder, no error
+- [x] 2.4 [GREEN] `app/views/layouts/application.html.erb` sidebar mount; `app/views/folders/_folder.html.erb`, `app/views/notes/_note.html.erb`, `app/views/shared/_tableros_placeholder.html.erb`
+- [x] 2.5 [GREEN] sidebar grid CSS (`.sidebar-middle`/`.sidebar-section` + `:has()` reflow rules per design.md)
+- [x] 2.6 [GREEN] `app/javascript/controllers/collapse_controller.js` (toggle `.collapsed` + chevron), register in `controllers/index.js`
+- [x] 2.7 [RED+GREEN] `spec/system/app_shell_spec.rb` — 50/50 split both expanded; collapse-one grows sibling past 50%; both-collapsed headers-only; independent toggle; internal overflow scroll
 
 ## Phase 3 — WU3 note-editor read-only (spec: note-editor, partial)
 
