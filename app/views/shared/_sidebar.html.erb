@@ -1,0 +1,38 @@
+<%# Persistent App Shell sidebar (design.md "Sidebar grid CSS" + design-brief
+    §5 Screen 1). Mounted once from the layout for every signed-in page —
+    see app/views/layouts/application.html.erb. %>
+<aside class="sidebar">
+  <div class="sidebar-header">Daily Todo List</div>
+
+  <div class="sidebar-middle">
+    <section class="sidebar-section notas" data-controller="collapse">
+      <button type="button" class="sidebar-section__header" data-action="collapse#toggle">
+        <span data-collapse-target="chevronDown"><%= icon('chevron-down', class: 'sidebar-section__chevron') %></span>
+        <span data-collapse-target="chevronRight" class="hidden"><%= icon('chevron-right', class: 'sidebar-section__chevron') %></span>
+        <span class="sidebar-section__label">NOTAS</span>
+      </button>
+      <div class="sidebar-section__body">
+        <ul class="folder-list">
+          <%= render partial: 'folders/folder', collection: sidebar_folders, as: :folder %>
+        </ul>
+      </div>
+    </section>
+
+    <section class="sidebar-section tableros" data-controller="collapse">
+      <button type="button" class="sidebar-section__header" data-action="collapse#toggle">
+        <span data-collapse-target="chevronDown"><%= icon('chevron-down', class: 'sidebar-section__chevron') %></span>
+        <span data-collapse-target="chevronRight" class="hidden"><%= icon('chevron-right', class: 'sidebar-section__chevron') %></span>
+        <span class="sidebar-section__label">TABLEROS</span>
+      </button>
+      <div class="sidebar-section__body">
+        <%= render 'shared/tableros_placeholder' %>
+      </div>
+    </section>
+  </div>
+
+  <div class="sidebar-user-row">
+    <%= icon('circle-user-round', class: 'sidebar-user-row__icon') %>
+    <span class="sidebar-user-row__name"><%= current_user.email %></span>
+    <%= button_to 'Log out', destroy_user_session_path, method: :delete, class: 'sidebar-user-row__logout' %>
+  </div>
+</aside>

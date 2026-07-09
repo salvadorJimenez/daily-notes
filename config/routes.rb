@@ -15,5 +15,6 @@ Rails.application.routes.draw do
   # `authenticate_user!` in ApplicationController gates every request,
   # including this one — unauthenticated visits are redirected to the login
   # form automatically, so a single root route is enough.
-  root to: 'home#index'
+  # App Shell (notes-core WU2) replaces the former home#index placeholder.
+  root to: 'notes#index'
 end

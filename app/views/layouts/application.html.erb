@@ -37,6 +37,13 @@
       </span>
     </button>
 
-    <%= yield %>
+    <% if user_signed_in? %>
+      <div class="app-shell">
+        <%= render 'shared/sidebar' %>
+        <main class="main-panel"><%= yield %></main>
+      </div>
+    <% else %>
+      <%= yield %>
+    <% end %>
   </body>
 </html>

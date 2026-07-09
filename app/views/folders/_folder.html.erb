@@ -1,0 +1,14 @@
+<%# Folder row (spec: app-shell "NOTAS renders the real Folder→Note tree").
+    Renders collapsed by default; notes are eager-rendered and only
+    visibility-toggled by the same `collapse` controller (design.md) so a
+    future CRUD/autosave action always hits live DOM, not a re-fetch. %>
+<li class="folder collapsed" data-controller="collapse">
+  <button type="button" class="folder__header" data-action="collapse#toggle">
+    <span data-collapse-target="chevronRight"><%= icon('chevron-right', class: 'folder__chevron') %></span>
+    <span data-collapse-target="chevronDown" class="hidden"><%= icon('chevron-down', class: 'folder__chevron') %></span>
+    <span class="folder__name"><%= folder.name %></span>
+  </button>
+  <ul class="folder__body">
+    <%= render partial: 'notes/note', collection: folder.notes, as: :note %>
+  </ul>
+</li>
