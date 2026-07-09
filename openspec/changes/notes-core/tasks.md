@@ -57,15 +57,15 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 - [x] 3.3 [GREEN] `app/views/blocks/{paragraph,heading,checklist,bulleted_list,table}/_show.html.erb` (static render per type per spec table)
 - [x] 3.4 [RED+GREEN] `spec/system/note_editor_spec.rb` — position order across all 5 types; title renders as large text at top
 
-## Phase 4 — WU4 block CRUD (spec: note-editor, remainder)
+## Phase 4 — WU4 block CRUD (spec: note-editor, remainder) — DONE (PR4: sdd/notes-core-04-block-crud)
 
-- [ ] 4.1 [RED] `spec/requests/blocks_spec.rb` — `POST /notes/:id/blocks` appends block at `position = max+1` (all 5 types), turbo_stream append
-- [ ] 4.2 [GREEN] `app/controllers/blocks_controller.rb#create`; `app/javascript/controllers/popover_controller.js` (type picker); `app/views/notes/_add_block.html.erb`
-- [ ] 4.3 [RED] `spec/requests/blocks_spec.rb` — `GET /blocks/:id/edit` loads form partial in frame; `PATCH /blocks/:id` saves + swaps to static, 422 re-renders form w/ inline error
-- [ ] 4.4 [GREEN] `blocks_controller#edit/#update`; `app/views/blocks/{type}/_form.html.erb` (x5: textarea/input, checklist item rows, table grid cells)
-- [ ] 4.5 [GREEN] `app/javascript/controllers/autosave_controller.js` — debounced blur `requestSubmit()`; no-op/blank blur causes no save
-- [ ] 4.6 [RED+GREEN] `spec/system/block_editor_spec.rb` — click-to-edit + autosave-on-blur all 5 types; checklist checkbox toggles without opening full form
-- [ ] 4.7 [RED+GREEN] `spec/requests/blocks_spec.rb` — 404 on another user's note/block (authz)
+- [x] 4.1 [RED] `spec/requests/blocks_spec.rb` — `POST /notes/:id/blocks` appends block at `position = max+1` (all 5 types), turbo_stream append
+- [x] 4.2 [GREEN] `app/controllers/blocks_controller.rb#create`; `app/javascript/controllers/popover_controller.js` (type picker); `app/views/notes/_add_block.html.erb`
+- [x] 4.3 [RED] `spec/requests/blocks_spec.rb` — `GET /blocks/:id/edit` loads form partial in frame; `PATCH /blocks/:id` saves + swaps to static, 422 re-renders form w/ inline error
+- [x] 4.4 [GREEN] `blocks_controller#edit/#update`; `app/views/blocks/{type}/_form.html.erb` (x5: textarea/input, checklist item rows, table grid cells)
+- [x] 4.5 [GREEN] `app/javascript/controllers/autosave_controller.js` — debounced blur `requestSubmit()`; no-op/blank blur causes no save
+- [x] 4.6 [RED+GREEN] `spec/system/block_editor_spec.rb` — click-to-edit + autosave-on-blur all 5 types; checklist checkbox toggles without opening full form
+- [x] 4.7 [RED+GREEN] `spec/requests/blocks_spec.rb` — 404 on another user's note/block (authz)
 
 ## Phase 5 — WU5 folder/note CRUD (spec: notes-crud)
 
