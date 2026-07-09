@@ -1,0 +1,6 @@
+<%# Task card (spec: board-view "Task cards render in position order within
+    their column"). Name-only render at this stage — full detail (dialog
+    with description + Column select) is WU3's `tasks#show` modal. %>
+<li id="<%= dom_id(task) %>" class="task-card">
+  <span class="task-card__name"><%= task.name %></span>
+</li>

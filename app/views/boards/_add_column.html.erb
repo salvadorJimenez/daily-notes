@@ -1,0 +1,19 @@
+<%#
+  "+ Agregar columna" affordance (spec: board-view "Add-column affordance
+  appends a new column", boards-crud "Inline column creation"). The stable
+  id lets `columns_controller#create` insert new columns immediately before
+  it (`turbo_stream.before`), keeping this affordance pinned at the end of
+  the row. Reuses the generic `inline-edit` controller + the shared
+  `folders/_inline_form` partial — no new Stimulus controller, no modal.
+%>
+<div id="add-column-affordance" class="column column--add" data-controller="inline-edit">
+  <button type="button" class="column__add-trigger" data-inline-edit-target="display"
+        data-action="click->inline-edit#activate">
+    <%= icon('plus', class: 'column__add-icon') %>
+    Agregar columna
+  </button>
+  <div class="column__add-form" data-inline-edit-target="form" hidden>
+    <%= render 'folders/inline_form', url: board_columns_path(board), method: :post, value: nil,
+          placeholder: 'Nueva columna', field_name: 'column[name]' %>
+  </div>
+</div>

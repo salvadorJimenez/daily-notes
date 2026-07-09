@@ -1,0 +1,17 @@
+<%#
+  "+ Agregar tarjeta" inline quick-add (spec: board-view "Inline quick-add
+  for task cards per column"). Reuses the generic `inline-edit` controller +
+  the shared `folders/_inline_form` partial — name-only fast path, no modal
+  (full detail is WU3's `tasks#show` dialog).
+%>
+<div id="add-task-<%= column.id %>" class="add-task" data-controller="inline-edit">
+  <button type="button" class="add-task__trigger" data-inline-edit-target="display"
+        data-action="click->inline-edit#activate">
+    <%= icon('plus', class: 'add-task__icon') %>
+    Agregar tarjeta
+  </button>
+  <div class="add-task__form" data-inline-edit-target="form" hidden>
+    <%= render 'folders/inline_form', url: column_tasks_path(column), method: :post, value: nil,
+          placeholder: 'Nueva tarjeta', field_name: 'task[name]' %>
+  </div>
+</div>

@@ -1,0 +1,23 @@
+<%#
+  Column card (spec: board-view "Columns render left-to-right in position
+  order", "Column header shows name, task count, and overflow menu", "Task
+  cards render in position order within their column"). The `more-horizontal`
+  icon is a static visual affordance matching the design-brief mockup — its
+  Context Menu wiring (rename/delete) lands in WU4 (boards-crud tasks
+  4.2-4.4), once `columns#update`/`confirm_delete` exist.
+
+  `column.tasks.size` (not `.count`) reads the eager-loaded in-memory array
+  from `boards#show`'s `.includes(columns: :tasks)` instead of issuing a
+  fresh COUNT query per column (the N+1 this render is guarded against).
+%>
+<div id="<%= dom_id(column) %>" class="column">
+  <div class="column__header">
+    <span class="column__name"><%= column.name %></span>
+    <span class="column__count"><%= column.tasks.size %></span>
+    <%= icon('more-horizontal', class: 'column__menu-icon') %>
+  </div>
+  <ul class="column__tasks" id="column-<%= column.id %>-tasks">
+    <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
+  </ul>
+  <%= render 'columns/add_task', column: column %>
+</div>
