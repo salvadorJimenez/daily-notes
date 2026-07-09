@@ -50,6 +50,24 @@ RSpec.describe 'Blocks', type: :request do
         expect(response.body).to include('target="note-editor-blocks"')
       end
     end
+
+    context 'with an unrecognized block_type (tampered/crafted request)' do
+      it 'returns 422 instead of raising' do
+        expect do
+          post note_blocks_path(note), params: { block_type: 'bogus' }
+        end.not_to(change { note.blocks.count })
+
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it 'logs the rejection' do
+        allow(Log).to receive(:warn)
+
+        post note_blocks_path(note), params: { block_type: 'bogus' }
+
+        expect(Log).to have_received(:warn).with('block create rejected: unknown block_type', block_type: 'bogus')
+      end
+    end
   end
 
   describe 'GET /blocks/:id/edit (spec: note-editor "Static render vs. click-to-edit form per block type")' do

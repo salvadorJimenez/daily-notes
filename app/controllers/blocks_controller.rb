@@ -23,17 +23,22 @@ class BlocksController < ApplicationController
     block_type = params.expect(:block_type)
     @block = @note.blocks.build(block_type: block_type, content: Blocks::Content.class_for(block_type).blank_content)
 
-    if @block.save
-      render turbo_stream: turbo_stream.append(
-        'note-editor-blocks', partial: "blocks/#{@block.block_type}/show", locals: { block: @block }
-      )
-    else
-      # Defensive only: `blank_content` is always shape-valid, and
-      # `block_type` only ever arrives from the trusted type-picker UI
-      # (app/views/notes/_add_block.html.erb) — this branch has no known
-      # trigger path.
-      head :unprocessable_content
-    end
+    # Defensive only: `blank_content` is always shape-valid, and
+    # `block_type` only ever arrives from the trusted type-picker UI
+    # (app/views/notes/_add_block.html.erb) — this branch has no known
+    # trigger path.
+    return head(:unprocessable_content) unless @block.save
+
+    render turbo_stream: turbo_stream.append(
+      'note-editor-blocks', partial: "blocks/#{@block.block_type}/show", locals: { block: @block }
+    )
+  rescue KeyError
+    # A tampered/crafted request can send a `block_type` outside
+    # `Blocks::Content::CLASS_NAMES` (the type-picker UI only ever offers
+    # the 5 valid types) — reject gracefully instead of letting the
+    # `KeyError` from `Blocks::Content.class_for` bubble into a 500.
+    Log.warn('block create rejected: unknown block_type', block_type: block_type)
+    head :unprocessable_content
   end
 
   # spec: note-editor "Autosave on blur, no explicit save button". Content
