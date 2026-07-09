@@ -4,11 +4,17 @@
 # actually fail validation in practice — `Folder#default_name` (before_
 # validation) defaults a blank/missing name to "Sin título" before the
 # presence check ever runs (spec: "Creating a folder with an empty name
-# falls back") — so `create!`/`update!` are used directly, no error branch.
+# falls back") — so `create!`/`update!` are used directly, with no
+# validation-error branch. DB-level write failures (dropped connection,
+# deadlock, etc.) are still real and are handled by `WriteFailureHandling`
+# (`rescue_from` + flash + redirect, see app/controllers/concerns).
 # `confirm_delete` renders the contents-aware Delete Confirmation Dialog
 # (spec: "Contents-aware delete confirmation copy"); the real `destroy`
 # cascades to Notes/Blocks via `dependent: :destroy` (PR1).
 class FoldersController < ApplicationController
+  include WriteFailureHandling
+  include DeleteConfirmable
+
   before_action :set_folder, only: %i[update confirm_delete]
   before_action :set_folder_with_children, only: [:destroy]
 
@@ -34,7 +40,7 @@ class FoldersController < ApplicationController
   def confirm_delete
     children_count = @folder.notes.count
     body_copy = if children_count.zero?
-                  'Esta acción no se puede deshacer.'
+                  PLAIN_DELETE_COPY
                 else
                   "Esta acción también eliminará sus #{children_count} notas. No se puede deshacer."
                 end

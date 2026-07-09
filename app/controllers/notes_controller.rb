@@ -9,9 +9,13 @@
 # `create`/`update` never actually fail validation in practice —
 # `Note#default_title` (before_validation) defaults a blank/missing title
 # to "Sin título" before the presence check ever runs — so `create!`/
-# `update!` are used directly, no error branch (mirrors
-# FoldersController).
+# `update!` are used directly, with no validation-error branch (mirrors
+# FoldersController). DB-level write failures are still handled by
+# `WriteFailureHandling` (see app/controllers/concerns).
 class NotesController < ApplicationController
+  include WriteFailureHandling
+  include DeleteConfirmable
+
   before_action :set_folder, only: [:create]
   before_action :set_note, only: %i[update destroy confirm_delete]
 
@@ -63,7 +67,7 @@ class NotesController < ApplicationController
   # unlike Folder's contents-aware branch.
   def confirm_delete
     render partial: 'delete_confirmations/dialog',
-           locals: { name: @note.title, body_copy: 'Esta acción no se puede deshacer.', destroy_url: note_path(@note) }
+           locals: { name: @note.title, body_copy: PLAIN_DELETE_COPY, destroy_url: note_path(@note) }
   end
 
   # spec: notes-crud "Confirmed delete cascades correctly" — cascade to

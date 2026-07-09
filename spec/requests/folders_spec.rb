@@ -67,6 +67,55 @@ RSpec.describe 'Folders', type: :request do
     end
   end
 
+  describe 'error handling on write failures (BLOCKER: no rescue/observability on create!/update!/destroy!)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+
+    it 'redirects with an alert and logs when folder creation fails at the DB level' do
+      allow_any_instance_of(Folder).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      post folders_path, params: { folder: { name: 'Otra' } }
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects with an alert and logs when folder rename fails at the DB level' do
+      allow_any_instance_of(Folder).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      patch folder_path(folder), params: { folder: { name: 'Proyectos' } }
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects with an alert and logs when folder deletion fails at the DB level' do
+      # Stubbing `destroy!` wholesale bypasses the real cascade, so the
+      # `set_folder_with_children` preload (needed by the real, unstubbed
+      # cascade) is never actually consumed here — disable Bullet's
+      # unused-eager-loading check for just this example rather than the
+      # unrelated failure-handling behavior under test.
+      Bullet.raise = false
+      allow_any_instance_of(Folder).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete folder_path(folder)
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+      expect(Folder.exists?(folder.id)).to be(true)
+    ensure
+      Bullet.raise = true
+    end
+  end
+
   describe 'DELETE /folders/:id (spec: notes-crud "Confirming folder deletion removes its notes and blocks")' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
     let!(:note1) { create(:note, folder: folder) }

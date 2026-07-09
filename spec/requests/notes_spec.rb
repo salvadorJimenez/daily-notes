@@ -183,6 +183,48 @@ RSpec.describe 'Notes', type: :request do
     end
   end
 
+  describe 'error handling on write failures (BLOCKER: no rescue/observability on create!/update!/destroy!)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'redirects with an alert and logs when note creation fails at the DB level' do
+      allow_any_instance_of(Note).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      post folder_notes_path(folder)
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects with an alert and logs when note rename fails at the DB level' do
+      allow_any_instance_of(Note).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      patch note_path(note), params: { note: { title: 'Plan Q3 v2' } }
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects with an alert and logs when note deletion fails at the DB level' do
+      allow_any_instance_of(Note).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete note_path(note)
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+      expect(Note.exists?(note.id)).to be(true)
+    end
+  end
+
   describe 'cross-user authorization for notes-crud actions (spec: notes-data-model "User-scoped data access")' do
     let!(:other_folder) { create(:folder, name: 'Ajena') }
     let!(:other_note) { create(:note, folder: other_folder, title: 'Secreto') }
