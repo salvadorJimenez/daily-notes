@@ -33,6 +33,28 @@ RSpec.describe User, type: :model do
       expect(user.blocks).to be_empty
       expect(other_user.blocks).to contain_exactly(block)
     end
+
+    it 'has many boards, columns, and tasks (denormalized), all destroyed with the user' do
+      expect(described_class.reflect_on_association(:boards).macro).to eq(:has_many)
+      expect(described_class.reflect_on_association(:columns).macro).to eq(:has_many)
+      expect(described_class.reflect_on_association(:tasks).macro).to eq(:has_many)
+      expect(described_class.reflect_on_association(:boards).options[:dependent]).to eq(:destroy)
+      expect(described_class.reflect_on_association(:columns).options[:dependent]).to eq(:destroy)
+      expect(described_class.reflect_on_association(:tasks).options[:dependent]).to eq(:destroy)
+    end
+
+    it 'exposes a user-scoped lookup chain for boards authorization (current_user.tasks.find(id))' do
+      user = create(:user, :confirmed)
+      other_user = create(:user, :confirmed)
+      board = create(:board, user: other_user)
+      column = board.columns.first
+      task = column.tasks.create!(name: 'Owned by other user')
+
+      expect(user.boards).to be_empty
+      expect(user.columns).to be_empty
+      expect(user.tasks).to be_empty
+      expect(other_user.tasks).to contain_exactly(task)
+    end
   end
 
   describe 'Devise modules' do
