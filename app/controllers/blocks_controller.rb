@@ -21,13 +21,13 @@ class BlocksController < ApplicationController
   # `Block#assign_next_position` (app/models/block.rb), not computed here.
   def create
     block_type = params.expect(:block_type)
-    @block = @note.blocks.build(block_type: block_type, content: Blocks::Content.class_for(block_type).blank_content)
+    @block = build_block(block_type)
 
     # Defensive only: `blank_content` is always shape-valid, and
     # `block_type` only ever arrives from the trusted type-picker UI
     # (app/views/notes/_add_block.html.erb) — this branch has no known
     # trigger path.
-    return head(:unprocessable_content) unless @block.save
+    return head(:unprocessable_content) unless save_with_position_retry(@block)
 
     render turbo_stream: turbo_stream.append(
       'note-editor-blocks', partial: "blocks/#{@block.block_type}/show", locals: { block: @block }
@@ -54,6 +54,29 @@ class BlocksController < ApplicationController
   end
 
   private
+
+  def build_block(block_type)
+    @note.blocks.build(block_type: block_type, content: Blocks::Content.class_for(block_type).blank_content)
+  end
+
+  # Two concurrent `POST /notes/:id/blocks` for the same note can both
+  # compute the same next `position` (`Block#assign_next_position` reads
+  # `note.blocks.maximum(:position)` without a lock) — the DB's unique
+  # index on `(note_id, position)` correctly rejects the second insert
+  # with `ActiveRecord::RecordNotUnique`, which `#save` does not rescue on
+  # its own. Retry once with a freshly recomputed position instead of
+  # letting it crash into a 500. A second collision within the same
+  # retry is not retried further — vanishingly unlikely for two retries in
+  # a row, and left as a documented gap rather than an unbounded retry
+  # loop or a full optimistic-locking redesign (out of scope here).
+  def save_with_position_retry(block, retried: false)
+    block.save
+  rescue ActiveRecord::RecordNotUnique
+    raise if retried
+
+    block.position = nil
+    save_with_position_retry(block, retried: true)
+  end
 
   # spec: note-editor "Checklist item checkbox is toggleable ... without
   # opening the full edit form" — the checkbox button only submits the

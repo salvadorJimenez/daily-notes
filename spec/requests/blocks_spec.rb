@@ -51,6 +51,43 @@ RSpec.describe 'Blocks', type: :request do
       end
     end
 
+    context 'when two concurrent creates race to compute the same next position' do
+      it 'retries once and succeeds instead of raising a 500 on ActiveRecord::RecordNotUnique' do
+        # A true two-connection race (two concurrent transactions both
+        # computing the same `MAX(position)` before either commits) isn't
+        # reproducible deterministically in this single-process/single-DB-
+        # connection test setup without real threading, which would be
+        # flaky. Instead, this stubs `Block#save` to raise
+        # `ActiveRecord::RecordNotUnique` on its first call only — exactly
+        # the failure `BlocksController#create`'s rescue is written to
+        # handle — so the retry branch itself is exercised for real and
+        # deterministically, not just asserted by reading the source.
+        call_count = 0
+        allow_any_instance_of(Block).to receive(:save).and_wrap_original do |method|
+          call_count += 1
+          raise ActiveRecord::RecordNotUnique, 'stub: unique index violation on (note_id, position)' if call_count == 1
+
+          method.call
+        end
+
+        expect do
+          post note_blocks_path(note), params: { block_type: 'heading' }
+        end.to change { note.blocks.count }.by(1)
+
+        expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+        expect(call_count).to eq(2)
+      end
+
+      it 'does not retry a second time and lets a repeated collision raise' do
+        allow_any_instance_of(Block).to receive(:save)
+          .and_raise(ActiveRecord::RecordNotUnique, 'stub: unique index violation on (note_id, position)')
+
+        expect do
+          post note_blocks_path(note), params: { block_type: 'heading' }
+        end.to raise_error(ActiveRecord::RecordNotUnique)
+      end
+    end
+
     context 'with an unrecognized block_type (tampered/crafted request)' do
       it 'returns 422 instead of raising' do
         expect do
