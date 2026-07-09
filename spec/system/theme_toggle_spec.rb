@@ -21,6 +21,13 @@ RSpec.describe 'Theme toggle', type: :system do
     fill_in 'Email', with: user.email
     fill_in 'Contraseña', with: password
     click_button 'Iniciar sesión'
+
+    # WU4 (block CRUD) activated client-side Turbo Drive for the first time
+    # (config/importmap.rb/app/javascript/application.js) — the login form
+    # now submits asynchronously, so a `visit`/`find` issued immediately
+    # after `click_button` can race ahead of the redirect. Waiting for a
+    # post-login marker makes every subsequent step deterministic.
+    expect(page).to have_content('NOTAS')
   end
 
   def emulate_prefers_color_scheme(scheme)
