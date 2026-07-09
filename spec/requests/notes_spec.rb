@@ -141,6 +141,12 @@ RSpec.describe 'Notes', type: :request do
       expect(response.body).to include("target=\"folder-#{folder.id}-notes\"")
       expect(response.body).to include('Sin título')
     end
+
+    it 'renders the inline-edit-controlled row and title markup (regression: Stimulus identifier typo)' do
+      post folder_notes_path(folder)
+
+      expect(response.body).to include('data-controller="inline-edit"')
+    end
   end
 
   describe 'PATCH /notes/:id (spec: notes-crud "Renaming a note via context menu")' do
@@ -154,6 +160,19 @@ RSpec.describe 'Notes', type: :request do
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
       expect(response.body).to include('Plan Q3')
     end
+
+    it 'renders the inline-edit-controlled markup (regression: Stimulus identifier typo)' do
+      patch note_path(note), params: { note: { title: 'Plan Q3' } }
+
+      expect(response.body).to include('data-controller="inline-edit"')
+    end
+
+    it 'falls back to "Sin título" when renamed with a blank title (before_validation fires on update too)' do
+      patch note_path(note), params: { note: { title: '' } }
+
+      expect(note.reload.title).to eq('Sin título')
+      expect(response.body).to include('Sin título')
+    end
   end
 
   describe 'GET /notes/:id/confirm_delete (spec: notes-crud "Deleting a note shows plain copy")' do
@@ -164,6 +183,12 @@ RSpec.describe 'Notes', type: :request do
       get confirm_delete_note_path(note)
 
       expect(response.body).to include('Esta acción no se puede deshacer.')
+    end
+
+    it 'wraps the dialog in the delete-dialog turbo frame (regression: missing frame wrapper)' do
+      get confirm_delete_note_path(note)
+
+      expect(response.body).to include('turbo-frame id="delete-dialog"')
     end
   end
 

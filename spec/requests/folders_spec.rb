@@ -29,6 +29,12 @@ RSpec.describe 'Folders', type: :request do
 
       expect(user.folders.last.name).to eq('Sin título')
     end
+
+    it 'renders the inline-edit-controlled row markup (regression: Stimulus identifier typo)' do
+      post folders_path, params: { folder: { name: 'Trabajo' } }
+
+      expect(response.body).to include('data-controller="collapse inline-edit"')
+    end
   end
 
   describe 'PATCH /folders/:id (spec: notes-crud "Renaming a folder via context menu")' do
@@ -41,6 +47,13 @@ RSpec.describe 'Folders', type: :request do
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
       expect(response.body).to include('Proyectos')
     end
+
+    it 'falls back to "Sin título" when renamed with an empty name (before_validation fires on update too)' do
+      patch folder_path(folder), params: { folder: { name: '' } }
+
+      expect(folder.reload.name).to eq('Sin título')
+      expect(response.body).to include('Sin título')
+    end
   end
 
   describe 'GET /folders/:id/confirm_delete (spec: notes-crud "Contents-aware delete confirmation copy")' do
@@ -51,6 +64,12 @@ RSpec.describe 'Folders', type: :request do
         get confirm_delete_folder_path(folder)
 
         expect(response.body).to include('Esta acción no se puede deshacer.')
+      end
+
+      it 'wraps the dialog in the delete-dialog turbo frame (regression: missing frame wrapper)' do
+        get confirm_delete_folder_path(folder)
+
+        expect(response.body).to include('turbo-frame id="delete-dialog"')
       end
     end
 
