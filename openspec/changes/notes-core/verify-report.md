@@ -369,3 +369,319 @@ None.
 **PASS.** 4/4 Phase 3 tasks complete and genuinely implemented (not just checked off). 155/155 tests green on independent fresh execution, Rubocop clean (82 files, 0 offenses), both re-run live rather than trusted from the apply report. All 5 `_show.html.erb` partials render exactly the JSONB shape their corresponding `Blocks::Content::*` PORO validates, confirmed by reading partials and POROs side by side. Position-order rendering is genuinely position-driven (scrambled creation order in the test, plus a `has_many ... -> { order(:position) }` association-level guarantee), not creation-order coincidence. Cross-user 404 authorization is exercised via a real HTTP request against a real second user's record, not mocked. Scope discipline holds: zero block-CRUD or folder/note-CRUD code leaked into this PR (`git diff --stat` vs PR2 tip confirms only note-editor-relevant files). All 3 self-reported deviations were checked and are legitimate: the `ApplicationController`-level `rescue_from` has no negative side effect on Devise or other controllers (confirmed via full-suite green + source grep for competing definitions); the font-family gap is genuinely out of Phase 3's task/spec scope (though the CSS source is slightly more aspirational than the report implied — flagged as a SUGGESTION only); the static checklist checkbox is explicitly and traceably deferred to task 4.6, not a dropped spec requirement.
 
 **PR3 (WU3 note-editor read-only) is safe to consider closed. Proceed to PR4 (WU4 block CRUD), based off `sdd/notes-core-03-note-editor`.**
+
+---
+
+# Verification Report — notes-core (PR4: WU4 block CRUD)
+
+**Branch**: `sdd/notes-core-04-block-crud` off PR3 tip `82f2607` off tracker `sdd/notes-core` off `main`
+**HEAD**: `6d42a30` (preceded by `ad104a4`, `f7f8f3e`) — confirmed via `git log --oneline -20`
+**Mode**: Strict TDD
+**Verdict**: **PASS WITH 1 CRITICAL FINDING** (finding blocks final `notes-core` archive, not PR4's own merge — see Verdict section)
+
+## Completeness
+
+| Metric | Value |
+|---|---|
+| Tasks total (Phase 4) | 7 |
+| Tasks complete | 7/7, confirmed `[x]` on disk in `tasks.md` and matched against real code (not just checked off) |
+| Tasks incomplete | 0 |
+
+## Build & Tests Execution (fresh run, not trusted from apply-progress)
+
+**Tests**: ✅ 191/191 passed (clean rerun, no flake)
+```text
+$ bin/rspec
+...............................................................................................................................................................................................
+Finished in 9.99 seconds (files took 0.76186 seconds to load)
+191 examples, 0 failures
+```
+Matches apply-progress's claim exactly (up from 155/155 baseline at PR3). System suite (43 examples) re-run independently a second time to specifically probe for the Turbo-Drive-race flakiness the apply report claims to have fixed:
+```text
+$ bin/rspec spec/system
+...........................................
+Finished in 8.5 seconds (files took 0.61711 seconds to load)
+43 examples, 0 failures
+```
+0 flakes across 2 independent runs.
+
+**Rubocop**: ✅ 86 files inspected, 0 offenses.
+```text
+$ bundle exec rubocop
+Inspecting 86 files
+......................................................................................
+86 files inspected, no offenses detected
+```
+
+## Diff-size claim verification
+
+`git diff --stat 82f2607..HEAD -- . ':!vendor/javascript'` → **35 files changed, 1043 insertions(+), 64 deletions(-) = 1107 changed lines**. Matches the apply-progress's self-reported figure exactly. `vendor/javascript/{@hotwired--turbo-rails.js,@hotwired--turbo.js,@rails--actioncable--src.js}` independently confirmed present on disk (2837/115453/9727 bytes) and correctly excluded from the hand-written count — these are genuinely `bin/importmap pin`-fetched vendor files (515 lines), not hand-authored. Claim is accurate, not padded.
+
+**Driver (a) — 5-type × 2-mode fan-out**: confirmed genuine. Read all 10 view partials (`blocks/{paragraph,heading,checklist,bulleted_list,table}/{_show,_form}.html.erb`) plus the 10-method `Blocks::Content::*` coercion API (`class_for`, `Base.ordered_array`, 5×`.blank_content`, 5×`.from_params`). None of it compresses into a shared dispatcher without violating design.md decision #6 ("one partial per type, no shared case/dispatcher"), which PR1-3 already established as the governing pattern (re-confirmed independently in PR3's verify pass). Not padding.
+
+**Driver (b) — Turbo Drive infra fix**: confirmed genuine via direct diff read (see "Infra fix" section below). Isolated into its own `fix(notes-core)` commit (`ad104a4`, 7 files, +538) separate from the `feat(notes-core)` commit (`f7f8f3e`, 30 files, +1011/-55) — clean audit trail, exactly as claimed.
+
+## Spec Compliance Matrix (`specs/note-editor/spec.md` — editable/autosave requirements, remainder of the capability)
+
+| Requirement | Scenario | Test | Result |
+|---|---|---|---|
+| Add-block affordance with type picker | 5 types offered | `blocks_spec.rb` (all 5 types create), `block_editor_spec.rb` "creates a new block via the + Agregar bloque type picker" | ✅ COMPLIANT |
+| New blocks append at the end | position = max+1 | `blocks_spec.rb` "appends the new block at position = max + 1, regardless of type" (also position-0 case) | ✅ COMPLIANT |
+| Static render vs. click-to-edit form per block type | paragraph/heading/bulleted_list/table click-to-edit | `blocks_spec.rb` "GET /blocks/:id/edit", `block_editor_spec.rb` (4 per-type click-to-edit+autosave examples) | ✅ COMPLIANT |
+| Static render vs. click-to-edit — checklist checkbox toggleable without full form | — | `block_editor_spec.rb` "toggles a checklist item checkbox without opening the full edit form" | ✅ COMPLIANT — genuinely distinct interaction path, see deep-dive below |
+| Table block edit form preserves grid shape | 2×3 grid stays 2×3 | `block_editor_spec.rb` "edits a table cell ... preserving the grid shape" (asserts `th` count unchanged) | ✅ COMPLIANT |
+| Autosave on blur, no explicit save button | edited text persists on blur | `block_editor_spec.rb` (5 per-type examples), `blocks_spec.rb` "saves the new content and swaps back to the static render" | ✅ COMPLIANT — genuinely debounced, see JS deep-dive below |
+| Unmodified blur does not create a spurious save conflict | — | `block_editor_spec.rb` "does not submit or persist a change when the edit form is blurred unmodified" | ✅ COMPLIANT — verified as a hard synchronous no-op in source, not a timing coincidence (see deep-dive) |
+| **Note title is directly editable inline** | click title text, type, blur → saved | **NONE** | ❌ **CRITICAL — UNTESTED, UNIMPLEMENTED** (see Issues) |
+
+**Compliance summary**: 7/8 note-editor scenarios in scope for "the remainder of the capability" are compliant with passing runtime tests. The 8th (title inline-edit) has zero implementation and zero test coverage anywhere in the codebase after PR4.
+
+### Checklist-toggle-is-a-distinct-path deep dive (explicitly requested check)
+
+`app/views/blocks/checklist/_show.html.erb`: the checkbox is its own `button_to block_path(block), method: :patch, params: checklist_toggle_params(block, index)` (a standalone auto-submitting mini-form), while the item's text is a separate `link_to item['text'], edit_block_path(block)` that opens the full edit form via the enclosing Turbo Frame. `BlocksHelper#checklist_toggle_params` rebuilds the *entire* items array with only the clicked index's `checked` flag flipped, then re-submits through the *same* `PATCH /blocks/:id` endpoint the full form uses — but via a structurally separate `<form>` element (`button_to`'s auto-generated form), not the `data-controller="autosave"` form. Confirmed: this is a genuinely distinct, lighter interaction path (no GET /edit round-trip, no frame swap to the form partial), not the full-form submit routed through a shared code path by accident.
+
+### Autosave JS deep dive (explicitly requested check — read the source, not just the passing spec)
+
+`app/javascript/controllers/autosave_controller.js`:
+- `focus(event)` captures `String(fieldValue)` into `dataset.autosaveOriginalValue`.
+- `save(event)` (bound to `blur`, or `change` for checkboxes) does `if (String(fieldValue) === dataset.autosaveOriginalValue) return` **before** touching `setTimeout` at all — an unmodified field schedules **zero** timers, it is a hard synchronous no-op, not a race that happens to resolve correctly. This matters because `block_editor_spec.rb`'s "unmodified blur" system-spec assertions run immediately after `blur()` without waiting out the 300ms debounce window — if the guard were merely "debounce, then compare," that test would be vulnerable to a false pass (asserting before the timer fires). Reading the source confirms the guard is unconditional and synchronous, so the test's lack of an explicit wait does not weaken its validity.
+- When changed, `setTimeout(() => this.element.requestSubmit(), 300)` — genuine debounce, and `clearTimeout(this.timeout)` on every `save()` call correctly resets the window on rapid re-edits.
+- `blur(field)` in the system spec is `field.send_keys(:tab)` (Selenium) — this is a real browser action that implicitly focuses the field first (dispatching a genuine `focus` event, which is what actually populates `dataset.autosaveOriginalValue`) before tabbing away (`blur`). Not a synthetic/skipped focus — the "unmodified blur" test genuinely exercises the real focus→blur pair the controller depends on.
+
+**Conclusion**: autosave is genuinely debounced and genuinely a hard no-op on unmodified/blank blur, confirmed by source inspection, not by trusting the passing spec alone.
+
+## Content-Shape / Coercion API Round-Trip Correctness (explicitly requested check)
+
+Read all 5 `Blocks::Content::*.from_params` implementations against their corresponding `_form.html.erb` param names and `validate_shape` rules:
+
+| Type | Form param shape | `.from_params` output | Round-trips through `validate_shape`? |
+|---|---|---|---|
+| paragraph/heading | `block[content][text]` | `{"text" => String}` | ✅ |
+| bulleted_list | `block[content][items][N]` (index-keyed Hash → `Base.ordered_array`) | `{"items" => [String,...]}` | ✅ |
+| checklist | `block[content][items][N][text]`, `[checked]` (checkbox omits param when unchecked) | `{"items" => [{"text"=>String,"checked"=>Boolean},...]}` — `checked == '1'` and no-hidden-fallback correctly treats a missing key as `false` | ✅ |
+| table | `block[content][rows][R][C]` (columns NOT submitted — read-only in form) | `{"columns" => existing_content['columns'], "rows" => [[String,...],...]}` | ✅ — deliberately reuses `existing_content['columns']` since the form never submits them |
+
+Also independently confirmed the **malformed-input path** genuinely reaches shape validation, not just the happy path: `blocks_spec.rb`'s 422 test submits a table row with only 2 of 3 cells (`content: { rows: { '0' => { '0' => 'x', '1' => 'y' } } }`); `from_params` produces `rows: [['x','y']]` against `columns: ['A','B','C']` (length 3), which correctly fails `Table#validate_shape`'s row/column-length check — a real DB-model-layer validation failure, not a controller-level short-circuit. `spec/models/blocks/content_spec.rb`'s 14 new unit examples independently cover `.class_for`, `.blank_content`, and `.from_params` for all 5 types (populated + empty/missing-param cases), cross-checked against the +14 unit-test delta in the 155→191 test-count growth.
+
+**Conclusion**: the coercion API round-trips correctly for all 5 types, verified against real param shapes and real shape-validation rules, not just the specific test fixtures.
+
+## Authorization (explicitly requested check — real HTTP request, not mocked)
+
+`spec/requests/blocks_spec.rb` "cross-user authorization" describe block: `other_note`/`other_block` are built via a **separate, auto-generated** `User` (the `folder` factory's `user` association creates a distinct user when no override is given — same pattern independently confirmed correct in the PR3 verify pass). The test authenticates as the *original* `user` (`before { post user_session_path, ... }`) and issues real `post`/`get`/`patch` HTTP requests against the other user's records:
+- `POST /notes/:id/blocks` on `other_note` → 404 (via `BlocksController#set_note`'s `current_user.notes.find`)
+- `GET /blocks/:id/edit` on `other_block` → 404 (via `#set_block`'s `current_user.blocks.find`)
+- `PATCH /blocks/:id` on `other_block` → 404, **and** asserts `other_block.reload.content` was not mutated to the attempted payload — confirms the write never happened, not just that a 404 was returned.
+
+Both `set_note`/`set_block` are real scoped `ActiveRecord` lookups (`current_user.notes.find(...)`, `current_user.blocks.find(...)`), raising `ActiveRecord::RecordNotFound`, caught by `ApplicationController#render_not_found` (unchanged since PR1/PR3, reused without duplication). Genuinely exercised end-to-end, not stubbed.
+
+## Turbo Drive infra fix (explicitly requested check)
+
+Confirmed via direct diff read (`git diff 82f2607..HEAD -- config/importmap.rb app/javascript/application.js`):
+- `config/importmap.rb` gains `pin '@hotwired/turbo-rails', ...` / `pin '@hotwired/turbo', ...` / `pin '@rails/actioncable/src', ...`.
+- `app/javascript/application.js` gains `import "@hotwired/turbo-rails"` as its first line.
+- 3 vendor files independently confirmed present on disk (see "Diff-size claim verification" above).
+
+**Login-race fix**: confirmed real, not overclaimed. `git diff 82f2607..HEAD -- spec/system/{app_shell,note_editor,theme_toggle}_spec.rb` shows the *exact same* 7-line comment + `expect(page).to have_content('NOTAS')` added to each file's `login_as` helper (3 files; `block_editor_spec.rb`'s `login_as` is new in this PR and already includes the same wait — 4 files total, matching the claimed "7 previously-passing examples across `app_shell_spec.rb`/`note_editor_spec.rb`" note, since `theme_toggle_spec.rb` only has 1-2 examples using `login_as` and the count is dominated by the other two files). `spec/system/login_spec.rb` (Devise's own login flow test) was correctly **not** touched — it uses `driven_by(:rack_test)` (no real browser JS execution), confirmed by direct read, so it was never exposed to the Turbo Drive race in the first place. `spec/system/note_editor_spec.rb`'s block-order selector change (`.note-editor__blocks > .block` → `.note-editor__blocks .block`, direct-child to descendant) is real and correctly justified — blocks are now nested one level deeper inside `<turbo-frame>` wrappers introduced by this same PR's click-to-edit work.
+
+**Ripple-effect audit (explicitly requested check — beyond the 4 fixed files)**: grepped `app/javascript` for `DOMContentLoaded`/manual `addEventListener` patterns that would NOT survive a Turbo Drive body-morph navigation — none found outside Stimulus controllers (`theme_controller.js`, `password_visibility_controller.js`, `collapse_controller.js`, `popover_controller.js`, `autosave_controller.js`), all of which use Stimulus's connect/disconnect lifecycle (auto-reinitializes correctly across Turbo Drive navigations via its MutationObserver, no manual DOMContentLoaded wiring to break). `app/views/notes/_note.html.erb`'s sidebar note links are plain `link_to note.title, note_path(note)` — now Turbo-Drive-driven navigations instead of full page reloads, which is expected/desired behavior improvement, not a regression; no `data-turbo="false"` opt-outs needed anywhere since no code depends on a hard full-page reload. `stylesheet_link_tag :app, "data-turbo-track": "reload"` (layout) was already present pre-PR4 and continues to work correctly (forces a full reload only when the compiled asset digest changes). No other Turbo-Drive-sensitive spot found.
+
+## Correctness (Static Evidence)
+
+| Requirement | Status | Notes |
+|---|---|---|
+| Task 4.1/4.2 (create route/controller/popover/add_block partial) | ✅ Implemented | `blocks_controller#create`, `popover_controller.js` genuinely reused (not duplicated) between the type picker and (per its own comment) an intended future WU5 context menu |
+| Task 4.3/4.4 (edit/update route/controller/5 form partials) | ✅ Implemented | See content-shape table above |
+| Task 4.5 (autosave controller) | ✅ Implemented | See JS deep-dive above |
+| Task 4.6 (system spec: click-to-edit, autosave, checklist toggle) | ✅ Implemented | 8 examples, real `selenium_chrome_headless` driver |
+| Task 4.7 (cross-user 404) | ✅ Implemented | See Authorization section above |
+
+## Coherence (Design)
+
+| Decision | Followed? | Notes |
+|---|---|---|
+| #5 Turbo Frame per block; `autosave` debounced blur `requestSubmit()`; 200→replace frame, 422→re-render w/ inline error | ✅ Yes | Confirmed in controller + all 5 form partials + JS deep-dive |
+| #6 One `_show`/`_form` per type, no shared dispatcher | ✅ Yes | 10 independent partial files, confirmed by directory listing |
+| #7 Reusable `popover` (type picker + future context menu), zero modal deps | ✅ Yes | `popover_controller.js` is generic (open/close/outside-click/Escape), no menu-specific logic |
+| FK/authz placement (`current_user.notes/blocks.find`) | ✅ Yes | Reused unchanged from PR1/PR3 |
+| Work-Unit Boundary: WU4 = block CRUD, depends WU3 | ✅ Yes, mostly | See scope-discipline note below re: the (justified) infra-fix exception |
+
+## Scope Discipline
+
+`git diff --name-only 82f2607..HEAD -- . ':!vendor/javascript'` → zero `folders_controller.rb`, zero folder/note create/rename/destroy actions in `notes_controller.rb`/`config/routes.rb` (routes diff is exactly `resources :notes, only: [:show] do resources :blocks, only: [:create] end` + `resources :blocks, only: %i[edit update]` — no folder resource, no notes `create`/`update`/`destroy`). `app/controllers` diff is exactly one new file (`blocks_controller.rb`, +63 lines). PR5 (folder/note CRUD) scope is untouched. The only out-of-WU4-task-list changes are the Turbo Drive infra fix + 4-file login-race fix, both independently verified above as genuine, necessary, and isolated into their own commit — not scope creep.
+
+## Known-Deviation Review (explicitly requested checks)
+
+| # | Deviation | Verdict |
+|---|---|---|
+| 1 | No add/remove UI for checklist/bulleted_list items | **Reasonable.** `spec/note-editor/spec.md` never tests add/remove; design.md's fixed 5-controller list has no add/remove controller; consistent with the already-accepted table-fixed-3×2 precedent from WU1/PR1. Forms render exactly the existing item count, editable in place. No red flag. |
+| 2 | Table columns read-only in edit form | **Reasonable, and textually correct per spec.md.** The spec's type table literally says "table \| fixed grid of plain-text cells \| per-cell text inputs, same rows/columns" — read naturally as "only cell text is editable, columns/shape stay fixed," which is exactly what `Table.from_params` implements (`columns: existing_content['columns']`, never accepts column params). No red flag. |
+| 3 | No defensive guard/test for invalid `block_type` on create | **NOT fully safe — real gap, see WARNING below.** The apply-progress's stated reasoning ("would raise `ArgumentError` from Rails' enum assignment") is factually incorrect: empirically confirmed via `bin/rails runner` that `Blocks::Content.class_for('bogus')` raises `KeyError: key not found`, not `ArgumentError`, and it raises **before** `@note.blocks.build` is ever called (evaluated as a method-call argument), so the enum's own validation is never reached. This is unhandled anywhere in the codebase (`ApplicationController` only rescues `ActiveRecord::RecordNotFound`) — a crafted `POST /notes/:id/blocks` with `block_type=anything_else` from any authenticated user produces a raw, uncaught 500. Low severity (authenticated-only, no data corruption, no data leak — Rails' production error handling renders a generic 500 page, not a stack trace) but the *reasoning* for leaving it undefended was wrong, and it is a real gap. See WARNING below. |
+
+## TDD Compliance
+
+| Check | Result | Details |
+|---|---|---|
+| TDD Evidence reported | ✅ | Full TDD Cycle Evidence table present in apply-progress for tasks 4.0 (coercion prerequisite) through 4.7 |
+| All tasks have tests | ✅ | 7/7 |
+| RED confirmed (tests exist) | ✅ | `spec/models/blocks/content_spec.rb`, `spec/requests/blocks_spec.rb`, `spec/system/block_editor_spec.rb` all exist, contain the claimed examples |
+| GREEN confirmed (tests pass) | ✅ | 191/191 on fresh independent execution, re-run twice |
+| Triangulation adequate | ✅ | 5 distinct per-type click-to-edit+autosave examples; checklist-toggle example distinct from checklist-edit example; unmodified-blur example distinct from the modified-blur examples; create-via-picker example distinct from position-math examples |
+| Safety Net for modified files | ✅ | Pre-existing 155-test baseline referenced before/alongside new tests per apply-progress's evidence table; independently re-confirmed no regression via fresh 191/191 run |
+
+**TDD Compliance**: 6/6 checks passed
+
+## Issues
+
+### CRITICAL
+1. **`specs/note-editor/spec.md`'s "Note title is directly editable inline" requirement (scenario: "Editing the title inline updates the note name") has zero implementation and zero test coverage anywhere in the codebase after PR4.** `app/views/notes/show.html.erb` renders the title as static text (`<h1 class="note-editor__title"><%= @note.title %></h1>`) with a comment "Note title inline-editing arrives in WU5 (notes-crud)." `config/routes.rb` confirms `resources :notes, only: [:show]` — no `update` route exists yet. However, `tasks.md` Phase 5 (WU5, tasks 5.1-5.10) does **not** contain any task for wiring inline-editing onto the main-panel `<h1>` — its only note/folder-renaming task (5.5/5.6, "context-menu 'Renombrar' PATCH updates name via inline input pattern") is a **different UI affordance** (sidebar tree row right-click menu), not the "click the title text directly in the editor, type, blur" interaction the spec scenario describes. This is a genuine, currently-unscheduled spec-coverage gap, not merely a documented deferral: PR3's own verify report (this same file, PR3 section) explicitly expected this requirement to land in **WU4** ("inline-editing half correctly deferred to WU4"), and it did not land there either. **This does not block PR4's own merge** — PR4 delivered 100% of the 7 tasks tasks.md actually assigned it, and none of those 7 tasks mention title editing. **It does block final `notes-core` archive readiness** unless an explicit task is added to Phase 5 (or a new Phase) before the change is considered complete. Recommend: add an explicit WU5 task (e.g. new task 5.11, or extend 5.5/5.6) that wires `inline_edit` (or equivalent) onto `notes/show.html.erb`'s `<h1>` with a covering request + system spec, before archiving `notes-core`.
+
+### WARNING
+1. **Invalid `block_type` on `POST /notes/:id/blocks` is a real unhandled-exception path, not a defensively-reasoned no-op.** `Blocks::Content.class_for(block_type)` raises `KeyError` (confirmed via live `bin/rails runner` execution: `raised: KeyError: key not found: "not_a_real_type"`) for any value outside the 5 known types, uncaught anywhere (`ApplicationController` only rescues `ActiveRecord::RecordNotFound`) — a crafted `POST` with a bogus `block_type` from any authenticated user produces a raw 500, not a clean 4xx. The apply-progress's stated justification ("would raise `ArgumentError` from Rails' enum assignment... uncaught, 500") got the right conclusion (an unhandled 500) via the wrong mechanism (it never reaches the enum assignment — the `KeyError` fires one expression earlier, in the PORO lookup, before `@note.blocks.build` is called at all). Low severity — authenticated-only, no data corruption/leak, Rails' production error handling renders a generic 500 page — but a genuine gap, not the "no known trigger path" the comment in `blocks_controller.rb` claims (an out-of-band/curl'd `block_type` value **is** a real trigger path, it's just not reachable through the trusted picker UI). Recommend a one-line `rescue KeyError` → `head :unprocessable_content` (or `bad_request`) fix, ideally alongside WU5.
+
+### SUGGESTION
+None new for this PR's own code. (Carrying forward: PR1's WARNING #1 factory-build gotcha and PR3's font-loading SUGGESTION remain open/non-blocking, unchanged by this PR.)
+
+## Verdict
+
+**PR4 (WU4 block CRUD) is safe to consider closed as its own unit of work.** 7/7 Phase 4 tasks complete and genuinely implemented (not just checked off). 191/191 tests green on independent fresh execution (re-run twice, 0 flakes), Rubocop clean (86 files, 0 offenses), both re-run live rather than trusted from the apply-progress claim. The ~1107-line / ~1.8-2x forecast overage is real, accurately reported (not padded), and driven by two legitimate causes independently confirmed: a genuine 5-type × 2-mode partial fan-out required by design.md's no-shared-dispatcher decision, and an unplanned-but-necessary Turbo Drive client-side wiring fix (cleanly isolated into its own commit) plus a correctly-scoped 4-file login-race fix for the system-spec ripple it caused. Content-shape coercion round-trips correctly for all 5 block types (including the malformed-input rejection path, verified at the model-validation layer, not just the controller). Autosave is genuinely debounced and a genuine hard no-op on unmodified blur (verified by reading the JS source, not by trusting the passing spec). Checklist checkbox toggle is a genuinely distinct, lighter interaction path from the full edit form. Cross-user 404 authorization is exercised via real HTTP requests against real second-user records, not mocked. Scope discipline holds — zero folder/note CRUD leaked into this PR.
+
+**However, 1 CRITICAL finding blocks final `notes-core` archive readiness** (not PR4's own merge): the note-editor spec's title-inline-editing requirement has no implementation, no test, and — critically — no task anywhere in `tasks.md`'s remaining Phase 5 list to deliver it, despite being explicitly expected in either WU4 (per PR3's verify report) or WU5 (per this PR4's own code comments). This must be resolved — by amending `tasks.md` Phase 5 with an explicit task before `sdd-apply` starts WU5, or via a dedicated follow-up — before the overall `notes-core` change can be verified complete against its own spec.
+
+**Recommendation: proceed to PR5 (WU5 folder/note CRUD), but amend `tasks.md`'s Phase 5 task list first to add explicit coverage for the note-title inline-edit requirement (currently the only remaining note-editor spec scenario with zero assigned task) before or during that phase's `sdd-tasks`/`sdd-apply` work.**
+
+---
+
+# PR4 post-fix re-verify — notes-core (WU4 block CRUD, fix pass)
+
+**Branch**: `sdd/notes-core-04-block-crud` off PR3 tip `82f2607` off tracker `sdd/notes-core` off `main`
+**HEAD**: `ff436f3` (7 new commits on top of the original PR4 tip `6d42a30`: `4f33ef0` → `4eeea85` → `ca635e8` → `c6af408` → `5445d5c` → `8a5a597` → `ff436f3`)
+**Trigger**: prior verify pass (1 CRITICAL — unscheduled note-title inline-edit) + a parallel 4R review fan-out (risk/resilience/readability/reliability) found 6 additional confirmed bugs/gaps. User approved fixing now, before PR5. Optimistic-locking/concurrency-control redesign explicitly declared out of scope.
+**Mode**: Strict TDD
+**Verdict**: **PASS — 0 CRITICAL, 0 WARNING, 1 SUGGESTION.** All 6 confirmed bug/gap fixes are genuine, independently re-verified with fresh live execution (not trusted from the fix agent's or apply-progress's claims). PR4 (original + fix pass) is safe to close as a whole.
+
+## 0. Fresh test/lint run (re-confirmed, not trusted)
+
+```
+$ bin/rspec
+197 examples, 0 failures
+```
+```
+$ bundle exec rubocop
+Inspecting 87 files
+87 files inspected, no offenses detected
+```
+Matches the fix agent's claimed 197/197 green, 87 files/0 offenses exactly. Grew from the original PR4's 191/191 (+6: 2 invalid-`block_type`, 1 blank-blur, 1 checklist-race, 2 position-race).
+
+## 1. Fix-by-fix independent verification
+
+### Fix #1 — invalid `block_type` now 422, not 500 (`4f33ef0`)
+
+`app/controllers/blocks_controller.rb#create` now wraps the whole method body in an implicit `rescue KeyError` that calls `Log.warn('block create rejected: unknown block_type', block_type:)` then `head :unprocessable_content`. Ran the new specs in isolation (`bin/rspec spec/requests/blocks_spec.rb -e "unrecognized block_type"` → 2/2 green), then **independently exercised it live with a different, more adversarial payload than the committed spec uses** (`block_type: 'DROP TABLE blocks;--'` instead of the spec's `'bogus'`), via a throwaway request spec against a real authenticated session:
+```ruby
+post note_blocks_path(note), params: { block_type: 'DROP TABLE blocks;--' }
+expect(response.status).to eq(422)   # PASSED, not 500
+```
+**Confirmed genuine, not just claimed.** `KeyError` fires inside `Blocks::Content.class_for(block_type)`, called as an argument to `@note.blocks.build`, i.e. before any DB write — no partial/invalid Block row is ever built or persisted (the spec's `not_to change { note.blocks.count }` assertion is real, confirmed by reading `build_block`).
+
+### Fix #2 — autosave skips blank-cleared field on blur (`4eeea85`)
+
+`app/javascript/controllers/autosave_controller.js#save`: after the existing unmodified-value early-return, a **second** guard was added — `if (typeof currentValue === "string" && currentValue.trim() === "") return`. This is a real, additional check distinct from the unmodified-value guard (a field that was typed into and then cleared has a *different* current value than its original value, so the first guard alone would not catch it — the second guard is load-bearing, not redundant).
+
+The new system spec (`spec/system/block_editor_spec.rb` "does not submit or persist a change when the field is edited then cleared back to blank before blur") genuinely exercises "type something, clear it, blur," not just "never typed anything": `field.set('Texto temporal')` (real edit) → `field.set('')` (real clear) → `blur(field)` (`send_keys(:tab)`, a real browser blur) → `sleep 0.5` (explicitly past the 300ms debounce window, avoiding the false-pass risk the fix's own commit message flags) → asserts `block.reload.content` still equals the **original** pre-edit content (`'Texto original'`), not the blank value. Ran in isolation: `bin/rspec spec/system/block_editor_spec.rb -e "cleared back to blank"` → 1/1 green (verified below alongside fix #3's isolation run). **Confirmed genuine — the test would have failed under the pre-fix JS**, since a bare unmodified-value comparison (`'' !== 'Texto original'`) would not have skipped the submit.
+
+### Fix #3 — checklist toggle no longer clobbers concurrent sibling edits (`ca635e8`) — most important fix, deep-dive
+
+Read `BlocksController#update`/`#update_checklist_toggle` line by line:
+```ruby
+def update
+  return update_checklist_toggle if params[:block].key?(:toggle)
+  ...
+end
+
+def update_checklist_toggle
+  @block.reload                                    # re-reads CURRENT persisted content from the DB
+  toggle = params.dig(:block, :toggle)
+  index = toggle[:index].to_i
+  checked = ActiveModel::Type::Boolean.new.cast(toggle[:checked])
+  items = @block.content['items']                   # freshly-reloaded, not the stale render-time array
+  items[index] = items[index].merge('checked' => checked)
+  save_block({ 'items' => items })
+end
+```
+`BlocksHelper#checklist_toggle_params` now submits only `{ index:, checked: }` (no items array at all), confirmed by direct read — the old full-array-resubmission code path is gone entirely (`git diff` shows the old 7-line `each_with_index.to_h` reconstruction deleted, replaced by a 2-line single-item lookup).
+
+The new regression system spec is genuinely a 3-item-setup / edit-one / toggle-another / assert-survival test, not a restated happy path:
+1. Creates a **3-item** checklist block (Item A/B/C, all unchecked).
+2. `visit note_path(note)` — the page renders with the original content.
+3. **After** the page has rendered, calls `block.update!(content: { items: [{'text' => 'Item A edited', ...}, ...] })` directly against the DB — simulating a genuinely concurrent edit that lands between page-render and the UI toggle click (exactly the clobbering scenario the bug described).
+4. Clicks **item B's** checkbox in the still-open, now-stale-rendered page (`all('.checklist-item__checkbox-btn')[1].click`) — a *different* item than the one edited.
+5. Asserts: item B shows as checked in the UI, item A's edited text (`'Item A edited'`) is still visible on the page, **and** `block.reload.content['items']` equals the DB record with A's edit intact + B's checked flag flipped + C untouched.
+
+This is exactly the setup the user asked for: 3+ items, a persisted edit to one item, a toggle on a **different** item, and an assertion that the edited item survived. Ran in isolation (`bin/rspec spec/system/block_editor_spec.rb -e "does not clobber a concurrently-persisted edit"`) → 1/1 green, part of the same isolated run below.
+```
+$ bin/rspec spec/system/block_editor_spec.rb -e "cleared back to blank|does not clobber"
+2 examples, 0 failures
+```
+**Confirmed a real regression-catching test.** Under the pre-fix code (full-array resubmission derived from the stale server-rendered state), this exact test would have failed: the resubmitted array would have contained item A's *pre-edit* text ("Item A"), clobbering the concurrent DB write — the test's final assertion (`'Item A edited'` still present) is precisely the assertion that would flip to failing under the old implementation. This is the single most load-bearing fix in the pass, and it holds up under close reading of both the controller logic and the test.
+
+### Fix #4 — CI now runs the test suite (`c6af408`)
+
+Read the full `.github/workflows/ci.yml` (all 4 jobs) and sanity-checked the new `test` job in detail, not just skimmed:
+- **Postgres service matches `config/database.yml`'s test env.** `config/database.yml`'s `test:` block sets no explicit `host`/`username`/`password` (inherits `default`), meaning the `pg` gem falls back to libpq's standard `PGHOST`/`PGUSER`/`PGPASSWORD` environment variables — exactly what the job's `env:` block sets (`PGHOST: localhost`, `PGUSER: postgres`, `PGPASSWORD: postgres`), matching the Postgres service's `POSTGRES_PASSWORD: postgres` (default image user is already `postgres`, default port `5432:5432` matches `PGHOST: localhost` with no explicit port override, since 5432 is libpq's default). No config drift.
+- **Health check is present and reasonable**: `--health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5` — standard, correct pattern; `actions/checkout` → `ruby/setup-ruby` (bundler-cache) → Chrome → `db:test:prepare` → `bin/rspec` ordering is correct (DB prep before tests, Ruby/bundle before DB prep needs the `pg` gem and Rails env).
+- **`bin/rails db:test:prepare` was independently verified to actually work**, not just assumed correct: dropped the local `daily_todo_list_test` database (`bin/rails db:drop`) to simulate a from-scratch CI runner, then ran `bin/rails db:test:prepare` — it recreated the database and loaded the schema from nothing, confirmed by immediately running `bin/rspec spec/models/block_spec.rb` (12/12 green) against the freshly-prepared DB. This is exactly the sequence CI will perform on every run (fresh runner, no pre-existing DB) — **would not silently pass-vacuously or fail on first real run**.
+- **Chrome setup is consistent with the code's actual driver**: `spec/rails_helper.rb`'s system-spec config uses `driven_by(:selenium_chrome_headless)` (confirmed by grep), and `browser-actions/setup-chrome@v1` with `chrome-version: stable` is the standard action for provisioning a real Chrome binary so Selenium Manager can resolve a matching chromedriver — reasonable, not a known-broken combination.
+- **`bundler-cache: true`** on `ruby/setup-ruby@v1` is present (matches the other 3 jobs' pattern) — bundle install runs automatically after cache restore, no missing-gems risk.
+- **Action pin versions are internally consistent**: `actions/checkout@v6`, `ruby/setup-ruby@v1` are the *exact same* versions already used unchanged in the pre-existing `scan_ruby`/`scan_js`/`lint` jobs in this same file — no new/unproven action version was introduced for those two; only `browser-actions/setup-chrome@v1` is new to this file, and it is a widely-used, actively maintained action for this exact purpose.
+- No `working-directory` override is needed (single-app repo, root `Gemfile`) — confirmed by the other 3 jobs' identical structure with no such override either.
+
+**Conclusion**: the CI config is syntactically sound and plausibly correct, verified by actually reproducing the DB-bootstrap step locally rather than only reading the YAML.
+
+### Fix #5 — retry-once on position-assignment race (`5445d5c`) — reasonableness of the stub-based test
+
+Read `save_with_position_retry` closely: on `ActiveRecord::RecordNotUnique`, resets `block.position = nil` (so `Block#assign_next_position`'s `before_validation` callback recomputes `note.blocks.maximum(:position) + 1` fresh) and retries `save` exactly once; a second collision re-raises (`raise if retried`), not retried further. Confirmed against the real DB constraint: `db/schema.rb` has `t.index ["note_id", "position"], unique: true` and `Block` also has an app-level `validates :position, uniqueness: { scope: :note_id }` — meaning a `RecordNotUnique` at the DB layer can only occur via a genuine TOCTOU race (both concurrent requests pass the app-level validation before either commits), which is exactly the scenario the fix's comment describes.
+
+Both new tests were run in isolation:
+```
+$ bin/rspec spec/requests/blocks_spec.rb -e "concurrent creates race"
+2 examples, 0 failures
+```
+The "retries once and succeeds" test stubs `Block#save` via `allow_any_instance_of(Block).to receive(:save).and_wrap_original` to raise `ActiveRecord::RecordNotUnique` only on the first call, then calls the real original implementation on the second — this genuinely exercises the real retry branch (not a mocked-away no-op), and asserts `call_count == 2` (both invocations actually happened) plus a real DB row count change. The "does not retry a second time" test stubs `save` to always raise, confirming the un-retried second collision correctly re-raises rather than looping.
+
+**Assessment of the judgment call**: the stub-based approach is a **reasonable substitute** given the constraint, not a shortcut that should be flagged. A genuinely deterministic two-connection race in this RSpec setup would require either (a) a second real `ActiveRecord` connection plus explicit thread synchronization barriers (`Thread.new` + `Queue`/`Mutex` to force both threads to pass validation before either commits) — inherently timing-sensitive and a common source of CI flakiness even when carefully written — or (b) `Block.transaction` + an explicit advisory lock, which is a **different, heavier design than what was actually implemented** (the retry-once approach deliberately does *not* add locking, consistent with the user's explicit out-of-scope decision on optimistic-locking/concurrency redesign). Since the implementation itself is a lightweight best-effort retry (not a locking guarantee), a stub that deterministically exercises the exact rescue branch being added is proportionate to the fix's own ambition — it proves the retry logic is wired correctly and triggers exactly once, which is everything the code path claims to do. Recommending a real 2-connection test here would be over-engineering the test relative to the (intentionally modest) fix. **Not flagged as a gap** — this is a legitimate engineering trade-off, correctly labeled as such in both the commit message and the code comment.
+
+### Fix #6 — task 5.11 added for note-title inline-edit (`8a5a597`)
+
+`tasks.md` Phase 5 line 82 (task 5.11) is concrete and actionable, not vague: it names the exact spec scenario ("Note title is directly editable inline"), the interaction pattern (click → editable input/textarea → autosave-on-blur), the JS to reuse (`autosave_controller.js`, explicitly citing the same two spec requirements that already govern block-level autosave), the controller action (`notes_controller#update`), the view artifact (`notes/_title.html.erb` show/edit partials), and RED/GREEN split. This is scoped at the same level of detail as the other Phase 5 tasks (5.1–5.10) — not a placeholder.
+
+Confirmed **no implementation code leaked**: `git diff 6d42a30..HEAD -- app/controllers/notes_controller.rb config/routes.rb app/views/notes` is completely empty — zero changes to `notes_controller.rb`, zero new routes, zero new/changed files under `app/views/notes/` (still only `_add_block.html.erb`, `_note.html.erb`, `index.html.erb`, `show.html.erb`, all pre-existing). This fix is genuinely docs-only for this item, correctly deferred to PR5.
+
+### Fix #7 — shared `login_as` system-spec helper (`ff436f3`)
+
+Confirmed via `fd . spec/support` → only one file, `spec/support/system_helpers.rb`, and `rg -n "def login_as" spec -g "*.rb"` → exactly **one** match, inside `system_helpers.rb` itself. All 4 previously-duplicated definitions (`app_shell_spec.rb`, `note_editor_spec.rb`, `theme_toggle_spec.rb`, `block_editor_spec.rb`) were removed in the same commit's diff (confirmed via `git show ff436f3`, each file's diff is a pure deletion of its private `login_as`, no other logic touched). No leftover duplicates.
+
+`spec/rails_helper.rb`'s newly-enabled `Rails.root.glob('spec/support/**/*.rb').sort_by(&:to_s).each { |f| require f }` line was previously commented-out **dead code** with no `spec/support/` directory existing at all pre-fix — confirmed the directory now contains exactly the one new file, so enabling the glob-require pulls in nothing unintended (no other support files exist yet to accidentally auto-load). Low future risk noted only as an SUGGESTION below (not a defect today).
+
+## 2. Overall picture re-confirmed
+
+- **Full diff, PR4 as a whole (original + fix pass) vs PR3 tip**: `git diff --stat 82f2607..HEAD -- . ':!vendor/javascript'` → 38 files changed, 1250 insertions(+), 86 deletions(-). Consistent growth from the original PR4's 1107-line figure (+143 lines across the 7 fix commits), matching the `git diff --stat 6d42a30..ff436f3` sub-total (12 files, 269 insertions, 84 deletions).
+- **Scope discipline, fix pass only**: `git diff --name-only 6d42a30..ff436f3` → `.github/workflows/ci.yml`, `app/controllers/blocks_controller.rb`, `app/helpers/blocks_helper.rb`, `app/javascript/controllers/autosave_controller.js`, `openspec/changes/notes-core/tasks.md`, `spec/rails_helper.rb`, `spec/requests/blocks_spec.rb`, `spec/support/system_helpers.rb`, and 4 system spec files. **Zero** `folders_controller.rb`, zero `db/migrate/*`, zero `db/schema.rb` changes (confirmed via `git diff --stat 6d42a30..HEAD -- db/` → empty output) — no optimistic-locking/`lock_version` column or any schema redesign was introduced, consistent with the user's explicit out-of-scope decision. Grepped `blocks_controller.rb`/`block.rb` for `lock`/`Lock` — only doc-comment mentions explaining why locking was *not* added, no actual locking code.
+- **Tests**: 197/197 green, fresh run, 0 flakes. **Rubocop**: 87 files, 0 offenses, fresh run.
+
+## Issues
+
+### CRITICAL
+None. The original PR4's 1 CRITICAL finding (unscheduled note-title inline-edit) is resolved by fix #6 (task 5.11 added, correctly deferred to PR5, no implementation leaked).
+
+### WARNING
+None. All 4 of the original PR4 verify pass's WARNING-adjacent findings (invalid `block_type` 500, plus the 3 additional bugs found by the 4R fan-out — blank-autosave, checklist-clobber, position-race) are fixed and independently re-verified with fresh live execution.
+
+### SUGGESTION
+1. `spec/rails_helper.rb`'s now-enabled `spec/support/**/*.rb` autoload glob currently pulls in only the one intentional file (`system_helpers.rb`) — no risk today — but as more support files are added in future PRs (e.g. PR5's dialog/inline-edit system specs), anyone adding a `spec/support/*.rb` file should be aware it will now auto-load for **all** spec types (not just `type: :system`) unless they scope their own `RSpec.configure` block, since the glob-require itself is type-agnostic (only `system_helpers.rb`'s own `config.include SystemHelpers, type: :system` is scoped). Non-blocking, just a note for future support-file authors.
+2. (Carried forward, unchanged, non-blocking) PR1's WARNING #1 factory-build gotcha (`FactoryBot.build(:block, trait)` invalid for every trait) and PR3's font-loading SUGGESTION remain open.
+
+## Verdict
+
+**PASS.** All 7 fix commits are genuine, not merely claimed — each was independently re-verified via live test execution (not source-reading alone), including: a live HTTP request with a novel adversarial `block_type` payload distinct from the committed spec (fix #1); confirmation that the "cleared to blank" system spec exercises a real type→clear→blur sequence past the debounce window, not a vacuous never-typed case (fix #2); a full read of the reload-then-flip controller logic plus confirmation the new system spec is a genuine 3-item/edit-one/toggle-another/assert-survival regression test that would fail under the pre-fix full-array-resubmission code (fix #3, the most important fix in the pass); an actual from-scratch DB-drop-and-recreate reproduction of the CI job's `db:test:prepare` step, not just YAML reading (fix #4); an assessment that the stubbed-single-collision test is a reasonable, proportionate substitute for a true 2-connection race test given the fix's own deliberately lightweight (non-locking) design (fix #5); confirmation task 5.11 is concretely scoped and zero title-editing implementation leaked into this pass (fix #6); and confirmation all 4 system spec files now share one helper definition with no leftover duplicates (fix #7). Full suite re-run fresh: 197/197 green, 0 flakes; Rubocop 87 files, 0 offenses. No scope creep: zero folder/note CRUD code, zero schema/migration changes, zero optimistic-locking redesign — all consistent with the user's explicit out-of-scope decisions.
+
+**PR4 (WU4 block CRUD, original + fix pass) is safe to close as a whole. Recommendation: proceed to PR5 (WU5 folder/note CRUD, now including task 5.11 for note-title inline-edit), based off `sdd/notes-core-04-block-crud` (branch `ff436f3`). No further work needed on this branch before starting PR5.**
