@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_08_150003) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_09_090003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -25,6 +25,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_08_150003) do
     t.index ["note_id", "position"], name: "index_blocks_on_note_id_and_position", unique: true
     t.index ["note_id"], name: "index_blocks_on_note_id"
     t.index ["user_id"], name: "index_blocks_on_user_id"
+  end
+
+  create_table "boards", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["user_id", "position"], name: "index_boards_on_user_id_and_position"
+    t.index ["user_id"], name: "index_boards_on_user_id"
+  end
+
+  create_table "columns", force: :cascade do |t|
+    t.bigint "board_id", null: false
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["board_id", "position"], name: "index_columns_on_board_id_and_position", unique: true
+    t.index ["board_id"], name: "index_columns_on_board_id"
+    t.index ["user_id"], name: "index_columns_on_user_id"
   end
 
   create_table "folders", force: :cascade do |t|
@@ -50,6 +72,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_08_150003) do
     t.index ["user_id"], name: "index_notes_on_user_id"
   end
 
+  create_table "tasks", force: :cascade do |t|
+    t.bigint "board_id", null: false
+    t.bigint "column_id", null: false
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["board_id"], name: "index_tasks_on_board_id"
+    t.index ["column_id", "position"], name: "index_tasks_on_column_id_and_position", unique: true
+    t.index ["column_id"], name: "index_tasks_on_column_id"
+    t.index ["user_id"], name: "index_tasks_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.datetime "confirmation_sent_at"
     t.string "confirmation_token"
@@ -69,7 +106,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_08_150003) do
 
   add_foreign_key "blocks", "notes"
   add_foreign_key "blocks", "users"
+  add_foreign_key "boards", "users"
+  add_foreign_key "columns", "boards"
+  add_foreign_key "columns", "users"
   add_foreign_key "folders", "users"
   add_foreign_key "notes", "folders"
   add_foreign_key "notes", "users"
+  add_foreign_key "tasks", "boards"
+  add_foreign_key "tasks", "columns"
+  add_foreign_key "tasks", "users"
 end
