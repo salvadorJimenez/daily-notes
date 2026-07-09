@@ -17,4 +17,8 @@ Rails.application.routes.draw do
   # form automatically, so a single root route is enough.
   # App Shell (notes-core WU2) replaces the former home#index placeholder.
   root to: 'notes#index'
+
+  # note-editor read-only (notes-core WU3). `only: [:show]` — update/destroy
+  # arrive in WU5 (notes-crud), the nested `blocks` resource in WU4 (block CRUD).
+  resources :notes, only: [:show]
 end

@@ -1,0 +1,8 @@
+<%# Shape: { "items" => ["...", "..."] } (Blocks::Content::BulletedList) %>
+<div class="block block--bulleted-list">
+  <ul class="bulleted-list">
+    <% block.content['items'].each do |item| %>
+      <li class="bulleted-list__item"><%= item %></li>
+    <% end %>
+  </ul>
+</div>

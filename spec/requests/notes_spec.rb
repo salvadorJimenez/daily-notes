@@ -64,4 +64,55 @@ RSpec.describe 'Notes', type: :request do
       expect { get root_path }.not_to raise_error
     end
   end
+
+  describe 'GET /notes/:id (spec: note-editor "Blocks render in position order")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto', font_family: :serif) }
+    # Created out of position order on purpose: creation order must not
+    # determine render order, only the stored `position` does.
+    let!(:heading) { create(:block, :heading, note: note, position: 1) }
+    let!(:paragraph) { create(:block, :paragraph, note: note, position: 0) }
+
+    it 'renders the blocks in ascending position order regardless of creation order' do
+      get note_path(note)
+
+      paragraph_index = response.body.index(paragraph.content['text'])
+      heading_index = response.body.index(heading.content['text'])
+
+      expect(paragraph_index).to be < heading_index
+    end
+
+    it "applies the note's font_family" do
+      get note_path(note)
+
+      expect(response.body).to include('note-editor--serif')
+    end
+
+    it "renders the note's title" do
+      get note_path(note)
+
+      expect(response.body).to include('Plan de proyecto')
+    end
+  end
+
+  describe 'GET /notes/:id for another user\'s note (spec: notes-data-model "User-scoped data access")' do
+    let!(:other_note) do
+      other_folder = create(:folder, name: 'Ajena')
+      create(:note, folder: other_folder, title: 'Secreto')
+    end
+
+    it 'returns 404, not the other user\'s note (current_user.notes.find scoped lookup)' do
+      get note_path(other_note)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'logs the denied lookup' do
+      allow(Log).to receive(:warn)
+
+      get note_path(other_note)
+
+      expect(Log).to have_received(:warn).with('record not found', message: anything, path: anything)
+    end
+  end
 end

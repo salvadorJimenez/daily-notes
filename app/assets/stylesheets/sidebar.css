@@ -147,10 +147,18 @@
   display: none;
 }
 
-.note {
+.note__link {
+  display: block;
   padding: 6px 8px;
-  font-size: 0.875rem;
+  border-radius: 6px;
   color: var(--color-secondary);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.note__link:hover {
+  background-color: var(--color-inset);
+  color: var(--color-text);
 }
 
 .tableros-placeholder {

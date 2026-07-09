@@ -1,0 +1,12 @@
+<%# Note Editor, read-only render (spec: note-editor "Blocks render in
+    position order", "Note title is directly editable inline" — this WU only
+    covers the static render; inline editing/autosave arrive in WU4). %>
+<% content_for :title, @note.title %>
+<article class="note-editor note-editor--<%= @note.font_family %>">
+  <h1 class="note-editor__title"><%= @note.title %></h1>
+  <div class="note-editor__blocks">
+    <% @note.blocks.each do |block| %>
+      <%= render "blocks/#{block.block_type}/show", block: block %>
+    <% end %>
+  </div>
+</article>

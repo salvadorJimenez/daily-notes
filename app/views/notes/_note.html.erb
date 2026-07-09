@@ -1,5 +1,5 @@
-<%# Note row nested under its Folder. Not yet a link to notes#show — that
-    route arrives in WU3 (note-editor read-only). %>
+<%# Note row nested under its Folder — links to notes#show (note-editor
+    read-only, WU3). %>
 <li class="note">
-  <span class="note__title"><%= note.title %></span>
+  <%= link_to note.title, note_path(note), class: 'note__link' %>
 </li>

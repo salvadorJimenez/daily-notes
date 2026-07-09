@@ -1,0 +1,13 @@
+<%# Shape: { "items" => [{ "text" => "...", "checked" => true|false }, ...] }
+    (Blocks::Content::Checklist). Static render only — the checkbox becomes
+    toggleable without opening the full edit form in WU4 (block CRUD). %>
+<div class="block block--checklist">
+  <ul class="checklist-list">
+    <% block.content['items'].each do |item| %>
+      <li class="checklist-item<%= ' checklist-item--checked' if item['checked'] %>">
+        <%= icon(item['checked'] ? 'square-check-big' : 'square', class: 'checklist-item__icon') %>
+        <span class="checklist-item__text"><%= item['text'] %></span>
+      </li>
+    <% end %>
+  </ul>
+</div>
