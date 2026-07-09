@@ -142,6 +142,16 @@
   font-size: 0.9375rem;
 }
 
+.delete-dialog__error {
+  margin: -8px 0 20px;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.delete-dialog__error[hidden] {
+  display: none;
+}
+
 .delete-dialog__actions {
   display: flex;
   justify-content: flex-end;

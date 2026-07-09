@@ -186,6 +186,37 @@ RSpec.describe 'Notes CRUD (inline create/rename, delete confirmation)', type: :
     end
   end
 
+  # CRITICAL: a failed DELETE otherwise left the confirm button silently
+  # re-enabled with no feedback (dialog_controller.js#handleSubmitEnd).
+  describe 'delete confirmation error feedback (dialog resilience)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'shows an inline error message instead of silently re-enabling the button' do
+      visit root_path
+      find('.folder__header', text: 'Trabajo').click
+
+      row = find('.note', text: 'Plan Q3')
+      row.hover
+      row.find('.context-menu__trigger').click
+      row.find('.context-menu__option', text: 'Eliminar').click
+      expect(page).to have_selector('dialog[open].delete-dialog')
+
+      # A true network-level failure (dropped connection, DNS failure) isn't
+      # reproducible deterministically over Selenium without flakiness;
+      # dispatching the exact Turbo event the controller listens for
+      # exercises the real Stimulus wiring end-to-end regardless of network
+      # conditions.
+      page.execute_script(<<~JS)
+        document.querySelector('dialog.delete-dialog')
+          .dispatchEvent(new CustomEvent('turbo:submit-end', { bubbles: true, detail: { success: false } }))
+      JS
+
+      expect(page).to have_selector('.delete-dialog__error', text: 'No se pudo eliminar. Inténtalo de nuevo.')
+      expect(Note.exists?(note.id)).to be(true)
+    end
+  end
+
   describe 'note title inline-edit (task 5.11, spec: note-editor "Note title is directly editable inline")' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
     let!(:note) { create(:note, folder: folder, title: 'Sin título') }

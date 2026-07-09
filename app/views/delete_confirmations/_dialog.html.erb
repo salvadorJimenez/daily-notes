@@ -13,10 +13,13 @@
     shell in the layout is just the initial placeholder), so this partial
     wraps itself in one instead of rendering a bare `<dialog>`. %>
 <%= turbo_frame_tag 'delete-dialog' do %>
-  <dialog class="delete-dialog" data-controller="dialog">
+  <dialog class="delete-dialog" data-controller="dialog"
+          data-action="turbo:submit-end->dialog#handleSubmitEnd">
     <div class="delete-dialog__icon"><%= icon('triangle-alert', class: 'delete-dialog__icon-svg') %></div>
     <h2 class="delete-dialog__title">¿Eliminar "<%= name %>"?</h2>
     <p class="delete-dialog__body"><%= body_copy %></p>
+    <%# Hidden until a failed DELETE surfaces it (dialog_controller.js#handleSubmitEnd). %>
+    <p class="delete-dialog__error" data-dialog-target="error" hidden>No se pudo eliminar. Inténtalo de nuevo.</p>
     <div class="delete-dialog__actions">
       <button type="button" class="delete-dialog__cancel" data-action="click->dialog#close">Cancelar</button>
       <%= button_to 'Eliminar', destroy_url, method: :delete, class: 'delete-dialog__confirm' %>
