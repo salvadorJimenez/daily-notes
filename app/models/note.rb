@@ -35,10 +35,18 @@ class Note < ApplicationRecord
   validates :title, presence: true
 
   before_validation :assign_user_from_folder
+  before_validation :default_title
 
   private
 
   def assign_user_from_folder
     self.user ||= folder&.user
+  end
+
+  # spec: notes-crud "Inline note creation inside a folder" — clicking the
+  # folder's "+" icon creates a blank note titled "Sin título" (no separate
+  # inline text-input step for notes, unlike folders).
+  def default_title
+    self.title = 'Sin título' if title.blank?
   end
 end

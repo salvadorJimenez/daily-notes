@@ -26,4 +26,16 @@ class Folder < ApplicationRecord
   has_many :notes, -> { order(:position) }, dependent: :destroy, inverse_of: :folder
 
   validates :name, presence: true
+
+  before_validation :default_name
+
+  private
+
+  # spec: notes-crud "Creating a folder with an empty name falls back" — an
+  # empty/blank typed name defaults to "Sin título" instead of failing
+  # presence validation, matching the inline-create UX (Enter with nothing
+  # typed still creates a folder).
+  def default_name
+    self.name = 'Sin título' if name.blank?
+  end
 end

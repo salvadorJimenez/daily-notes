@@ -27,17 +27,39 @@ RSpec.describe Note, type: :model do
   end
 
   describe 'validations' do
-    it 'is invalid without a title' do
-      note = described_class.new(folder: folder, title: '')
-
-      expect(note).not_to be_valid
-      expect(note.errors[:title]).to include("can't be blank")
+    # PR5 (notes-crud) introduces `before_validation` defaulting for a blank
+    # title — see "default title" below — which supersedes PR1's original
+    # "blank title is invalid" behavior (a blank title is no longer
+    # reachable through normal create/update flows). The presence validator
+    # itself stays as defense-in-depth, asserted at the validator level.
+    it 'still declares a presence validator on title (defense-in-depth)' do
+      expect(described_class.validators_on(:title)).to include(an_instance_of(ActiveRecord::Validations::PresenceValidator))
     end
 
     it 'is valid with a title and an owning folder' do
       note = described_class.new(folder: folder, title: 'Grocery list')
 
       expect(note).to be_valid
+    end
+  end
+
+  describe 'default title (spec: notes-crud "Inline note creation inside a folder")' do
+    it 'falls back to "Sin título" when created with a blank title' do
+      note = described_class.create!(folder: folder, title: '')
+
+      expect(note.title).to eq('Sin título')
+    end
+
+    it 'falls back to "Sin título" when created with no title at all' do
+      note = described_class.create!(folder: folder, title: nil)
+
+      expect(note.title).to eq('Sin título')
+    end
+
+    it 'keeps an explicitly typed title untouched' do
+      note = described_class.create!(folder: folder, title: 'Plan Q3')
+
+      expect(note.title).to eq('Plan Q3')
     end
   end
 
