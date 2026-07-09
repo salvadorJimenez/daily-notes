@@ -226,3 +226,146 @@ None.
 **PASS.** 7/7 Phase 2 tasks complete and genuinely implemented (not just checked off). 147/147 tests green on independent fresh execution (one unrelated flaky chromedriver crash in an untouched auth spec, confirmed non-reproducing on rerun). Rubocop clean (81 files, 0 offenses). The highest-risk item — CSS Grid `:has()` reflow past 50% on sibling collapse — is a genuine implementation (verified against the rejected static-cap/flex-grow alternatives in design.md) with a system spec that would fail under a broken static-cap implementation, not a vacuous smoke check. The N+1 regression guard is real, independently reproduced by temporarily breaking eager loading. Scope discipline holds: zero note-editor/block-CRUD/folder-CRUD files touched. All 6 self-reported deviations are reasonable engineering judgment calls, correctly justified against spec.md/design.md, with zero red flags.
 
 **PR2 (WU2 app-shell) is safe to consider closed. Proceed to PR3 (WU3 note-editor read-only), based off `sdd/notes-core-02-app-shell`.**
+
+---
+
+# Verification Report — notes-core (PR3: WU3 note-editor read-only)
+
+**Branch**: `sdd/notes-core-03-note-editor` off PR2 tip `740bc97` off tracker `sdd/notes-core` off `main`
+**HEAD**: `2923d4f` (preceded by `d48c6c3`) — confirmed via `git log --oneline -5`
+**Mode**: Strict TDD
+**Verdict**: **PASS** — 0 CRITICAL, 0 WARNING, 1 SUGGESTION.
+
+## Completeness
+
+| Metric | Value |
+|---|---|
+| Tasks total (Phase 3) | 4 |
+| Tasks complete | 4/4, confirmed `[x]` on disk in `tasks.md` and matched against real code (not just checked off) |
+| Tasks incomplete | 0 |
+
+## Build & Tests Execution (fresh run, not trusted from apply report)
+
+**Tests**: ✅ 155/155 passed (clean rerun, no flake)
+```text
+$ bin/rspec
+...........................................................................................................................................................
+Finished in 5.86 seconds (files took 0.72158 seconds to load)
+155 examples, 0 failures
+```
+
+**Rubocop**: ✅ 82 files inspected, 0 offenses.
+
+```text
+$ bundle exec rubocop
+Inspecting 82 files
+..................................................................................
+82 files inspected, no offenses detected
+```
+
+Both independently re-run, not trusted from the apply-progress claim of "155/155 green, 0 rubocop offenses."
+
+## Scope Discipline
+
+`git diff --stat 740bc97 2923d4f` → 17 files changed, 362 insertions(+), 9 deletions(-). Matches the forecast (~350-450 lines) and the apply-progress's own accounting. No `app/controllers/blocks_controller.rb`, no `folders_controller.rb`, no create/update/destroy routes for notes/folders/blocks — `config/routes.rb` diff is exactly `resources :notes, only: [:show]`. Zero block-CRUD or folder/note-CRUD code leaked into this PR.
+
+## Spec Compliance Matrix (`specs/note-editor/spec.md` — read-only portion only; editable/autosave requirements correctly out of scope until PR4)
+
+| Requirement | Scenario | Test | Result |
+|---|---|---|---|
+| Blocks render in position order | position 0/1/2 render top to bottom | `notes_spec.rb` "renders the blocks in ascending position order regardless of creation order" + `note_editor_spec.rb` "renders the title as large text at the top, above all 5 block types in position order" | ✅ COMPLIANT — genuinely tests position over creation order (see deep-dive below) |
+| Note title is directly editable inline (render half only) | title renders as large text at the top | `note_editor_spec.rb` `.note-editor > h1.note-editor__title:first-child` | ✅ COMPLIANT for the render half; inline-editing half correctly deferred to WU4 (title has no click-to-edit form yet, matches tasks.md Phase 3 scope) |
+| Add-block affordance with type picker | — | — | ⏭ OUT OF SCOPE — tasks.md lists this under Phase 4 (task 4.2, `_add_block.html.erb`), not Phase 3. Confirmed absent from the diff. |
+| New blocks append at the end | — | — | ⏭ OUT OF SCOPE — requires the create action, Phase 4 (task 4.1). Confirmed absent. |
+| Static render vs. click-to-edit form per block type | static render column only | 5 `_show.html.erb` partials, `note_editor_spec.rb` checklist/table examples | ✅ COMPLIANT for static-render column; edit-form column correctly deferred to Phase 4 (tasks 4.3/4.4) |
+| Static render vs. click-to-edit — checklist checkbox toggleable in static render | — | — | ⏭ OUT OF SCOPE — see Deviation Review #3 below; explicitly task 4.6 |
+| Autosave on blur | — | — | ⏭ OUT OF SCOPE — Phase 4 (task 4.5, `autosave_controller.js`) |
+| notes-data-model: User-scoped data access (cross-user 404) | another user's note returns 404, not data leak | `notes_spec.rb` "GET /notes/:id for another user's note" (2 examples: status + `Log.warn` call) | ✅ COMPLIANT — real HTTP request against a real second user's record (see Authorization deep-dive below) |
+
+**Compliance summary**: All read-only-render scenarios in scope for PR3 are compliant with passing runtime tests. All editable/autosave/type-picker scenarios are correctly deferred and traceable to specific Phase 4 tasks — none silently dropped.
+
+### Position-ordering deep dive (explicitly requested check)
+
+`spec/requests/notes_spec.rb:73-74`:
+```ruby
+let!(:heading)   { create(:block, :heading,   note: note, position: 1) }
+let!(:paragraph) { create(:block, :paragraph, note: note, position: 0) }
+```
+`heading` (position 1) is created **before** `paragraph` (position 0) — a deliberately scrambled creation order. The assertion (`paragraph_index = response.body.index(...)`, `expect(paragraph_index).to be < heading_index`) only passes if render order follows `position`, not insertion order. This is backed structurally, not just by the query: `app/models/note.rb:31` — `has_many :blocks, -> { order(:position) }, ...` — the ordering is enforced at the association level, so `@note.blocks.each` in `show.html.erb` cannot regress to creation order even if a future change removed the `.order` scope from a query elsewhere. Confirmed genuine, not a coincidence of creation order happening to match.
+
+### Authorization deep dive (explicitly requested check)
+
+`spec/requests/notes_spec.rb:98-117` — `other_note` is built via `create(:folder, name: 'Ajena')` **without** a `user:` override; the `folder` factory (`spec/factories/folders.rb:5`, `user` association) auto-generates a **new, distinct** `User` record for it. The test then issues a real `get note_path(other_note)` HTTP request authenticated as the original `user` (via the `before` block's `post user_session_path`) — not a mock, not a stubbed controller method. `notes_controller.rb#show` uses `current_user.notes.find(params.expect(:id))`, which raises `ActiveRecord::RecordNotFound` because `other_note` is not in `current_user.notes`'s scope, which `ApplicationController#render_not_found` catches and renders as a real 404. Confirmed genuine cross-user isolation exercised end-to-end at the HTTP layer, not mocked.
+
+## Content-Shape Correctness (explicitly requested check — partials vs. POROs, read side by side)
+
+| Type | PORO validates | `_show.html.erb` renders | Match |
+|---|---|---|---|
+| paragraph | `{"text" => String}` (`Blocks::Content::Paragraph`) | `block.content['text']` in a `<p>` | ✅ |
+| heading | `{"text" => String}` (`Blocks::Content::Heading`) | `block.content['text']` in an `<h2>` | ✅ |
+| checklist | `{"items" => [{"text" => String, "checked" => true\|false}, ...]}` (`Blocks::Content::Checklist`) | `block.content['items'].each { item['text'], item['checked'] }` — checked drives an `--checked` CSS class + icon swap | ✅ |
+| bulleted_list | `{"items" => [String, ...]}` (`Blocks::Content::BulletedList`) | `block.content['items'].each { |item| ... item }` — plain strings in `<li>` | ✅ |
+| table | `{"columns" => [String,...], "rows" => [[String,...],...]}`, row length == columns length (`Blocks::Content::Table`) | `block.content['columns'].each` for `<th>`, `block.content['rows'].each { |row| row.each { |cell| ... } }` for `<td>` | ✅ |
+
+All 5 partials render exactly the JSONB shape their corresponding PORO enforces — no shape mismatch, no dispatcher partial masking a wrong key lookup. Read directly, not inferred from passing tests alone.
+
+## Correctness (Static Evidence)
+
+| Requirement | Status | Notes |
+|---|---|---|
+| Task 3.1 (RED, request spec) | ✅ Implemented | `spec/requests/notes_spec.rb` has the 5 new examples exactly as described (position order, font_family, title, cross-user 404 x2) |
+| Task 3.2 (`notes_controller#show`, `show.html.erb`) | ✅ Implemented | `current_user.notes.find(params.expect(:id))` — scoped lookup, no N+1 (`Note#blocks` is a single ordered query, no per-block association touched by the partials) |
+| Task 3.3 (5 `_show.html.erb` partials) | ✅ Implemented | See content-shape table above |
+| Task 3.4 (system spec) | ✅ Implemented | `spec/system/note_editor_spec.rb`, 3 examples, real Selenium browser: title-position, checklist static state, table grid shape |
+
+## Coherence (Design)
+
+| Decision | Followed? | Notes |
+|---|---|---|
+| One static partial per type, no shared `case`/dispatcher partial (design.md decision #6) | ✅ Yes | 5 independent `_show.html.erb` files, confirmed by directory listing |
+| `resources :notes, only: [:show]` — incremental route surface | ✅ Yes | `routes.rb` diff is exactly this one line; `update`/`destroy` correctly deferred to WU5, nested `blocks` to WU4 |
+| Work-Unit Boundary: WU3 = note-editor read-only, depends WU1+WU2 | ✅ Yes | Diff vs PR2 tip touches only note-editor-relevant files (controllers, views, routes, CSS, 2 icon partials, 2 spec files, tasks.md); no `app/models/*` changes (Folder/Note/Block/Blocks::Content diff-empty between PR2 tip and PR3 HEAD) |
+
+## Known-Deviation Review (explicitly requested checks)
+
+| # | Deviation | Verdict |
+|---|---|---|
+| 1 | `rescue_from ActiveRecord::RecordNotFound` moved to `ApplicationController`, not `NotesController` | **Reasonable, no red flag.** Grepped `app/controllers/**/*.rb` for `RecordNotFound`/`rescue_from` — the only definition project-wide is the one in `ApplicationController`; `users/registrations_controller.rb` (Devise) has no competing `rescue_from` that could conflict or double-handle. Full suite (155/155, including Devise session/registration specs and `notes#index`) is green, confirming no unintended side effect — a 404 that previously might have bubbled as an unhandled exception on any `current_user.{assoc}.find` call anywhere in the app now renders cleanly instead, which is a strict improvement, not a regression risk, and matches the existing `SidebarNavigable`/`Themeable` "define once in ApplicationController" convention already established in WU2. |
+| 2 | `font_family` uses generic CSS font stacks instead of real Google Fonts | **Confirmed genuinely out of Phase 3's task scope — not a silently-dropped requirement, but flagged for accuracy (see SUGGESTION below).** `tasks.md` 3.1/3.2/3.3 only say "applies `font_family`" — no task or `specs/note-editor/spec.md` requirement mandates loading actual web fonts; only `docs/design-brief.md` (a non-normative design reference, not a spec/tasks artifact) names Atkinson Hyperlegible/Lora/JetBrains Mono. However, on inspecting `app/assets/stylesheets/note_editor.css:22-31` directly, the CSS **does** reference the real font names (`font-family: 'Atkinson Hyperlegible', system-ui, sans-serif`, etc.) as the primary stack entry, not purely generic stacks as the apply-progress report stated — but grepping `app/views/layouts` and `app/assets/stylesheets` for any `<link>`, `@font-face`, `@import`, or `fonts.googleapis` found **none**, so those named fonts are never actually loaded and the CSS will silently fall through to the generic fallback (`system-ui`/`Georgia`/`ui-monospace`) on virtually every browser. Net behavioral effect matches what was self-reported (no real Google Fonts loading), just the CSS source itself is slightly more aspirational than the report's wording suggested — see SUGGESTION below. |
+| 3 | Checklist checkbox is a static, non-interactive SVG (no toggle) | **Confirmed genuinely deferred to WU4/task 4.6, not a spec.md requirement being skipped.** `specs/note-editor/spec.md`'s "Checklist item checkbox is toggleable in static render" scenario lives under the "Static render vs. click-to-edit form per block type" requirement, which `tasks.md` explicitly labels "Phase 4 — WU4 block CRUD (spec: note-editor, **remainder**)" and task 4.6 explicitly names "checklist checkbox toggles without opening full form." Phase 3's own task list (3.3) only calls for "static render per type per spec table" — the static column, not the toggle interaction. Correctly scoped, traceable to a named future task, not silently dropped. |
+
+## Standing Conventions Re-Check
+
+- **FactoryBot**: ✅ No `Model.create!`/`.new` + manual `.save!` patterns in `spec/requests/notes_spec.rb` or `spec/system/note_editor_spec.rb` — all fixtures via `create(:folder, ...)`/`create(:note, ...)`/`create(:block, :type, ...)`/`create(:user, :confirmed, ...)`.
+- **Bullet N+1 safety**: not independently re-broken/re-verified this pass (no new N+1-prone query introduced — `notes_controller#show` is a single scoped `find`, no `.includes` needed, confirmed by direct read of the controller comment and the association shape). Full suite (which runs with `Bullet.raise = true`) is green.
+- **Scope discipline**: ✅ confirmed above via `git diff --stat 740bc97 2923d4f`.
+
+## TDD Compliance
+
+| Check | Result | Details |
+|---|---|---|
+| TDD Evidence reported | ✅ | Full TDD Cycle Evidence table present in apply-progress for tasks 3.1-3.4 |
+| All tasks have tests | ✅ | 4/4 |
+| RED confirmed (tests exist) | ✅ | `spec/requests/notes_spec.rb`, `spec/system/note_editor_spec.rb` both exist, contain the claimed examples |
+| GREEN confirmed (tests pass) | ✅ | 155/155 on fresh independent execution |
+| Triangulation adequate | ✅ | 3.1 has 5 distinct assertions (position-order, font_family, title, 404-status, Log.warn call); 3.4 has 3 distinct scenarios (title+position-across-5-types, checklist static state, table grid shape) |
+| Safety Net for modified files | ✅ | `application_controller.rb`, `notes_controller.rb`, `_note.html.erb` modifications ran against the pre-existing 147-test baseline before/alongside new tests |
+
+**TDD Compliance**: 6/6 checks passed
+
+## Issues
+
+### CRITICAL
+None.
+
+### WARNING
+None.
+
+### SUGGESTION
+1. `app/assets/stylesheets/note_editor.css:22-31` names the real target fonts (`'Atkinson Hyperlegible'`, `Lora`, `'JetBrains Mono'`) as the primary `font-family` stack entry, but no `<link>`/`@font-face`/`@import` anywhere in the app actually loads those fonts — so in practice every browser falls through to the generic fallback (`system-ui`/`Georgia`/`ui-monospace`), which is functionally equivalent to what the apply-progress report described ("generic CSS font stacks"), just with slightly misleading-looking source (real font names present but dead weight until a future WU adds actual font loading). Non-blocking; worth a one-line task in WU4/WU5 or a dedicated follow-up if visual fidelity to `docs/design-brief.md`'s typography spec matters before ship.
+
+## Verdict
+
+**PASS.** 4/4 Phase 3 tasks complete and genuinely implemented (not just checked off). 155/155 tests green on independent fresh execution, Rubocop clean (82 files, 0 offenses), both re-run live rather than trusted from the apply report. All 5 `_show.html.erb` partials render exactly the JSONB shape their corresponding `Blocks::Content::*` PORO validates, confirmed by reading partials and POROs side by side. Position-order rendering is genuinely position-driven (scrambled creation order in the test, plus a `has_many ... -> { order(:position) }` association-level guarantee), not creation-order coincidence. Cross-user 404 authorization is exercised via a real HTTP request against a real second user's record, not mocked. Scope discipline holds: zero block-CRUD or folder/note-CRUD code leaked into this PR (`git diff --stat` vs PR2 tip confirms only note-editor-relevant files). All 3 self-reported deviations were checked and are legitimate: the `ApplicationController`-level `rescue_from` has no negative side effect on Devise or other controllers (confirmed via full-suite green + source grep for competing definitions); the font-family gap is genuinely out of Phase 3's task/spec scope (though the CSS source is slightly more aspirational than the report implied — flagged as a SUGGESTION only); the static checklist checkbox is explicitly and traceably deferred to task 4.6, not a dropped spec requirement.
+
+**PR3 (WU3 note-editor read-only) is safe to consider closed. Proceed to PR4 (WU4 block CRUD), based off `sdd/notes-core-03-note-editor`.**
