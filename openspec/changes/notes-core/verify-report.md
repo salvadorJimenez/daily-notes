@@ -685,3 +685,137 @@ None. All 4 of the original PR4 verify pass's WARNING-adjacent findings (invalid
 **PASS.** All 7 fix commits are genuine, not merely claimed — each was independently re-verified via live test execution (not source-reading alone), including: a live HTTP request with a novel adversarial `block_type` payload distinct from the committed spec (fix #1); confirmation that the "cleared to blank" system spec exercises a real type→clear→blur sequence past the debounce window, not a vacuous never-typed case (fix #2); a full read of the reload-then-flip controller logic plus confirmation the new system spec is a genuine 3-item/edit-one/toggle-another/assert-survival regression test that would fail under the pre-fix full-array-resubmission code (fix #3, the most important fix in the pass); an actual from-scratch DB-drop-and-recreate reproduction of the CI job's `db:test:prepare` step, not just YAML reading (fix #4); an assessment that the stubbed-single-collision test is a reasonable, proportionate substitute for a true 2-connection race test given the fix's own deliberately lightweight (non-locking) design (fix #5); confirmation task 5.11 is concretely scoped and zero title-editing implementation leaked into this pass (fix #6); and confirmation all 4 system spec files now share one helper definition with no leftover duplicates (fix #7). Full suite re-run fresh: 197/197 green, 0 flakes; Rubocop 87 files, 0 offenses. No scope creep: zero folder/note CRUD code, zero schema/migration changes, zero optimistic-locking redesign — all consistent with the user's explicit out-of-scope decisions.
 
 **PR4 (WU4 block CRUD, original + fix pass) is safe to close as a whole. Recommendation: proceed to PR5 (WU5 folder/note CRUD, now including task 5.11 for note-title inline-edit), based off `sdd/notes-core-04-block-crud` (branch `ff436f3`). No further work needed on this branch before starting PR5.**
+
+---
+
+# Verification Report — notes-core (PR5: WU5 folder/note CRUD) — FINAL PR
+
+**Branch**: `sdd/notes-core-05-folder-note-crud` off `sdd/notes-core-04-block-crud` tip `637eb3f`, off tracker `sdd/notes-core`, off `main`.
+**Commits verified**: `4ae57f4` (default-name/title defaulting), `fc2d01c` (folder/note create/rename/cascade-delete), `17c6f10` (system specs, 2 real bug fixes), `b0dd87e` (tasks.md docs).
+**Verdict**: **PASS** — 0 CRITICAL, 0 WARNING, 1 SUGGESTION. PR5 is the last PR in the chain; recommend full-chain final verify sanity pass (below), then archive, pending the parallel 4R fan-out review running separately on this same diff.
+
+## 1. Test / lint evidence (fresh run, not trusted from apply report)
+
+- `bin/rspec`: **232/232 green**, single run, no flake. Matches the apply agent's claimed figure exactly.
+- `bundle exec rubocop app config spec`: **81 files inspected, 0 offenses**. Matches claim exactly.
+
+## 2. Task completion (tasks.md Phase 5, 5.1–5.11)
+
+All 11 tasks read as genuinely done, cross-checked against source, not just the checkbox:
+
+- **5.1/5.2** `POST /folders` — `FoldersController#create` (`app/controllers/folders_controller.rb:15-22`) creates via `current_user.folders.create!`, `turbo_stream.append('folder-list', ...)`. Blank-name fallback lives in `Folder#default_name` (`before_validation`, `app/models/folder.rb:38-40`), covered by `spec/requests/folders_spec.rb:27-31` and `spec/models/folder_spec.rb`.
+- **5.3/5.4** `POST /folders/:id/notes` — `NotesController#create` (`app/controllers/notes_controller.rb:35-42`) creates a blank note (`title: nil` → `Note#default_title` fills "Sin título") and responds with two turbo_stream ops: `update('main-panel', ...)` + `append("folder-#{id}-notes", ...)`, matching spec's "opens directly in editor, no full nav" requirement. Covered by `spec/requests/notes_spec.rb:123-144`.
+- **5.5/5.6** Rename via context menu — `FoldersController#update` / `NotesController#update`, both reuse the `folders/_inline_form` partial (see reuse discipline below) and the `popover`-based `shared/_context_menu` partial. Covered by both request specs' rename `describe` blocks and the two system-spec "renames a folder/note" examples.
+- **5.7/5.8** Contents-aware delete confirmation + cascade destroy — see dedicated section 3 below (read the actual count logic, not just the passing test, per instructions).
+- **5.9** `spec/system/notes_crud_spec.rb` — 11 examples (Selenium headless), covers inline create (typed + blank-fallback), inline rename (folder + note), delete-copy (note/empty-folder/non-empty-folder-with-count), confirm-cascades, cancel-leaves-untouched, and title inline-edit. All real browser/JS interactions (hover-to-reveal actions, popover open/close, native `<dialog>`, Turbo Frame swap) — not `rack_test` stand-ins.
+- **5.10** Reuse discipline — verified genuine, see section 4.
+- **5.11** Note-title inline-edit — verified genuine, see section 5.
+
+No unchecked tasks. No task where the code contradicts the checkbox.
+
+## 3. Cascade delete — read the actual logic, not just the test
+
+`FoldersController#confirm_delete` (`app/controllers/folders_controller.rb:34-44`):
+```ruby
+children_count = @folder.notes.count
+body_copy = if children_count.zero?
+              'Esta acción no se puede deshacer.'
+            else
+              "Esta acción también eliminará sus #{children_count} notas. No se puede deshacer."
+            end
+```
+This is a live `COUNT` query against `@folder.notes` (scoped by `current_user.folders.find`, plain `set_folder`, no eager-load needed since it's a single aggregate query) — genuinely contents-aware, not a hardcoded/stubbed count. `NotesController#confirm_delete` always uses the plain copy unconditionally (a Note has no children of its own), which is correct per spec (Notes are always leaves).
+
+Cascade itself: `Folder has_many :notes, dependent: :destroy` (`app/models/folder.rb:26`) and `Note has_many :blocks, dependent: :destroy` (`app/models/note.rb:31`) — both confirmed already existed from PR1, PR5 didn't need to add them, it only had to invoke `@folder.destroy!`/`@note.destroy!` and let AR's dependent-destroy chain walk. `spec/requests/folders_spec.rb:70-90` and the system spec's "removes the folder, its notes, and their blocks when confirmed" example both assert on actual DB row counts (`change(Folder, :count).by(-1).and change(Note, :count).by(-2).and change(Block, :count).by(-2)`), not just a 200 response — this is real proof of cascade, not a trusted-but-unverified claim.
+
+**Confirmation copy exactness** verified against spec text byte-for-byte: plain = `"Esta acción no se puede deshacer."`, cascade = `"Esta acción también eliminará sus #{N} notas. No se puede deshacer."` — both the controller string and the spec.md requirement match exactly, including the accented characters.
+
+## 4. Bullet N+1 fix — genuine regression catch, real eager-loading (not suppression)
+
+`FoldersController` has two separate before_actions:
+```ruby
+before_action :set_folder, only: %i[update confirm_delete]
+before_action :set_folder_with_children, only: [:destroy]
+...
+def set_folder_with_children
+  @folder = current_user.folders.includes(notes: :blocks).find(params.expect(:id))
+end
+```
+This is a genuine, scoped fix: `destroy` alone gets the `.includes(notes: :blocks)` preload; `update`/`confirm_delete` keep the plain `find` (they don't need the association graph). This is real eager-loading (an `.includes` call that changes the actual SQL issued — confirmed by reasoning through AR's `dependent: :destroy` walk: without the preload, `@folder.destroy!` triggers `notes.each { |n| n.destroy! }` which triggers `n.blocks.destroy_all` per note, i.e. 1 query for notes + N queries for blocks; with `.includes(notes: :blocks)`, both are loaded up front and the destroy walk uses the in-memory association cache), not a `Bullet.raise = false` suppression or an `n_plus_one_query_exceptions` config workaround (grepped `config/environments/test.rb` and `.bullet.yml`/inline config — no such exception list exists; `Bullet.raise = true` in `config/environments/test.rb:62` is unconditional). `spec/requests/folders_spec.rb`'s `DELETE /folders/:id` test (3 notes, 2 blocks) would have raised `Bullet::Notification::UnoptimizedQueryError` if the fix regressed, and passed. This is a genuine, narrowly-targeted fix, not a blanket workaround.
+
+## 5. Stimulus identifier mismatch — confirmed fixed everywhere, no leftover typos
+
+Stimulus's underscore→dash filename convention means `inline_edit_controller.js` registers under `inline-edit`. Grepped every `data-controller` attribute across `app/views/**/*.erb`:
+
+```
+folders/_folder.html.erb:8:    data-controller="collapse inline-edit"
+notes/_note.html.erb:5:        data-controller="inline-edit"
+notes/_title.html.erb:12:      data-controller="inline-edit"
+shared/_sidebar.html.erb:8:    data-controller="collapse inline-edit"
+```
+All four call sites (folder row, note row, note-title wrapper, NOTAS section create-affordance) correctly use `inline-edit` (dash). No occurrence of the incorrect `inline_edit` (underscore) form anywhere in `app/views`. `data-action` attributes referencing the controller (`click->inline-edit#activate`, both in `_folder.html.erb`'s own markup and in `shared/_context_menu.html.erb`'s "Renombrar" button, which deliberately delegates to the *enclosing* row's `inline-edit` instance) are likewise consistently dashed. Confirmed genuinely fixed, not partially.
+
+## 6. `<turbo-frame id="delete-dialog">` wrapper — structurally correct, verified end-to-end
+
+Three-point ID match confirmed by direct source read:
+1. **Shell** (`app/views/layouts/application.html.erb:49`): `<%= turbo_frame_tag 'delete-dialog' %>` — always-present, empty, rendered once per page for every signed-in view.
+2. **Trigger** (`app/views/shared/_context_menu.html.erb:23-25`): the "Eliminar" `link_to` carries `data: { turbo_frame: 'delete-dialog' }`.
+3. **Response** (`app/views/delete_confirmations/_dialog.html.erb:15-25`): the partial wraps its `<dialog>` in `<%= turbo_frame_tag 'delete-dialog' do %> ... <% end %>` — same id as the shell frame, so Turbo's frame-swap matches the response's frame element to the page's target frame by id and replaces it, instead of silently no-op'ing (the pre-fix bug: a bare `<dialog>` with no matching frame element in the response body).
+
+End-to-end flow verified via the system spec, real browser execution:
+- **Open**: `notes_crud_spec.rb`'s "confirming/cancelling delete" examples click the Eliminar link, then assert `page).to have_selector('dialog[open].delete-dialog')` — proves the frame swap + `dialog_controller#connect`'s `showModal()` actually fired.
+- **Cancel leaves data untouched**: clicking `.delete-dialog__cancel` (wired to `click->dialog#close`, i.e. native `dialog.close()`, not a form submission) is asserted against `expect(page).to have_no_selector('dialog[open]')` AND `expect(Note.exists?(note1.id)).to be(true)` — genuinely proves no DELETE request was made, not just that the dialog visually closed.
+- **Confirm actually deletes**: the "removes the folder, its notes, and their blocks when confirmed" example clicks the `button_to 'Eliminar', destroy_url, method: :delete` inside the dialog and asserts on both DOM absence (`have_no_selector('.folder__name', text: 'Trabajo')`) and DB row absence (`Folder.exists?`, `Note.exists?` ×2) — full round trip proven, not assumed.
+
+## 7. Reuse discipline (task 5.10) — genuinely reused, not duplicated
+
+- **`popover_controller.js`** (1 file, from WU4): used by both the WU4 add-block type picker (`notes/_add_block.html.erb`) and the new WU5 `shared/_context_menu.html.erb`. Zero duplicate popover logic added in PR5 — confirmed by reading `popover_controller.js`'s file header comment and its actual open/close/outside-click/escape logic, which is generic (no menu-specific code).
+- **`inline_edit_controller.js`** (1 new file): reused across 4 view call sites — `folders/_folder.html.erb` (rename), `notes/_note.html.erb` (rename), `notes/_title.html.erb` (title inline-edit, task 5.11), and `shared/_sidebar.html.erb`'s NOTAS section (create). Generic `activate()` toggling `display`/`form` targets — no per-call-site subclassing or copy-paste.
+- **`folders/_inline_form.html.erb`** (1 partial): reused for folder create (`folders/_new_form.html.erb`), folder rename (`folders/_folder.html.erb`), and note rename (`notes/_note.html.erb`) — 3 call sites, one template, only `url`/`method`/`value`/`placeholder`/`field_name` locals differ.
+- **`shared/_context_menu.html.erb`** (1 partial): reused for folder rows and note rows, only `confirm_delete_path` local differs.
+- **`autosave_controller.js`**: unchanged from WU4/PR4, reused as-is for note-title inline-edit (verified in section 8 below) — this is the strongest reuse claim since it inherits PR4's fix-pass behavior for free rather than needing its own reimplementation.
+
+No new duplicate Stimulus controllers or duplicate partials were found; grepped for a second popover-like or inline-edit-like controller under `app/javascript/controllers/` — only the two new controllers (`inline_edit_controller.js`, `dialog_controller.js`) were added, both genuinely new capabilities (activate-swap and native-dialog-wrap), not overlapping with `popover`/`autosave`.
+
+## 8. Note-title inline-edit (task 5.11) — reuses `autosave_controller.js` correctly, including PR4 fixes
+
+`app/views/notes/_title.html.erb`:
+```erb
+<div id="note-title-<%= note.id %>" class="note-editor__title-wrap" data-controller="inline-edit">
+  <h1 class="note-editor__title" data-inline-edit-target="display"
+      data-action="click->inline-edit#activate"><%= note.title %></h1>
+  <%= form_with url: note_path(note), method: :patch, class: 'note-editor__title-form',
+        data: { controller: 'autosave', "inline-edit-target": 'form' }, hidden: true do %>
+    <%= text_field_tag 'note[title]', note.title, class: 'note-editor__title-input',
+          data: { action: 'focus->autosave#focus blur->autosave#save', "inline-edit-target": 'input' } %>
+  <% end %>
+</div>
+```
+This is the *same* `autosave` controller instance pattern used by block editing forms (`data-controller: 'autosave'` on the `<form>`, `focus->autosave#focus blur->autosave#save` on the field) — zero new autosave logic written for title editing. Read `autosave_controller.js` directly (not assumed): `save(event)` compares `currentValue` against `field.dataset.autosaveOriginalValue` (unmodified-blur skip) and separately no-ops if `currentValue.trim() === ""` (blank-skip) — both are the exact PR4 fix-pass behaviors, and title-editing gets them automatically since it's literally the same controller class, no fork. `NotesController#update` (`app/controllers/notes_controller.rb:52-59`) persists `note_params` (permits `:title` only) and responds with two turbo_stream replaces — one for the sidebar row (`notes/note`), one for `note-title-#{id}` (`notes/title`) — a single action correctly serving both the sidebar-rename caller and the title-inline-edit caller, exactly as documented in the controller comment. System spec `notes_crud_spec.rb:189-204` exercises the full click→type→blur→persisted flow with a real Selenium Chrome session and asserts both the DOM swap-back and `note.reload.title`.
+
+## 9. Full-chain sanity check (this being the final PR)
+
+- `git diff main..HEAD --stat`: 117 files changed, 6442 insertions(+), 27 deletions(-). Categories: models (`folder.rb`, `note.rb`, `block.rb`, `blocks/content/*`), controllers (`folders_controller.rb`, `notes_controller.rb`, `blocks_controller.rb`, `application_controller.rb`, `concerns/sidebar_navigable.rb`), views (`app/views/**` — folders/notes/blocks partials, icons, shared context-menu/dialog/sidebar, layout), JS (5 new/changed Stimulus controllers + `index.js`/`application.js` registration), CSS (`note_editor.css`, `notes_crud.css`, `sidebar.css`), migrations + `db/schema.rb`, `lib/log.rb`/`json_log_formatter.rb` (logging infra from the PR4 fix pass), CI config (`.github/workflows/ci.yml`), Gemfile/Gemfile.lock (Bullet + FactoryBot deps), `openspec/changes/notes-core/*` (proposal/design/specs/tasks/this verify-report), and specs (models/requests/system, factories, support helper). `vendor/javascript/@hotwired--turbo*` and `@rails--actioncable--src.js` are vendored JS bundles pulled in by the importmap setup, expected for a Hotwire/Turbo Rails app, not a stray addition. No unexplained/accidental files (e.g. no stray `.DS_Store`, no debug scripts, no commented-out dead files left behind).
+- **All 4 originally-scoped capabilities genuinely implemented end-to-end**:
+  - `notes-data-model` (PR1): migrations + models + `Blocks::Content::*` POROs — confirmed present, 232/232 suite includes their model specs green.
+  - `app-shell` (PR2): sidebar grid, `collapse` controller, real Folder→Note tree, TABLEROS placeholder — confirmed present in `shared/_sidebar.html.erb`, exercised by `spec/system/app_shell_spec.rb`.
+  - `note-editor` (PR3+PR4+PR5 5.11): position-ordered block render, add-block type picker, click-to-edit/autosave per-type forms, AND (as of this PR) the title-inline-edit requirement — confirmed all 6 note-editor spec.md requirements now have implementation + passing tests, including the previously-deferred title-edit requirement.
+  - `notes-crud` (PR5): inline folder/note creation, rename, contents-aware delete confirmation, cascade delete, cancel-leaves-untouched — confirmed all 5 notes-crud spec.md requirements implemented and covered by both request and system specs.
+- `git status --porcelain` on this branch shows no uncommitted product changes (only pre-existing `.atl/` cache housekeeping and an untracked `.codegraph/` index directory from this verify session's tooling, neither of which is part of the PR5 diff).
+
+## Issues
+
+### CRITICAL
+None.
+
+### WARNING
+None.
+
+### SUGGESTION
+1. `FoldersController#confirm_delete` and `NotesController#confirm_delete` both hardcode their Spanish copy strings inline in the controller rather than through a shared constant/I18n lookup (e.g. `Folder::DELETE_COPY` or `t('notes_crud.delete_confirmation.leaf')`). Not a defect — the two strings are copied correctly and match spec.md exactly — but if a third deletable record type is ever added, or the copy needs to change, it would need updating in (at least) two places by hand today. Non-blocking; flagged for a future i18n/DRY pass if the app grows more deletable types.
+
+## Verdict
+
+**PASS.** All 11 Phase 5 tasks are genuinely complete, matching both tasks.md and the notes-crud/note-editor spec.md requirements, with real runtime evidence (232/232 `bin/rspec`, 0 rubocop offenses, both freshly re-run and matching the apply agent's claims exactly). The cascade-delete count logic, the Bullet N+1 fix, the two real bugs found via browser system-spec execution (Stimulus identifier mismatch, missing turbo-frame wrapper), the WU4-controller reuse discipline (task 5.10), and the note-title inline-edit's genuine reuse of `autosave_controller.js` (task 5.11, including its PR4 blank/unmodified-blur fixes) were all independently verified against source, not merely trusted from the apply report. This is the final PR in the notes-core chain (PR1-PR5); all 4 originally-scoped capabilities (notes-data-model, app-shell, note-editor, notes-crud) are now genuinely implemented end-to-end, and the full-chain diff (`main..HEAD`, 117 files) contains no stray or unexplained content.
+
+**Recommended next step**: run a full-chain final verify pass (all 5 PRs together against the complete spec set) once the parallel 4R review fan-out (`review-risk`, `review-resilience`, `review-readability`, `review-reliability`) running on this same PR5 diff reports back, then proceed to `sdd-archive`.
