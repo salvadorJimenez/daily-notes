@@ -20,18 +20,6 @@ RSpec.describe 'Block Editor (click-to-edit + autosave)', type: :system do
     login_as(user, password)
   end
 
-  def login_as(user, password)
-    visit new_user_session_path
-    fill_in 'Email', with: user.email
-    fill_in 'Contraseña', with: password
-    click_button 'Iniciar sesión'
-
-    # Turbo Drive submits this form asynchronously (see config/importmap.rb)
-    # — wait for a post-login marker so later steps don't race ahead of the
-    # redirect.
-    expect(page).to have_content('NOTAS')
-  end
-
   def blur(field)
     field.send_keys(:tab)
   end
