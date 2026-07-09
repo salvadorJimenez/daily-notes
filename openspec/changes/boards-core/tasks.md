@@ -33,17 +33,17 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 1 — WU1 boards-data-model (spec: boards-data-model)
 
-- [ ] 1.1 [RED] `spec/models/concerns/positionable_spec.rb` — shared spec for `Positionable`: append-only position on create, uniqueness scoped to parent, `next_position` = `parent.children.maximum(:position)||-1)+1`
-- [ ] 1.2 [GREEN] `app/models/concerns/positionable.rb` — `positioned_within :parent` (before_validation assign next position, validates uniqueness scoped to parent)
-- [ ] 1.3 [RED] `spec/models/board_spec.rb` — `belongs_to :user`, `has_many :columns` order(:position) dependent: :destroy, name presence + "Sin título" fallback, `after_create` seeds 3 columns (To Do/In Progress/Done, position 0-2)
-- [ ] 1.4 [GREEN] `db/migrate/*_create_boards.rb`, `app/models/board.rb`
-- [ ] 1.5 [RED] `spec/models/column_spec.rb` — `belongs_to :board`, `belongs_to :user` (denorm), `has_many :tasks` dependent: :destroy, name presence + fallback, includes `Positionable` `positioned_within :board`, before_validation backfills `user_id` from board
-- [ ] 1.6 [GREEN] `db/migrate/*_create_columns.rb`, `app/models/column.rb`
-- [ ] 1.7 [RED] `spec/models/task_spec.rb` — `belongs_to :column`, denormalized `board_id`/`user_id` backfilled from column, name presence + fallback, description optional, includes `Positionable` `positioned_within :column`
-- [ ] 1.8 [GREEN] `db/migrate/*_create_tasks.rb`, `app/models/task.rb`
-- [ ] 1.9 [REFACTOR] retrofit `app/models/block.rb` to include `Positionable` (`positioned_within :note`, replaces inline `assign_next_position`); existing `spec/models/block_spec.rb` re-run **unmodified** as the regression guard — must stay green
-- [ ] 1.10 [GREEN] `spec/factories/{boards,columns,tasks}.rb` FactoryBot factories
-- [ ] 1.11 [REFACTOR] full WU1 suite green (Positionable + Board/Column/Task/Block specs); confirm `Column` model/table causes no `ActiveRecord#columns` reflection collision (design open question; fallback `BoardColumn` if it does)
+- [x] 1.1 [RED] `spec/models/concerns/positionable_spec.rb` — shared spec for `Positionable`: append-only position on create, uniqueness scoped to parent, `next_position` = `parent.children.maximum(:position)||-1)+1`
+- [x] 1.2 [GREEN] `app/models/concerns/positionable.rb` — `positioned_within :parent` (before_validation assign next position, validates uniqueness scoped to parent)
+- [x] 1.3 [RED] `spec/models/board_spec.rb` — `belongs_to :user`, `has_many :columns` order(:position) dependent: :destroy, name presence + "Sin título" fallback, `after_create` seeds 3 columns (To Do/In Progress/Done, position 0-2)
+- [x] 1.4 [GREEN] `db/migrate/*_create_boards.rb`, `app/models/board.rb`
+- [x] 1.5 [RED] `spec/models/column_spec.rb` — `belongs_to :board`, `belongs_to :user` (denorm), `has_many :tasks` dependent: :destroy, name presence + fallback, includes `Positionable` `positioned_within :board`, before_validation backfills `user_id` from board
+- [x] 1.6 [GREEN] `db/migrate/*_create_columns.rb`, `app/models/column.rb`
+- [x] 1.7 [RED] `spec/models/task_spec.rb` — `belongs_to :column`, denormalized `board_id`/`user_id` backfilled from column, name presence + fallback, description optional, includes `Positionable` `positioned_within :column`
+- [x] 1.8 [GREEN] `db/migrate/*_create_tasks.rb`, `app/models/task.rb`
+- [x] 1.9 [REFACTOR] retrofit `app/models/block.rb` to include `Positionable` (`positioned_within :note`, replaces inline `assign_next_position`); existing `spec/models/block_spec.rb` re-run **unmodified** as the regression guard — must stay green
+- [x] 1.10 [GREEN] `spec/factories/{boards,columns,tasks}.rb` FactoryBot factories
+- [x] 1.11 [REFACTOR] full WU1 suite green (Positionable + Board/Column/Task/Block specs); confirm `Column` model/table causes no `ActiveRecord#columns` reflection collision (design open question; fallback `BoardColumn` if it does)
 
 ## Phase 2 — WU2 board-view (spec: board-view, app-shell delta)
 
