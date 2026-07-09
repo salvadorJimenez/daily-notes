@@ -4,8 +4,9 @@ require 'rails_helper'
 
 # WU2 app-shell (spec: app-shell): GET / is the persistent sidebar shell's
 # entry point. Real note content (notes#show) arrives in WU3 — this PR only
-# covers the sidebar's NOTAS/TABLEROS rendering and the main panel's empty
-# state.
+# covers the sidebar's NOTAS rendering and the main panel's empty state.
+# TABLEROS coverage lives in spec/requests/boards_spec.rb (boards-core
+# WU2 replaced the placeholder this file originally covered here).
 RSpec.describe 'Notes', type: :request do
   let(:password) { 'correct-horse-1' }
   let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
@@ -29,14 +30,11 @@ RSpec.describe 'Notes', type: :request do
     end
   end
 
-  describe 'GET / — TABLEROS (spec: TABLEROS renders an empty placeholder)' do
-    it 'shows the placeholder text with no error' do
-      get root_path
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include('No hay tableros todavía')
-    end
-  end
+  # TABLEROS empty-placeholder coverage moved: boards-core WU2 (spec:
+  # app-shell "TABLEROS renders the real Board list", a MODIFIED
+  # requirement superseding the old static placeholder) replaced the
+  # placeholder with the real Board list — see spec/requests/boards_spec.rb
+  # "GET / — TABLEROS".
 
   describe 'GET / — NOTAS folder/note tree (spec: NOTAS renders the real Folder→Note tree)' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }

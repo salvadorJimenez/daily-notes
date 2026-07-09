@@ -25,7 +25,9 @@ RSpec.describe 'Notes CRUD (inline create/rename, delete confirmation)', type: :
     it 'creates a folder with a typed name' do
       visit root_path
 
-      find('.sidebar-section__add').click
+      # Scoped to NOTAS: boards-core WU2 added a second `.sidebar-section__add`
+      # button for TABLEROS, so an unscoped selector is now ambiguous.
+      find('.sidebar-section.notas .sidebar-section__add').click
       field = find('.folder--inline-form .inline-form__input')
       field.set('Trabajo')
       field.send_keys(:enter)
@@ -36,7 +38,9 @@ RSpec.describe 'Notes CRUD (inline create/rename, delete confirmation)', type: :
     it 'falls back to "Sin título" when submitted with an empty name' do
       visit root_path
 
-      find('.sidebar-section__add').click
+      # Scoped to NOTAS: boards-core WU2 added a second `.sidebar-section__add`
+      # button for TABLEROS, so an unscoped selector is now ambiguous.
+      find('.sidebar-section.notas .sidebar-section__add').click
       find('.folder--inline-form .inline-form__input').send_keys(:enter)
 
       expect(page).to have_selector('.folder__name', text: 'Sin título')

@@ -38,4 +38,19 @@ Rails.application.routes.draw do
     member { get :confirm_delete }
   end
   resources :blocks, only: %i[edit update]
+
+  # board-view (boards-core WU2, spec: board-view, boards-crud "Inline board
+  # creation"/"Inline column creation" front-loaded here since a navigable
+  # TABLEROS list needs a way to create boards). `create` for Columns is
+  # nested under its Board (`POST /boards/:id/columns`); `create` for Tasks
+  # is nested under its Column (`POST /columns/:id/tasks`) — both deep-nest
+  # for create only, mirroring the folder/note nesting pattern above.
+  # `update`/`destroy`/`confirm_delete` for boards/columns/tasks, and
+  # `tasks#show` (the Task Detail modal), arrive in WU3/WU4.
+  resources :boards, only: %i[show create] do
+    resources :columns, only: [:create], shallow: true
+  end
+  resources :columns, only: [] do
+    resources :tasks, only: [:create], shallow: true
+  end
 end
