@@ -67,16 +67,18 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 - [x] 4.6 [RED+GREEN] `spec/system/block_editor_spec.rb` — click-to-edit + autosave-on-blur all 5 types; checklist checkbox toggles without opening full form
 - [x] 4.7 [RED+GREEN] `spec/requests/blocks_spec.rb` — 404 on another user's note/block (authz)
 
-## Phase 5 — WU5 folder/note CRUD (spec: notes-crud)
+## Phase 5 — WU5 folder/note CRUD (spec: notes-crud) — DONE (PR5: sdd/notes-core-05-folder-note-crud)
 
-- [ ] 5.1 [RED] `spec/requests/folders_spec.rb` — `POST /folders` creates (typed name; blank → "Sin título"), turbo_stream append
-- [ ] 5.2 [GREEN] `app/controllers/folders_controller.rb#create`; `app/javascript/controllers/inline_edit_controller.js`; `app/views/folders/_inline_form.html.erb`
-- [ ] 5.3 [RED] `spec/requests/notes_spec.rb` — `POST /folders/:id/notes` creates blank "Sin título" note, turbo_stream updates `#main-panel` with editor (no full nav)
-- [ ] 5.4 [GREEN] `notes_controller#create`
-- [ ] 5.5 [RED] `spec/requests/{folders,notes}_spec.rb` — context-menu "Renombrar" PATCH updates name via inline input pattern
-- [ ] 5.6 [GREEN] `folders_controller#update`, `notes_controller#update`; `app/views/shared/_context_menu.html.erb` (reuses `popover`)
-- [ ] 5.7 [RED] `spec/requests/{folders,notes}_spec.rb` — `GET confirm_delete` renders correct copy (plain for note/empty folder; cascade+N for non-empty folder); `DELETE` cascades folder→notes→blocks
-- [ ] 5.8 [GREEN] `folders_controller#confirm_delete/#destroy`, `notes_controller#confirm_delete/#destroy`; `app/javascript/controllers/dialog_controller.js`; `app/views/delete_confirmations/_dialog.html.erb`
-- [ ] 5.9 [RED+GREEN] `spec/system/notes_crud_spec.rb` — inline create/rename; delete cascade copy; cancel leaves data untouched
-- [ ] 5.10 [REFACTOR] confirm `inline_edit`/`popover` reused from WU4 (not duplicated); full suite green
-- [ ] 5.11 [RED+GREEN] `spec/system/notes_crud_spec.rb` (or `note_editor_spec.rb`) — note title is directly editable inline (spec: note-editor "Note title is directly editable inline"): click title text → swaps to an editable input/textarea, autosave-on-blur (reuse `app/javascript/controllers/autosave_controller.js` per the block-editing click-to-edit pattern, spec: note-editor "Autosave on blur, no explicit save button" / "Unmodified blur does not create a spurious save conflict"); `notes_controller#update` persists the new `title`. RED: request/system spec asserting click→editable-field→blur→persisted-and-swapped-back; GREEN: `notes_controller#update` action + `notes/_title.html.erb` (show/edit) partials wired to it.
+- [x] 5.1 [RED] `spec/requests/folders_spec.rb` — `POST /folders` creates (typed name; blank → "Sin título"), turbo_stream append
+- [x] 5.2 [GREEN] `app/controllers/folders_controller.rb#create`; `app/javascript/controllers/inline_edit_controller.js`; `app/views/folders/_inline_form.html.erb`
+- [x] 5.3 [RED] `spec/requests/notes_spec.rb` — `POST /folders/:id/notes` creates blank "Sin título" note, turbo_stream updates `#main-panel` with editor (no full nav)
+- [x] 5.4 [GREEN] `notes_controller#create`
+- [x] 5.5 [RED] `spec/requests/{folders,notes}_spec.rb` — context-menu "Renombrar" PATCH updates name via inline input pattern
+- [x] 5.6 [GREEN] `folders_controller#update`, `notes_controller#update`; `app/views/shared/_context_menu.html.erb` (reuses `popover`)
+- [x] 5.7 [RED] `spec/requests/{folders,notes}_spec.rb` — `GET confirm_delete` renders correct copy (plain for note/empty folder; cascade+N for non-empty folder); `DELETE` cascades folder→notes→blocks
+- [x] 5.8 [GREEN] `folders_controller#confirm_delete/#destroy`, `notes_controller#confirm_delete/#destroy`; `app/javascript/controllers/dialog_controller.js`; `app/views/delete_confirmations/_dialog.html.erb`
+- [x] 5.9 [RED+GREEN] `spec/system/notes_crud_spec.rb` — inline create/rename; delete cascade copy; cancel leaves data untouched
+- [x] 5.10 [REFACTOR] confirm `inline_edit`/`popover` reused from WU4 (not duplicated); full suite green
+- [x] 5.11 [RED+GREEN] `spec/system/notes_crud_spec.rb` (or `note_editor_spec.rb`) — note title is directly editable inline (spec: note-editor "Note title is directly editable inline"): click title text → swaps to an editable input/textarea, autosave-on-blur (reuse `app/javascript/controllers/autosave_controller.js` per the block-editing click-to-edit pattern, spec: note-editor "Autosave on blur, no explicit save button" / "Unmodified blur does not create a spurious save conflict"); `notes_controller#update` persists the new `title`. RED: request/system spec asserting click→editable-field→blur→persisted-and-swapped-back; GREEN: `notes_controller#update` action + `notes/_title.html.erb` (show/edit) partials wired to it.
+
+Note: PR5's final diff is 1,317 changed lines (`git diff --shortstat` PR4-tip `637eb3f`..PR5-tip, excluding `.atl/`/`.codegraph/` housekeeping — 1,266 insertions + 51 deletions), roughly 2.6-3.3x over its ~400-500 line forecast — in the same territory as PR4's 1.8-2x overrun (see PR4 apply-progress "Review Workload Flag"). Drivers: this is genuinely the largest WU (11 tasks vs. 7-9 for prior phases), touches both Folder and Note controllers/views symmetrically (every behavior implemented twice, once per record type), and required a real system spec (`spec/system/notes_crud_spec.rb`, 205 lines) exercising 6 distinct browser/JS interaction flows (inline create, inline rename x2, delete-copy x3, confirm/cancel, title inline-edit) plus 2 new Stimulus controllers, a new shared context-menu partial, a native-`<dialog>` delete confirmation, and CSS for all of it. Consistent with notes-core's established pattern (PR4 also ran well over forecast): the original PR-size forecast in this tasks.md consistently underestimates Hotwire/Stimulus UI work relative to pure backend/model work.
