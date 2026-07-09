@@ -52,10 +52,10 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 3 — WU3 note-editor read-only (spec: note-editor, partial)
 
-- [ ] 3.1 [RED] `spec/requests/notes_spec.rb` — `GET /notes/:id` renders blocks in ascending `position` order, applies `font_family`
-- [ ] 3.2 [GREEN] `notes_controller#show`; `app/views/notes/show.html.erb`
-- [ ] 3.3 [GREEN] `app/views/blocks/{paragraph,heading,checklist,bulleted_list,table}/_show.html.erb` (static render per type per spec table)
-- [ ] 3.4 [RED+GREEN] `spec/system/note_editor_spec.rb` — position order across all 5 types; title renders as large text at top
+- [x] 3.1 [RED] `spec/requests/notes_spec.rb` — `GET /notes/:id` renders blocks in ascending `position` order, applies `font_family`
+- [x] 3.2 [GREEN] `notes_controller#show`; `app/views/notes/show.html.erb`
+- [x] 3.3 [GREEN] `app/views/blocks/{paragraph,heading,checklist,bulleted_list,table}/_show.html.erb` (static render per type per spec table)
+- [x] 3.4 [RED+GREEN] `spec/system/note_editor_spec.rb` — position order across all 5 types; title renders as large text at top
 
 ## Phase 4 — WU4 block CRUD (spec: note-editor, remainder)
 
