@@ -34,16 +34,16 @@ RSpec.describe Board, type: :model do
   end
 
   describe 'default name' do
-    it 'falls back to "Sin título" when created with a blank name' do
+    it 'falls back to "Tablero sin título" when created with a blank name' do
       board = described_class.create!(user: user, name: '')
 
-      expect(board.name).to eq('Sin título')
+      expect(board.name).to eq('Tablero sin título')
     end
 
-    it 'falls back to "Sin título" when created with no name at all' do
+    it 'falls back to "Tablero sin título" when created with no name at all' do
       board = described_class.create!(user: user, name: nil)
 
-      expect(board.name).to eq('Sin título')
+      expect(board.name).to eq('Tablero sin título')
     end
 
     it 'keeps an explicitly typed name untouched' do

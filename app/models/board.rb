@@ -34,10 +34,13 @@ class Board < ApplicationRecord
 
   private
 
-  # spec: boards-data-model "Creating a board with an empty name falls back"
-  # — mirrors Folder#default_name/Note#default_title (notes-core).
+  # spec: boards-crud "Creating a board with an empty name falls back" — a
+  # distinct fallback from Folder/Column/Task's generic "Sin título" (design
+  # doc's schematic sample used "Sin título" for Board too, before the
+  # formal boards-crud spec fixed the copy on "Tablero sin título"; the spec
+  # is the authoritative acceptance criterion, corrected here).
   def default_name
-    self.name = 'Sin título' if name.blank?
+    self.name = 'Tablero sin título' if name.blank?
   end
 
   # spec: boards-data-model "Board ownership and column collection" — a new
