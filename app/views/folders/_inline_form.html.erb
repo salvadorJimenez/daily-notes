@@ -1,0 +1,15 @@
+<%#
+  Generic inline create/rename text form (spec: notes-crud "Inline folder
+  creation", "Inline note creation inside a folder", "Rename via Context
+  Menu") — a single text field, Enter submits. Reused for folder creation
+  (app/views/folders/_new_form.html.erb), folder rename
+  (app/views/folders/_folder.html.erb), and note rename
+  (app/views/notes/_note.html.erb) — one partial, not duplicated per call
+  site (task 5.10 refactor check). When nested inside a row with
+  `data-controller="inline_edit"`, this partial's `<input>` is the `input`
+  target `inline_edit#activate` focuses/selects.
+%>
+<%= form_with url: url, method: method, class: "inline-form" do %>
+  <%= text_field_tag field_name, value, placeholder: placeholder, class: "inline-form__input",
+        autocomplete: "off", data: { "inline-edit-target": "input" } %>
+<% end %>

@@ -18,14 +18,24 @@ Rails.application.routes.draw do
   # App Shell (notes-core WU2) replaces the former home#index placeholder.
   root to: 'notes#index'
 
-  # note-editor read-only (notes-core WU3). `only: [:show]` — update/destroy
-  # arrive in WU5 (notes-crud).
+  # note-editor read-only (notes-core WU3).
   # block CRUD (notes-core WU4): `create` is nested under its note
   # (`POST /notes/:id/blocks`); `edit`/`update` are top-level, scoped by
   # `current_user.blocks.find` in the controller instead (design.md
   # "Routes": deep-nest for create only, shallow for members).
-  resources :notes, only: [:show] do
+  # folder/note CRUD (notes-core WU5, spec: notes-crud): `POST
+  # /folders/:id/notes` is deep-nested for create only (shallow, so it does
+  # not also generate a redundant top-level alias since only :create is
+  # nested); `confirm_delete` is a member route rendering the contents-aware
+  # Delete Confirmation Dialog before the real `DELETE`.
+  resources :folders, only: %i[create update destroy] do
+    resources :notes, only: [:create], shallow: true
+    member { get :confirm_delete }
+  end
+
+  resources :notes, only: %i[show update destroy] do
     resources :blocks, only: [:create]
+    member { get :confirm_delete }
   end
   resources :blocks, only: %i[edit update]
 end

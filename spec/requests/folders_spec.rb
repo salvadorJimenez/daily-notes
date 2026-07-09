@@ -1,0 +1,116 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# WU5 folder/note CRUD (spec: notes-crud). Covers `POST /folders` (task
+# 5.1), rename via `PATCH /folders/:id` (task 5.5), and the contents-aware
+# delete confirmation + cascade destroy (task 5.7).
+RSpec.describe 'Folders', type: :request do
+  let(:password) { 'correct-horse-1' }
+  let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
+
+  before { post user_session_path, params: { user: { email: user.email, password: password } } }
+
+  describe 'POST /folders (spec: notes-crud "Inline folder creation")' do
+    it 'creates a folder with the typed name and appends it via turbo_stream' do
+      expect do
+        post folders_path, params: { folder: { name: 'Trabajo' } }
+      end.to change { user.folders.count }.by(1)
+
+      expect(user.folders.last.name).to eq('Trabajo')
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="append"')
+      expect(response.body).to include('target="folder-list"')
+      expect(response.body).to include('Trabajo')
+    end
+
+    it 'falls back to "Sin título" when submitted with an empty name' do
+      post folders_path, params: { folder: { name: '' } }
+
+      expect(user.folders.last.name).to eq('Sin título')
+    end
+  end
+
+  describe 'PATCH /folders/:id (spec: notes-crud "Renaming a folder via context menu")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+
+    it "updates the folder's name" do
+      patch folder_path(folder), params: { folder: { name: 'Proyectos' } }
+
+      expect(folder.reload.name).to eq('Proyectos')
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('Proyectos')
+    end
+  end
+
+  describe 'GET /folders/:id/confirm_delete (spec: notes-crud "Contents-aware delete confirmation copy")' do
+    context 'when the folder is empty' do
+      let!(:folder) { create(:folder, user: user, name: 'Vacía') }
+
+      it 'renders the plain leaf-item copy' do
+        get confirm_delete_folder_path(folder)
+
+        expect(response.body).to include('Esta acción no se puede deshacer.')
+      end
+    end
+
+    context 'when the folder has 3 notes' do
+      let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+
+      before { create_list(:note, 3, folder: folder) }
+
+      it 'renders the cascade copy with the exact note count' do
+        get confirm_delete_folder_path(folder)
+
+        expect(response.body).to include('Esta acción también eliminará sus 3 notas. No se puede deshacer.')
+      end
+    end
+  end
+
+  describe 'DELETE /folders/:id (spec: notes-crud "Confirming folder deletion removes its notes and blocks")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note1) { create(:note, folder: folder) }
+    let!(:note2) { create(:note, folder: folder) }
+
+    before do
+      create(:block, :paragraph, note: note1)
+      create(:block, :paragraph, note: note2)
+    end
+
+    it 'cascades: destroys the folder, its notes, and their blocks' do
+      expect do
+        delete folder_path(folder)
+      end.to change(Folder, :count).by(-1)
+        .and change(Note, :count).by(-2)
+        .and change(Block, :count).by(-2)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="remove"')
+    end
+  end
+
+  describe 'cross-user authorization (spec: notes-data-model "User-scoped data access")' do
+    let!(:other_folder) { create(:folder, name: 'Ajena') }
+
+    it 'returns 404 renaming another user\'s folder' do
+      patch folder_path(other_folder), params: { folder: { name: 'Hijacked' } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_folder.reload.name).not_to eq('Hijacked')
+    end
+
+    it 'returns 404 viewing another user\'s delete confirmation' do
+      get confirm_delete_folder_path(other_folder)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'returns 404 destroying another user\'s folder, and does not destroy it' do
+      expect do
+        delete folder_path(other_folder)
+      end.not_to change(Folder, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+end

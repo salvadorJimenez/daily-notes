@@ -45,6 +45,7 @@
 }
 
 .sidebar-section {
+  position: relative;
   display: grid;
   grid-template-rows: auto 1fr;
   min-height: 0;
@@ -85,6 +86,40 @@
   text-align: left;
 }
 
+/* NOTAS' "+ Nueva carpeta" create-affordance (WU5, spec: notes-crud
+   "Inline folder creation") — absolutely positioned over the header row,
+   NOT a grid-row sibling of `.sidebar-section__header`, so it does not
+   participate in `.sidebar-section`'s own `grid-template-rows: auto` sizing
+   when collapsed (a second in-flow grid item there would size the "auto"
+   row to an inflated max-content estimate instead of the header's actual
+   rendered height — see the collapse-to-header-height system spec). */
+.sidebar-section__add {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--color-tertiary);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sidebar-section__add:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.sidebar-section__add-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .sidebar-section__chevron {
   width: 16px;
   height: 16px;
@@ -111,11 +146,21 @@
   padding: 0;
 }
 
-.folder__header {
+/* Folder row (spec: notes-crud "Inline note creation inside a folder",
+   "Rename via Context Menu") — header (collapse toggle) + on-hover action
+   icons (design-brief §5 Screen 10 "Folder row — hover"). */
+.folder__row {
   display: flex;
   align-items: center;
+  gap: 4px;
+}
+
+.folder__header {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 6px;
-  width: 100%;
+  min-width: 0;
   padding: 6px 8px;
   background: none;
   border: none;
@@ -136,7 +181,53 @@
 }
 
 .folder__name {
+  overflow: hidden;
   font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On-hover leading "+" (add note) + trailing context-menu icon
+   (design-brief §5 Screen 10 "Folder row — hover"): hidden until the row
+   is hovered/focused, so the default row stays visually quiet. */
+.folder__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  opacity: 0;
+}
+
+.folder__row:hover .folder__actions,
+.folder__row:focus-within .folder__actions {
+  opacity: 1;
+}
+
+.folder__add-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--color-tertiary);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.folder__add-note:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.folder__add-note-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.folder__inline-form {
+  padding: 2px 8px;
 }
 
 .folder__body {
@@ -147,18 +238,47 @@
   display: none;
 }
 
+/* Note row (spec: notes-crud "Rename via Context Menu") — same on-hover
+   context-menu affordance as the Folder row, no leading "+" (notes have no
+   children). */
+.note__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .note__link {
   display: block;
+  flex: 1;
+  min-width: 0;
   padding: 6px 8px;
-  border-radius: 6px;
+  overflow: hidden;
   color: var(--color-secondary);
   font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-decoration: none;
+  border-radius: 6px;
 }
 
 .note__link:hover {
   background-color: var(--color-inset);
   color: var(--color-text);
+}
+
+.note__actions {
+  display: flex;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.note__row:hover .note__actions,
+.note__row:focus-within .note__actions {
+  opacity: 1;
+}
+
+.note__inline-form {
+  padding: 2px 8px;
 }
 
 .tableros-placeholder {

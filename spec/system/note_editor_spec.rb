@@ -25,7 +25,13 @@ RSpec.describe 'Note Editor (read-only)', type: :system do
 
     visit note_path(note)
 
-    expect(page).to have_selector('.note-editor > h1.note-editor__title:first-child', text: 'Plan de proyecto')
+    # WU5 (notes-crud, task 5.11) wraps the title in a
+    # `.note-editor__title-wrap` div for inline-edit (`inline_edit`
+    # controller) — updated from a direct-child selector to a plain
+    # descendant one, still asserting the same real behavior (title text at
+    # the top, above the blocks), just no longer coupled to the exact
+    # wrapper depth.
+    expect(page).to have_selector('.note-editor__title-wrap:first-child h1.note-editor__title', text: 'Plan de proyecto')
 
     # WU4 (block CRUD) wraps every block in a Turbo Frame for click-to-edit
     # (design.md decision #5), so `.block` is now a descendant, not a

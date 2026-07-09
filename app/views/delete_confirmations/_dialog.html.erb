@@ -1,0 +1,18 @@
+<%#
+  Generic Delete Confirmation Dialog (design-brief §8 "Deleting" — native
+  <dialog>, no modal infra, design.md decision #7), reusable for both
+  Folder and Note. Body copy is contents-aware (spec: notes-crud
+  "Contents-aware delete confirmation copy") — computed once by the calling
+  controller action (`confirm_delete`), not here, so a leaf item (Note, or
+  a Folder with 0 notes) gets the plain copy while a Folder with N notes
+  gets the cascade copy with the count.
+%>
+<dialog class="delete-dialog" data-controller="dialog">
+  <div class="delete-dialog__icon"><%= icon('triangle-alert', class: 'delete-dialog__icon-svg') %></div>
+  <h2 class="delete-dialog__title">¿Eliminar "<%= name %>"?</h2>
+  <p class="delete-dialog__body"><%= body_copy %></p>
+  <div class="delete-dialog__actions">
+    <button type="button" class="delete-dialog__cancel" data-action="click->dialog#close">Cancelar</button>
+    <%= button_to 'Eliminar', destroy_url, method: :delete, class: 'delete-dialog__confirm' %>
+  </div>
+</dialog>

@@ -32,7 +32,10 @@
 }
 
 .note-editor__title {
-  margin: 0 0 24px;
+  /* Spacing lives on `.note-editor__title-wrap` (notes_crud.css, task
+     5.11 — the wrap also holds the hidden inline-edit form), not here, to
+     avoid stacking margins between the two. */
+  margin: 0;
   color: var(--color-text);
   font-size: 2rem;
   font-weight: 700;

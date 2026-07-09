@@ -1,16 +1,8 @@
-<%# Note Editor (spec: note-editor). Each block's `_show`/`_form` partial
-    self-wraps in a Turbo Frame (see app/controllers/blocks_controller.rb),
-    so `#note-editor-blocks`'s direct children are `<turbo-frame>` elements,
-    not `.block` divs directly — click-to-edit swaps a single block's frame
-    in place, and `blocks#create` appends a new one here via turbo_stream.
-    Note title inline-editing arrives in WU5 (notes-crud). %>
+<%# Full-page entry point for the Note Editor (spec: note-editor). The
+    actual markup lives in `notes/_editor`, shared with `notes#create`'s
+    turbo_stream response (see app/controllers/notes_controller.rb#create)
+    so a newly-created note opens the same editor without a full page
+    navigation. `content_for(:title, ...)` only makes sense for a real
+    layout render, so it stays here rather than in the shared partial. %>
 <% content_for :title, @note.title %>
-<article class="note-editor note-editor--<%= @note.font_family %>">
-  <h1 class="note-editor__title"><%= @note.title %></h1>
-  <div class="note-editor__blocks" id="note-editor-blocks">
-    <% @note.blocks.each do |block| %>
-      <%= render "blocks/#{block.block_type}/show", block: block %>
-    <% end %>
-  </div>
-  <%= render "notes/add_block", note: @note %>
-</article>
+<%= render 'notes/editor', note: @note %>

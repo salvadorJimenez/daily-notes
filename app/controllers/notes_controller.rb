@@ -4,8 +4,17 @@
 # sidebar (via SidebarNavigable/layout) plus an empty main panel until a
 # Note or Board is selected (spec: app-shell "Main panel shows an empty
 # state with nothing selected"). Real note content (position-ordered
-# blocks) arrives in WU3 (#show).
+# blocks) arrives via #show/#create.
+#
+# `create`/`update` never actually fail validation in practice —
+# `Note#default_title` (before_validation) defaults a blank/missing title
+# to "Sin título" before the presence check ever runs — so `create!`/
+# `update!` are used directly, no error branch (mirrors
+# FoldersController).
 class NotesController < ApplicationController
+  before_action :set_folder, only: [:create]
+  before_action :set_note, only: %i[update destroy confirm_delete]
+
   def index; end
 
   # note-editor read-only (WU3, spec: note-editor "Blocks render in
@@ -17,5 +26,70 @@ class NotesController < ApplicationController
   # so no `.includes` is needed to avoid an N+1 here.
   def show
     @note = current_user.notes.find(params.expect(:id))
+  end
+
+  # spec: notes-crud "Inline note creation inside a folder" — a blank
+  # "Sin título" note is created directly (no inline text-input step, unlike
+  # folder creation) and opened straight in the Note Editor via a
+  # turbo_stream update of `#main-panel`, without a full page navigation.
+  def create
+    @note = @folder.notes.create!(title: nil)
+
+    render turbo_stream: [
+      turbo_stream.append("folder-#{@folder.id}-notes", partial: 'notes/note', locals: { note: @note }),
+      turbo_stream.update('main-panel', partial: 'notes/editor', locals: { note: @note })
+    ]
+  end
+
+  # spec: notes-crud "Renaming a note via context menu" AND note-editor
+  # "Note title is directly editable inline" — the same `PATCH /notes/:id`
+  # endpoint serves both the sidebar row's rename form and the Note
+  # Editor's inline title field (task 5.11). Both partials are always
+  # attempted in the turbo_stream response; whichever target isn't
+  # currently rendered on the page is a harmless no-op (Turbo silently
+  # skips a `replace` whose target id isn't found), so one action correctly
+  # serves either caller without needing to know which one triggered it.
+  def update
+    @note.update!(note_params)
+
+    render turbo_stream: [
+      turbo_stream.replace(@note, partial: 'notes/note', locals: { note: @note }),
+      turbo_stream.replace("note-title-#{@note.id}", partial: 'notes/title', locals: { note: @note })
+    ]
+  end
+
+  # spec: notes-crud "Deleting a note shows plain copy" — a Note is always
+  # a leaf (no children of its own), so it always gets the plain copy,
+  # unlike Folder's contents-aware branch.
+  def confirm_delete
+    render partial: 'delete_confirmations/dialog',
+           locals: { name: @note.title, body_copy: 'Esta acción no se puede deshacer.', destroy_url: note_path(@note) }
+  end
+
+  # spec: notes-crud "Confirmed delete cascades correctly" — cascade to
+  # Blocks is enforced at the model layer (`Note has_many :blocks,
+  # dependent: :destroy`, PR1); this action only removes the sidebar row
+  # and closes the dialog frame.
+  def destroy
+    @note.destroy!
+
+    render turbo_stream: [
+      turbo_stream.remove(@note),
+      turbo_stream.update('delete-dialog', '')
+    ]
+  end
+
+  private
+
+  def set_folder
+    @folder = current_user.folders.find(params.expect(:folder_id))
+  end
+
+  def set_note
+    @note = current_user.notes.find(params.expect(:id))
+  end
+
+  def note_params
+    params.expect(note: [:title])
   end
 end

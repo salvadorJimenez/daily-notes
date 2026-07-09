@@ -1,0 +1,15 @@
+<%# Note Editor (spec: note-editor). Each block's `_show`/`_form` partial
+    self-wraps in a Turbo Frame (see app/controllers/blocks_controller.rb),
+    so `#note-editor-blocks`'s direct children are `<turbo-frame>` elements,
+    not `.block` divs directly — click-to-edit swaps a single block's frame
+    in place, and `blocks#create` appends a new one here via turbo_stream.
+    Note title inline-editing: `notes/_title` (task 5.11). %>
+<article class="note-editor note-editor--<%= note.font_family %>">
+  <%= render 'notes/title', note: note %>
+  <div class="note-editor__blocks" id="note-editor-blocks">
+    <% note.blocks.each do |block| %>
+      <%= render "blocks/#{block.block_type}/show", block: block %>
+    <% end %>
+  </div>
+  <%= render 'notes/add_block', note: note %>
+</article>

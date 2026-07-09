@@ -54,7 +54,11 @@ RSpec.describe 'Notes', type: :request do
     it 'renders the folder row collapsed by default' do
       get root_path
 
-      expect(response.body).to match(/<li class="folder collapsed"[^>]*>[\s\S]*?Trabajo/)
+      # WU5 (notes-crud) adds an `id="folder_<id>"` attribute ahead of
+      # `class` on the row (spec: notes-crud rename/delete turbo_stream
+      # targeting) — attribute order is not the behavior under test, so the
+      # regex no longer anchors on `class` coming first.
+      expect(response.body).to match(/<li[^>]*class="folder collapsed"[^>]*>[\s\S]*?Trabajo/)
     end
 
     it 'does not N+1 query notes across multiple folders (Bullet raises on regression)' do
@@ -113,6 +117,103 @@ RSpec.describe 'Notes', type: :request do
       get note_path(other_note)
 
       expect(Log).to have_received(:warn).with('record not found', message: anything, path: anything)
+    end
+  end
+
+  describe 'POST /folders/:id/notes (spec: notes-crud "Inline note creation inside a folder")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+
+    it 'creates a blank "Sin título" note inside the folder' do
+      expect do
+        post folder_notes_path(folder)
+      end.to change { folder.notes.count }.by(1)
+
+      expect(folder.notes.last.title).to eq('Sin título')
+    end
+
+    it 'updates #main-panel with the note editor and appends the note row, without a full navigation' do
+      post folder_notes_path(folder)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="update"')
+      expect(response.body).to include('target="main-panel"')
+      expect(response.body).to include('action="append"')
+      expect(response.body).to include("target=\"folder-#{folder.id}-notes\"")
+      expect(response.body).to include('Sin título')
+    end
+  end
+
+  describe 'PATCH /notes/:id (spec: notes-crud "Renaming a note via context menu")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Sin título') }
+
+    it "updates the note's title" do
+      patch note_path(note), params: { note: { title: 'Plan Q3' } }
+
+      expect(note.reload.title).to eq('Plan Q3')
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('Plan Q3')
+    end
+  end
+
+  describe 'GET /notes/:id/confirm_delete (spec: notes-crud "Deleting a note shows plain copy")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'renders the plain leaf-item copy (a note has no children)' do
+      get confirm_delete_note_path(note)
+
+      expect(response.body).to include('Esta acción no se puede deshacer.')
+    end
+  end
+
+  describe 'DELETE /notes/:id (spec: notes-crud "Confirmed delete cascades correctly")' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    before { create(:block, :paragraph, note: note) }
+
+    it 'destroys the note and its blocks' do
+      expect do
+        delete note_path(note)
+      end.to change(Note, :count).by(-1).and change(Block, :count).by(-1)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="remove"')
+    end
+  end
+
+  describe 'cross-user authorization for notes-crud actions (spec: notes-data-model "User-scoped data access")' do
+    let!(:other_folder) { create(:folder, name: 'Ajena') }
+    let!(:other_note) { create(:note, folder: other_folder, title: 'Secreto') }
+
+    it 'returns 404 creating a note inside another user\'s folder' do
+      expect do
+        post folder_notes_path(other_folder)
+      end.not_to(change { other_folder.notes.count })
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'returns 404 renaming another user\'s note' do
+      patch note_path(other_note), params: { note: { title: 'Hijacked' } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_note.reload.title).not_to eq('Hijacked')
+    end
+
+    it 'returns 404 viewing another user\'s delete confirmation' do
+      get confirm_delete_note_path(other_note)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'returns 404 destroying another user\'s note, and does not destroy it' do
+      expect do
+        delete note_path(other_note)
+      end.not_to change(Note, :count)
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 end
