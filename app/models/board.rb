@@ -6,7 +6,7 @@
 #
 #  id         :bigint           not null, primary key
 #  name       :string           not null
-#  position   :integer          default(0), not null
+#  position   :integer          not null
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #  user_id    :bigint           not null
@@ -14,18 +14,22 @@
 # Indexes
 #
 #  index_boards_on_user_id               (user_id)
-#  index_boards_on_user_id_and_position  (user_id,position)
+#  index_boards_on_user_id_and_position  (user_id,position) UNIQUE
 #
 # Foreign Keys
 #
 #  fk_rails_...  (user_id => users.id)
 #
 class Board < ApplicationRecord
+  include Positionable
+
   DEFAULT_COLUMN_NAMES = ['To Do', 'In Progress', 'Done'].freeze
 
   belongs_to :user
 
   has_many :columns, -> { order(:position) }, dependent: :destroy, inverse_of: :board
+
+  positioned_within :user
 
   validates :name, presence: true
 

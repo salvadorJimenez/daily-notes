@@ -53,6 +53,41 @@ RSpec.describe Board, type: :model do
     end
   end
 
+  describe 'position (Positionable, scope: :user)' do
+    it 'starts the first board for a user at position 0' do
+      board = described_class.create!(user: user, name: 'Only')
+
+      expect(board.position).to eq(0)
+    end
+
+    it 'appends a new board at max position + 1 when position is not explicitly set' do
+      described_class.create!(user: user, name: 'First')
+      described_class.create!(user: user, name: 'Second')
+
+      third = described_class.create!(user: user, name: 'Third')
+
+      expect(third.position).to eq(2)
+    end
+
+    it 'is unique within its parent user scope' do
+      described_class.create!(user: user, name: 'First', position: 0)
+      duplicate = described_class.new(user: user, name: 'Dup', position: 0)
+
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors[:position]).to include('has already been taken')
+    end
+
+    it 'allows the same position across different users' do
+      other_user = User.create!(
+        email: 'other-board-owner@example.com', password: 'super-secret-1', password_confirmation: 'super-secret-1'
+      )
+      described_class.create!(user: user, name: 'First', position: 0)
+      other_board = described_class.new(user: other_user, name: 'First', position: 0)
+
+      expect(other_board).to be_valid
+    end
+  end
+
   describe 'default columns seed (spec: boards-data-model "Board ownership and column collection")' do
     it 'seeds 3 starter columns named To Do, In Progress, Done in that position order' do
       board = described_class.create!(user: user, name: 'New Board')

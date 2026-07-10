@@ -50,14 +50,37 @@ RSpec.describe 'Boards', type: :request do
       expect(response.body).not_to include('No hay tableros todavía')
     end
 
-    it "renders the user's boards" do
-      create(:board, user: user, name: 'Sprint 12')
-      create(:board, user: user, name: 'Personal')
+    it "renders the user's boards, each link resolving to its own board" do
+      board_a = create(:board, user: user, name: 'Sprint 12')
+      board_b = create(:board, user: user, name: 'Personal')
 
       get root_path
 
-      expect(response.body).to include('Sprint 12')
-      expect(response.body).to include('Personal')
+      # A substring check on the CSS class and the name separately would
+      # pass even if a board row's link pointed at the wrong board — parse
+      # the markup and assert the specific `<a class="note__link"
+      # href="...">` fragment resolves to each board's own `board_path`.
+      doc = Nokogiri::HTML::Document.parse(response.body)
+      link_a = doc.at_css("a.note__link[href='#{board_path(board_a)}']")
+      link_b = doc.at_css("a.note__link[href='#{board_path(board_b)}']")
+
+      expect(link_a&.text).to eq('Sprint 12')
+      expect(link_b&.text).to eq('Personal')
+    end
+
+    it "renders the user's boards in position ascending order (spec: boards-data-model)" do
+      board_a = create(:board, user: user, name: 'Alpha')
+      board_b = create(:board, user: user, name: 'Beta')
+      board_c = create(:board, user: user, name: 'Gamma')
+
+      get root_path
+
+      alpha_index = response.body.index(board_a.name)
+      beta_index = response.body.index(board_b.name)
+      gamma_index = response.body.index(board_c.name)
+
+      expect(alpha_index).to be < beta_index
+      expect(beta_index).to be < gamma_index
     end
   end
 
