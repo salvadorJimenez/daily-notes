@@ -207,6 +207,21 @@ RSpec.describe 'Tasks', type: :request do
       expect(response.body).to include('Revisar PR (v2)')
       expect(response.body).to include('target="task-detail-dialog"')
     end
+
+    # spec: task-detail move mechanism — the cheaper, more deterministic
+    # layer to pin the actual DOM-relocation behavior at (the system spec
+    # only proves it visually; this proves the response body itself carries
+    # both a `remove` of the old card AND an `append` into the new column's
+    # list, not just a `replace`).
+    it 'moving to a different column emits a remove (old card) + an append (new column list) turbo_stream pair' do
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: in_progress.id } }
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to match(/<turbo-stream action="remove" target="task_#{task.id}">/)
+      expect(response.body).to match(/<turbo-stream action="append" target="column-#{in_progress.id}-tasks">/)
+      expect(response.body).to include(task.name)
+    end
   end
 
   # WU3 task-detail (spec: task-detail move mechanism, design.md decision #4
