@@ -38,12 +38,7 @@ class FoldersController < ApplicationController
   # with N >= 1 notes gets the cascade copy naming the exact count. Copy is
   # computed here, once, not in the shared dialog partial.
   def confirm_delete
-    children_count = @folder.notes.count
-    body_copy = if children_count.zero?
-                  PLAIN_DELETE_COPY
-                else
-                  "Esta acción también eliminará sus #{children_count} notas. No se puede deshacer."
-                end
+    body_copy = cascade_delete_copy(@folder.notes.count, 'notas')
 
     render partial: 'delete_confirmations/dialog',
            locals: { name: @folder.name, body_copy: body_copy, destroy_url: folder_path(@folder) }
@@ -80,5 +75,22 @@ class FoldersController < ApplicationController
 
   def folder_params
     params.expect(folder: [:name])
+  end
+
+  # `destroy` is the only frame-scoped write action here — its confirm
+  # button lives inside `delete_confirmations/_dialog`'s `delete-dialog`
+  # frame (loaded by `confirm_delete`); `create`/`update` are not
+  # frame-wrapped, so they never reach this method (see
+  # WriteFailureHandling#handle_write_failure's `turbo_frame_request?`
+  # branch). Recomputes the same contents-aware copy `confirm_delete` used,
+  # since a failed `destroy!` leaves the folder (and its notes) intact.
+  def render_write_failure_in_frame
+    return super unless action_name == 'destroy'
+
+    body_copy = cascade_delete_copy(@folder.notes.count, 'notas')
+
+    render partial: 'delete_confirmations/dialog',
+           locals: { name: @folder.name, body_copy: body_copy, destroy_url: folder_path(@folder), write_failed: true },
+           status: :unprocessable_content
   end
 end

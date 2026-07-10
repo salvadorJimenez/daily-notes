@@ -1,0 +1,13 @@
+<%#
+  Hidden by default; the TABLEROS section's "+" button (see
+  app/views/shared/_sidebar.html.erb) activates it via the section's own
+  `inline-edit` controller instance (no `display` target on that instance —
+  the "+" button itself stays visible throughout). Reuses
+  `folders/_inline_form` (spec: boards-crud "Inline board creation"). Its
+  own id lets `boards_controller#create`'s turbo_stream response replace it
+  with a fresh, blank, hidden copy after a successful create.
+%>
+<li class="board board--inline-form" id="new-board-form" data-inline-edit-target="form" hidden>
+  <%= render "folders/inline_form", url: boards_path, method: :post, value: nil,
+        placeholder: "Nuevo tablero", field_name: "board[name]" %>
+</li>

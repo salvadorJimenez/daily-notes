@@ -96,4 +96,20 @@ class NotesController < ApplicationController
   def note_params
     params.expect(note: [:title])
   end
+
+  # `destroy` is the only frame-scoped write action here — its confirm
+  # button lives inside `delete_confirmations/_dialog`'s `delete-dialog`
+  # frame (loaded by `confirm_delete`); `create`/`update` are not
+  # frame-wrapped, so they never reach this method (see
+  # WriteFailureHandling#handle_write_failure's `turbo_frame_request?`
+  # branch). A Note is always a leaf, so it always gets the plain copy,
+  # same as `confirm_delete`.
+  def render_write_failure_in_frame
+    return super unless action_name == 'destroy'
+
+    render partial: 'delete_confirmations/dialog',
+           locals: { name: @note.title, body_copy: PLAIN_DELETE_COPY, destroy_url: note_path(@note),
+                     write_failed: true },
+           status: :unprocessable_content
+  end
 end

@@ -4,8 +4,9 @@ require 'rails_helper'
 
 # WU2 app-shell (spec: app-shell): GET / is the persistent sidebar shell's
 # entry point. Real note content (notes#show) arrives in WU3 — this PR only
-# covers the sidebar's NOTAS/TABLEROS rendering and the main panel's empty
-# state.
+# covers the sidebar's NOTAS rendering and the main panel's empty state.
+# TABLEROS coverage lives in spec/requests/boards_spec.rb (boards-core
+# WU2 replaced the placeholder this file originally covered here).
 RSpec.describe 'Notes', type: :request do
   let(:password) { 'correct-horse-1' }
   let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
@@ -29,14 +30,11 @@ RSpec.describe 'Notes', type: :request do
     end
   end
 
-  describe 'GET / — TABLEROS (spec: TABLEROS renders an empty placeholder)' do
-    it 'shows the placeholder text with no error' do
-      get root_path
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include('No hay tableros todavía')
-    end
-  end
+  # TABLEROS empty-placeholder coverage moved: boards-core WU2 (spec:
+  # app-shell "TABLEROS renders the real Board list", a MODIFIED
+  # requirement superseding the old static placeholder) replaced the
+  # placeholder with the real Board list — see spec/requests/boards_spec.rb
+  # "GET / — TABLEROS".
 
   describe 'GET / — NOTAS folder/note tree (spec: NOTAS renders the real Folder→Note tree)' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
@@ -246,6 +244,22 @@ RSpec.describe 'Notes', type: :request do
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to be_present
       expect(Log).to have_received(:warn)
+      expect(Note.exists?(note.id)).to be(true)
+    end
+
+    # CRITICAL fix (shared with TasksController/FoldersController): see
+    # folders_spec.rb's equivalent test and
+    # WriteFailureHandling#handle_write_failure.
+    it 're-renders the delete-dialog frame in place with a non-2xx status when frame-scoped, instead of redirecting' do
+      allow_any_instance_of(Note).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete note_path(note), headers: { 'Turbo-Frame' => 'delete-dialog' }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).not_to be_redirect
+      expect(response.body).to include('turbo-frame id="delete-dialog"')
       expect(Note.exists?(note.id)).to be(true)
     end
   end

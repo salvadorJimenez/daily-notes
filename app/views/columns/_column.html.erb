@@ -1,0 +1,33 @@
+<%#
+  Column card (spec: board-view "Columns render left-to-right in position
+  order", "Column header shows name, task count, and overflow menu", "Task
+  cards render in position order within their column"; boards-crud "Rename
+  via Context Menu", "Contents-aware delete confirmation copy"). `inline-edit`
+  toggles the header between its display state and the rename form, reused
+  from `folders/_inline_form` exactly like Folder/Note/Board rename. The
+  Context Menu icon is revealed on hover (spec: boards-crud "Board, Column,
+  and Task rows/cards MUST expose a context-menu icon on hover"), reusing the
+  same `.context-menu` markup/CSS as Folder/Note/Board (no new styling for
+  the menu itself, only the reveal-on-hover wrapper).
+
+  `column.tasks.size` (not `.count`) reads the eager-loaded in-memory array
+  from `boards#show`'s `.includes(columns: :tasks)` instead of issuing a
+  fresh COUNT query per column (the N+1 this render is guarded against).
+%>
+<div id="<%= dom_id(column) %>" class="column" data-controller="inline-edit">
+  <div class="column__header" data-inline-edit-target="display">
+    <span class="column__name"><%= column.name %></span>
+    <span class="column__count"><%= column.tasks.size %></span>
+    <div class="column__actions">
+      <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_column_path(column) %>
+    </div>
+  </div>
+  <div class="column__inline-form" data-inline-edit-target="form" hidden>
+    <%= render 'folders/inline_form', url: column_path(column), method: :patch, value: column.name,
+          placeholder: 'Sin título', field_name: 'column[name]' %>
+  </div>
+  <ul class="column__tasks" id="column-<%= column.id %>-tasks">
+    <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
+  </ul>
+  <%= render 'columns/add_task', column: column %>
+</div>

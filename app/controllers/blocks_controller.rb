@@ -8,6 +8,8 @@
 # renders, Turbo swaps the correct frame without the controller needing to
 # know about frames itself.
 class BlocksController < ApplicationController
+  include PositionRetryable
+
   before_action :set_note, only: [:create]
   before_action :set_block, only: %i[edit update]
 
@@ -57,25 +59,6 @@ class BlocksController < ApplicationController
 
   def build_block(block_type)
     @note.blocks.build(block_type: block_type, content: Blocks::Content.class_for(block_type).blank_content)
-  end
-
-  # Two concurrent `POST /notes/:id/blocks` for the same note can both
-  # compute the same next `position` (`Block#assign_next_position` reads
-  # `note.blocks.maximum(:position)` without a lock) — the DB's unique
-  # index on `(note_id, position)` correctly rejects the second insert
-  # with `ActiveRecord::RecordNotUnique`, which `#save` does not rescue on
-  # its own. Retry once with a freshly recomputed position instead of
-  # letting it crash into a 500. A second collision within the same
-  # retry is not retried further — vanishingly unlikely for two retries in
-  # a row, and left as a documented gap rather than an unbounded retry
-  # loop or a full optimistic-locking redesign (out of scope here).
-  def save_with_position_retry(block, retried: false)
-    block.save
-  rescue ActiveRecord::RecordNotUnique
-    raise if retried
-
-    block.position = nil
-    save_with_position_retry(block, retried: true)
   end
 
   # spec: note-editor "Checklist item checkbox is toggleable ... without

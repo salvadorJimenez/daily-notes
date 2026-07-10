@@ -1,0 +1,207 @@
+/*
+ * Board View (Kanban): unlimited horizontal Columns, each with a vertical
+ * stack of Task cards (design-brief §5 Screen 3 "Kanban Board", boards-core
+ * WU2, spec: board-view). This is a brand-new main-panel screen (unlike the
+ * TABLEROS sidebar row, which reuses NOTAS' existing CSS) — so, unlike
+ * sidebar.css's "no new CSS" constraint, new rules are expected here, the
+ * same way note_editor.css was new for the Note Editor screen.
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as sidebar.css/notes_crud.css — no manifest edit needed.
+ */
+
+.board-view {
+  height: 100%;
+  padding: 32px 36px;
+  overflow-x: auto;
+}
+
+.board-view__columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  min-height: 100%;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 280px;
+  gap: 8px;
+}
+
+.column__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.column__name {
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.column__count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: var(--color-inset);
+  border-radius: 10px;
+}
+
+/* Column header's Context Menu (spec: boards-crud "Rename via Context
+   Menu") — hidden until the header is hovered/focused, reusing
+   `.context-menu`'s generic trigger/panel styling (notes_crud.css) for the
+   menu itself. */
+.column__actions {
+  display: flex;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.column__header:hover .column__actions,
+.column__header:focus-within .column__actions {
+  opacity: 1;
+}
+
+.column__inline-form {
+  padding: 0 8px 8px;
+}
+
+.column__tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-card {
+  padding: 16px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.task-card__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-card__name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Task card's Context Menu (spec: boards-crud "Rename via Context Menu")
+   — hidden until the row is hovered/focused, same reveal pattern as
+   `.column__actions`/`.note__actions`. */
+.task-card__actions {
+  display: flex;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.task-card__row:hover .task-card__actions,
+.task-card__row:focus-within .task-card__actions {
+  opacity: 1;
+}
+
+.task-card__inline-form {
+  margin-top: 8px;
+}
+
+/* "+ Agregar tarjeta" per-column quick-add (spec: board-view "Inline
+   quick-add for task cards per column"). */
+.add-task {
+  padding: 4px 8px;
+}
+
+.add-task__trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--color-tertiary);
+  font-size: 0.875rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.add-task__trigger:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.add-task__icon {
+  width: 16px;
+  height: 16px;
+}
+
+.add-task__form[hidden] {
+  display: none;
+}
+
+/* "+ Agregar columna" affordance at the end of the column row (spec:
+   board-view "Add-column affordance appends a new column") — dashed-border
+   ghost styling per design-brief §5 Screen 3. */
+.column--add {
+  width: 240px;
+}
+
+.column__add-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 8px;
+  color: var(--color-tertiary);
+  font-size: 0.875rem;
+  background: none;
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.column__add-trigger:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+.column__add-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.column__add-form[hidden] {
+  display: none;
+}

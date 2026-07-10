@@ -32,4 +32,7 @@ class User < ApplicationRecord
   has_many :folders, dependent: :destroy
   has_many :notes, dependent: :destroy
   has_many :blocks, dependent: :destroy
+  has_many :boards, dependent: :destroy
+  has_many :columns, dependent: :destroy
+  has_many :tasks, dependent: :destroy
 end

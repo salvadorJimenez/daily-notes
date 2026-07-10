@@ -45,8 +45,13 @@
       <%# Always-present empty frame the row Context Menu's "Eliminar" link
           navigates into (spec: notes-crud "Contents-aware delete
           confirmation copy") — design.md decision #7: native <dialog>, no
-          modal infra. Reused for both Folder and Note. %>
+          modal infra. Reused for Folder, Note, and Task. %>
       <%= turbo_frame_tag 'delete-dialog' %>
+      <%# Always-present empty frame a Task card link navigates into (spec:
+          task-detail "Task Detail modal opens pre-filled") — design.md
+          decision #5: same native <dialog> + dialog_controller.js pattern
+          as Delete Confirmation, zero new Stimulus controllers. %>
+      <%= turbo_frame_tag 'task-detail-dialog' %>
     <% else %>
       <%= yield %>
     <% end %>

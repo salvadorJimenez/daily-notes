@@ -30,14 +30,27 @@
       </div>
     </section>
 
-    <section class="sidebar-section tableros" data-controller="collapse">
+    <section class="sidebar-section tableros" data-controller="collapse inline-edit">
       <button type="button" class="sidebar-section__header" data-action="collapse#toggle">
         <span data-collapse-target="chevronDown"><%= icon('chevron-down', class: 'sidebar-section__chevron') %></span>
         <span data-collapse-target="chevronRight" class="hidden"><%= icon('chevron-right', class: 'sidebar-section__chevron') %></span>
         <span class="sidebar-section__label">TABLEROS</span>
       </button>
+      <%# spec: boards-crud "Inline board creation" — same pattern as NOTAS'
+          "+ Nueva carpeta" above, activating the hidden `boards/_new_form`
+          row via this section's own `inline-edit` controller instance. %>
+      <button type="button" class="sidebar-section__add" data-action="click->inline-edit#activate" aria-label="Nuevo tablero">
+        <%= icon('plus', class: 'sidebar-section__add-icon') %>
+      </button>
       <div class="sidebar-section__body">
-        <%= render 'shared/tableros_placeholder' %>
+        <%# spec: app-shell "TABLEROS renders the real Board list" — flat
+            list, no nested tree (unlike NOTAS' Folder->Note), so no
+            per-row `.folder__body`. Reuses `.folder-list`'s list-reset
+            styling (no new CSS) — see boards/_board.html.erb. %>
+        <ul class="folder-list" id="board-list">
+          <%= render partial: 'boards/board', collection: sidebar_boards, as: :board %>
+          <%= render 'boards/new_form' %>
+        </ul>
       </div>
     </section>
   </div>

@@ -1,0 +1,66 @@
+<%#
+  Task Detail modal (design-brief Screen 4 "Task Detail", spec: task-detail).
+  Loads into the always-present `task-detail-dialog` Turbo Frame (see
+  app/views/layouts/application.html.erb) exactly like the Delete
+  Confirmation Dialog loads into `delete-dialog` — reuses
+  `dialog_controller.js` as-is (design.md decision #5), zero new Stimulus
+  controllers. Explicit "Guardar" (PATCH) on click, not autosave-on-blur
+  (unlike note-editor's Blocks) — the brief calls for an explicit Save
+  action, not blur-triggered persistence.
+%>
+<%= turbo_frame_tag 'task-detail-dialog' do %>
+  <dialog class="task-detail-dialog" data-controller="dialog"
+          data-action="turbo:submit-end->dialog#handleSubmitEnd">
+    <div class="task-detail-dialog__header">
+      <h2 class="task-detail-dialog__title">Editar tarea</h2>
+      <button type="button" class="task-detail-dialog__close" data-action="click->dialog#close"
+              aria-label="Cerrar">&times;</button>
+    </div>
+
+    <%= form_with model: @task, url: task_path(@task), method: :patch, class: 'task-detail-form' do |f| %>
+      <div class="task-detail-form__field">
+        <%= f.label :name, 'Nombre', class: 'task-detail-form__label' %>
+        <%= f.text_field :name, class: 'task-detail-form__input' %>
+      </div>
+
+      <div class="task-detail-form__field">
+        <%= f.label :description, 'Descripción', class: 'task-detail-form__label' %>
+        <%= f.text_area :description, class: 'task-detail-form__textarea', rows: 4 %>
+      </div>
+
+      <div class="task-detail-form__field">
+        <%# spec: task-detail "Column field lists the board's own columns" —
+            options scoped to @task.board.columns only, never a system-wide
+            Column list; `Board#columns` is already ordered by `position`. %>
+        <%= f.label :column_id, 'Columna', class: 'task-detail-form__label' %>
+        <%= f.select :column_id, @task.board.columns.map { |c| [c.name, c.id] }, {},
+              class: 'task-detail-form__select' %>
+      </div>
+
+      <%# Rendered visible up front by TasksController#render_write_failure_in_frame on a
+          DB-level write failure (`write_failed` local) — a full Turbo Frame
+          re-render replaces this whole `<dialog>`, including its old
+          `data-dialog-target="error"` node, BEFORE `turbo:submit-end` fires
+          (dialog_controller.js#handleSubmitEnd only ever mutates the node
+          that's about to be discarded, so it can't be the thing that makes
+          this banner visible for a re-rendered frame). The `hidden`
+          attribute/JS toggle still matters for a genuine network-level
+          failure (fetch itself rejects, no response, no re-render at all)
+          — that's the scenario `handleSubmitEnd` still covers. %>
+      <p class="task-detail-dialog__error" data-dialog-target="error"
+         <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
+
+      <div class="task-detail-dialog__footer">
+        <%# spec: task-detail "Persistent delete link in the modal footer" —
+            distinct from Guardar/Cancelar, reuses the generic
+            delete_confirmations/_dialog two-step (design.md). %>
+        <%= link_to 'Eliminar tarea', confirm_delete_task_path(@task), class: 'task-detail-dialog__delete',
+              data: { turbo_frame: 'delete-dialog' } %>
+        <div class="task-detail-dialog__actions">
+          <button type="button" class="task-detail-dialog__cancel" data-action="click->dialog#close">Cancelar</button>
+          <%= f.submit 'Guardar', class: 'task-detail-dialog__save' %>
+        </div>
+      </div>
+    <% end %>
+  </dialog>
+<% end %>

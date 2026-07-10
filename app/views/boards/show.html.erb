@@ -1,0 +1,13 @@
+<%# Full-page entry point for the Kanban Board View (spec: board-view
+    "Columns render left-to-right in position order"). Columns render in
+    ascending `position` order (already the default order on `Board#columns`
+    — no explicit `.order` needed here); the "+ Agregar columna" affordance
+    always renders last (see boards/_add_column, columns_controller#create's
+    `turbo_stream.before`). %>
+<% content_for :title, @board.name %>
+<div class="board-view">
+  <div class="board-view__columns" id="board-<%= @board.id %>-columns">
+    <%= render partial: 'columns/column', collection: @board.columns, as: :column %>
+    <%= render 'boards/add_column', board: @board %>
+  </div>
+</div>

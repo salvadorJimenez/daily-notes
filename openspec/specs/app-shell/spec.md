@@ -27,17 +27,29 @@ them in the current session.
 - WHEN the sidebar renders
 - THEN "Trabajo" shows only its row (name + chevron), no Note rows beneath it
 
-### Requirement: TABLEROS renders an empty placeholder
+### Requirement: TABLEROS renders the real Board list
 
-The sidebar's TABLEROS region MUST render as an empty-state placeholder
-(no Board model exists yet). It MUST NOT attempt to query or render real
-board data in this change.
+The sidebar's TABLEROS region MUST render the current user's Boards as
+a flat list (no nested tree — unlike NOTAS' Folder→Note hierarchy,
+Boards have no intermediate grouping level). Each Board row MUST
+support the same inline-create/collapse/reflow pattern already built
+for Folder rows in notes-core (hover affordances, inline rename,
+Context Menu), reusing existing sidebar CSS/JS with no new controllers.
+(Previously: rendered a static empty-state placeholder and MUST NOT
+attempt to query or render real board data.)
 
-#### Scenario: TABLEROS shows a placeholder, not an error
+#### Scenario: TABLEROS shows the user's boards instead of a placeholder
 
-- GIVEN the user opens the app
+- GIVEN the user has 2 Boards, "Sprint 12" and "Personal"
 - WHEN the sidebar renders
-- THEN the TABLEROS region shows an empty-state placeholder and no error
+- THEN the TABLEROS region shows both Board rows and no placeholder
+
+#### Scenario: TABLEROS with no boards shows an empty list, not an error
+
+- GIVEN the user has 0 Boards
+- WHEN the sidebar renders
+- THEN the TABLEROS region renders an empty list (no board rows) and no
+  error
 
 ### Requirement: Sections are independently collapsible
 

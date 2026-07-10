@@ -281,12 +281,6 @@
   padding: 2px 8px;
 }
 
-.tableros-placeholder {
-  padding: 8px;
-  font-size: 0.875rem;
-  color: var(--color-tertiary);
-}
-
 .sidebar-user-row {
   display: flex;
   align-items: center;
