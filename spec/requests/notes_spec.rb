@@ -246,6 +246,22 @@ RSpec.describe 'Notes', type: :request do
       expect(Log).to have_received(:warn)
       expect(Note.exists?(note.id)).to be(true)
     end
+
+    # CRITICAL fix (shared with TasksController/FoldersController): see
+    # folders_spec.rb's equivalent test and
+    # WriteFailureHandling#handle_write_failure.
+    it 're-renders the delete-dialog frame in place with a non-2xx status when frame-scoped, instead of redirecting' do
+      allow_any_instance_of(Note).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete note_path(note), headers: { 'Turbo-Frame' => 'delete-dialog' }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).not_to be_redirect
+      expect(response.body).to include('turbo-frame id="delete-dialog"')
+      expect(Note.exists?(note.id)).to be(true)
+    end
   end
 
   describe 'cross-user authorization for notes-crud actions (spec: notes-data-model "User-scoped data access")' do

@@ -87,4 +87,27 @@ RSpec.describe 'Task Detail modal (open, explicit Save, Column move, delete)', t
       expect(Task.exists?(task.id)).to be(false)
     end
   end
+
+  # CRITICAL fix regression coverage: this is the level that actually
+  # catches the original bug — a request spec alone can assert the response
+  # status, but only a real browser session proves Turbo's own
+  # `event.detail.success` semantics (driven by the actual fetch/redirect
+  # behavior) end-to-end, i.e. that the dialog stays open and the visible
+  # error banner appears instead of the edit being silently discarded.
+  describe 'a DB-level write failure on Save shows a visible error and keeps the dialog open' do
+    it 'stays open with the error banner shown, and does not discard the edit' do
+      allow_any_instance_of(Task).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+
+      visit board_path(board)
+      find('.task-card__name', text: 'Revisar PR').click
+
+      fill_in 'task[name]', with: 'Revisar PR (listo)'
+      click_button 'Guardar'
+
+      expect(page).to have_selector('dialog.task-detail-dialog[open]')
+      expect(page).to have_selector('.task-detail-dialog__error', text: 'No se pudo guardar')
+      expect(task.reload.name).to eq('Revisar PR')
+    end
+  end
 end

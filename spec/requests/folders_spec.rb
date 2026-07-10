@@ -133,6 +133,28 @@ RSpec.describe 'Folders', type: :request do
     ensure
       Bullet.raise = true
     end
+
+    # CRITICAL fix (shared with TasksController/NotesController): the
+    # delete-confirmation button lives inside `delete_confirmations/_dialog`'s
+    # `delete-dialog` Turbo Frame. A real browser adds the `Turbo-Frame`
+    # header automatically on that frame-scoped submission — simulate it
+    # explicitly here, since a plain request spec has no browser JS to add
+    # it for us. See `WriteFailureHandling#handle_write_failure`.
+    it 're-renders the delete-dialog frame in place with a non-2xx status when frame-scoped, instead of redirecting' do
+      Bullet.raise = false
+      allow_any_instance_of(Folder).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete folder_path(folder), headers: { 'Turbo-Frame' => 'delete-dialog' }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).not_to be_redirect
+      expect(response.body).to include('turbo-frame id="delete-dialog"')
+      expect(Folder.exists?(folder.id)).to be(true)
+    ensure
+      Bullet.raise = true
+    end
   end
 
   describe 'DELETE /folders/:id (spec: notes-crud "Confirming folder deletion removes its notes and blocks")' do

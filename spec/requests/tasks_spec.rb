@@ -283,4 +283,53 @@ RSpec.describe 'Tasks', type: :request do
       end
     end
   end
+
+  # CRITICAL fix: both the Task Detail Save form (inside `task-detail-dialog`)
+  # and the reused delete confirmation (inside `delete-dialog`) are
+  # Turbo-Frame-scoped. `fetch()` transparently follows a redirect, so a
+  # frame-scoped submission that gets `handle_write_failure`'s old
+  # `redirect_to ... alert: ...` behavior only ever sees the FINAL 200
+  # response — Turbo reports `event.detail.success == true`, and
+  # `dialog_controller.js#showError()` never fires, silently discarding the
+  # user's edit/delete. A real frame-scoped request always carries the
+  # `Turbo-Frame` header (added automatically by Turbo's frame JS), which is
+  # what `turbo_frame_request?` keys off — simulate it explicitly here since
+  # a plain request spec has no browser JS to add it for us.
+  describe 'error handling on write failures for the frame-scoped Save/Delete (spec: task-detail)' do
+    let!(:task) { create(:task, column: column, name: 'Revisar PR', description: 'Ver comentarios') }
+
+    describe 'PATCH /tasks/:id (Task Detail Save, frame-scoped)' do
+      it 're-renders the task-detail-dialog frame in place with a non-2xx status instead of redirecting' do
+        allow_any_instance_of(Task).to receive(:save!)
+          .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+        allow(Log).to receive(:warn)
+
+        patch task_path(task),
+              params: { task: { name: 'Nuevo nombre', description: task.description, column_id: column.id } },
+              headers: { 'Turbo-Frame' => 'task-detail-dialog' }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response).not_to be_redirect
+        expect(response.body).to include('turbo-frame id="task-detail-dialog"')
+        expect(Log).to have_received(:warn).with('write action failed', hash_including(method: 'PATCH'))
+        expect(task.reload.name).to eq('Revisar PR')
+      end
+    end
+
+    describe 'DELETE /tasks/:id (Eliminar tarea, frame-scoped)' do
+      it 're-renders the delete-dialog frame in place with a non-2xx status instead of redirecting' do
+        allow_any_instance_of(Task).to receive(:destroy!)
+          .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+        allow(Log).to receive(:warn)
+
+        delete task_path(task), headers: { 'Turbo-Frame' => 'delete-dialog' }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response).not_to be_redirect
+        expect(response.body).to include('turbo-frame id="delete-dialog"')
+        expect(Log).to have_received(:warn).with('write action failed', hash_including(method: 'DELETE'))
+        expect(Task.exists?(task.id)).to be(true)
+      end
+    end
+  end
 end
