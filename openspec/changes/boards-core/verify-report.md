@@ -717,3 +717,173 @@ The original PR3 verify recommended basing PR4 (WU4 boards-crud) off `sdd/boards
 2. **WU4 (boards-crud) needs this exact fix.** Per `tasks.md`, WU4 adds `confirm_delete`/`destroy` for `BoardsController`/`ColumnsController`, reusing the same `delete_confirmations/_dialog` → `delete-dialog` Turbo Frame pattern that `TasksController`/`FoldersController`/`NotesController` already use. If WU4 branches off `4790666` (pre-fix), its new Board/Column delete confirmations would reintroduce the exact same silently-discarded-failure bug this pass just fixed, requiring either a third redundant fix or a merge/rebase before WU4 can ship safely.
 
 **Recommendation: base PR4 (WU4 boards-crud) off `sdd/boards-core-03-task-detail` tip `57fb22d`** (this branch, post-fix), continuing the linear chain and inheriting the shared `WriteFailureHandling` fix so Board/Column delete confirmations get frame-scoped failure handling for free from the start, rather than needing it retrofitted a second time. `tasks.md`'s merge-order note should be updated to reflect this during WU4's apply phase.
+
+---
+
+# Verification Report — boards-core (PR4: WU4 boards-crud) — FINAL PR in the 4-PR chain
+
+**Branch**: `sdd/boards-core-04-boards-crud` off `sdd/boards-core-03-task-detail` (tip `ed58326`, verified PASS above, including its post-fix frame-scoped `WriteFailureHandling` pass) off tracker `sdd/boards-core` off `main`
+**HEAD**: `4ce278d` — confirmed via `git log --oneline` and `git merge-base sdd/boards-core-03-task-detail HEAD` = `ed58326`; 10 commits ahead (`7dada8a`→`0b6ed4d`→`96a9fd3`→`29e0b7a`→`2b7b6ae`→`e275ca8`→`97163eb`→`e82c1d9`→`136e151`→`4ce278d`)
+**Mode**: Strict TDD — genuine RED-first throughout (RED commits show real failing counts: 13/29, 11/22, 2/4; each immediately followed by a GREEN commit with 0 failures)
+**Verdict**: **PASS** — 0 CRITICAL, 2 WARNING, 1 SUGGESTION.
+
+PR1, PR2 (+ post-fix), and PR3 (+ post-fix) already verified PASS — not re-verified from scratch here; regression coverage confirmed via the fresh 402/402 full-suite run below (includes every pre-existing PR1–PR3 spec) and a clean Rubocop run.
+
+## Completeness
+
+| Metric | Value |
+|---|---|
+| Tasks total (Phase 4, WU4 boards-crud) | 14 |
+| Tasks complete | 14/14 `[x]` on disk in `tasks.md`, all confirmed against real code (not just checked off) |
+| Tasks incomplete | 0 |
+| `tasks.md` working-tree state | Clean, committed at `4ce278d` |
+
+## Build & Tests Execution (fresh run, not trusted from apply-progress)
+
+**Tests**: PASS — 402/402 (clean rerun)
+```text
+$ bin/rspec
+............................................................................................................ [402 dots]
+Finished in 27.15 seconds (files took 0.79726 seconds to load)
+402 examples, 0 failures
+```
+Matches apply-progress's claimed figure exactly (357 PR3 baseline + 45 new WU4 examples).
+
+**Rubocop**: PASS — 117 files inspected, 0 offenses.
+```text
+$ bundle exec rubocop
+Inspecting 117 files
+.....................................................................................................................
+117 files inspected, no offenses detected
+```
+Matches apply-progress's claimed figure exactly.
+
+## Scope Discipline — confirmed matching the claim
+
+`git diff --stat ed58326..HEAD`:
+```text
+ .codegraph/.gitignore                 |   5 +
+ app/assets/stylesheets/board_view.css |  50 ++++++-
+ app/controllers/boards_controller.rb  |  95 ++++++++++--
+ app/controllers/columns_controller.rb |  97 ++++++++++---
+ app/controllers/tasks_controller.rb   |  32 ++++--
+ app/views/boards/_board.html.erb      |  28 +++--
+ app/views/columns/_column.html.erb    |  24 +++--
+ app/views/tasks/_task.html.erb        |  30 ++++-
+ config/routes.rb                      |  10 +-
+ openspec/changes/boards-core/tasks.md |  46 +++++---
+ spec/requests/boards_spec.rb          | 184 +++++++++++++++++++++++
+ spec/requests/columns_spec.rb         | 168 ++++++++++++++++++++
+ spec/requests/tasks_spec.rb           |  58 ++++++++
+ spec/system/boards_crud_spec.rb       | 187 +++++++++++++++++++++++
+ 14 files changed, 941 insertions(+), 73 deletions(-)
+```
+Matches apply-progress's accounting (13 tracked files + the trivial `.codegraph/.gitignore` hygiene add it separately disclosed). Confirmed `git diff --stat ed58326..HEAD -- app/javascript/controllers/` **and** `app/models/concerns/positionable.rb` **and** `app/controllers/concerns/position_retryable.rb` are all **empty output** — zero new/modified Stimulus controllers, and `Positionable`/`PositionRetryable` are genuinely untouched by this PR. Scope discipline holds.
+
+## Contents-Aware Delete Copy — semantics verified by reading the controller code directly, not trusted from passing tests
+
+Per instructions, read `BoardsController#board_delete_copy` and `ColumnsController#column_delete_copy` directly rather than inferring correctness from green specs:
+
+```ruby
+# boards_controller.rb
+def board_delete_copy
+  task_count = current_user.tasks.where(board_id: @board.id).count
+  ...
+end
+
+# columns_controller.rb
+def column_delete_copy
+  task_count = @column.tasks.count
+  ...
+end
+```
+
+- **Board's count is genuinely TASKS summed across ALL its Columns, not column count.** `current_user.tasks.where(board_id: @board.id)` queries the `tasks` table directly (Task carries a denormalized `board_id`, backfilled from `column.board` since PR1) with a single aggregate `COUNT` — this is architecturally incapable of returning a column count, since `Column` is never touched in this query at all. Confirmed against the exact spec scenario (`spec/requests/boards_spec.rb` "when the board has 2 columns containing 3 and 2 tasks respectively" → asserts the literal string "...sus 5 tareas...", i.e. 3+2, not "2" which a column-count bug would have produced) and separately against a real headless-browser system-spec assertion (`spec/system/boards_crud_spec.rb` "shows the cascade copy with the TOTAL task count summed across columns"). Both pass against the fresh 402/402 run.
+- **Column's count is its own direct task count** (`@column.tasks.count`, a single query, no denormalization needed since `Column has_many :tasks` directly) — confirmed against `spec/requests/columns_spec.rb` "when the column has 4 tasks".
+- **Task's `confirm_delete` is unchanged from WU3** — always the plain leaf copy (`PLAIN_DELETE_COPY`), since a Task has no children. No code change was needed or made.
+- **N+1 safety**: Board's aggregate query avoids the N+1 a naive `@board.columns.sum { |c| c.tasks.count }` would cause (one query per column) — confirmed by reading the query shape directly (single `WHERE board_id = ?` aggregate, no per-column loop).
+
+**Conclusion: the exact semantic requested is confirmed correct by direct source inspection — Board's count is genuinely N tasks summed across all columns (verified architecturally impossible to be a column count, not merely happens to match in the tested scenario), Column's count is its own task count.**
+
+## Task Rename vs. Modal Save Discrimination — verified airtight for real traffic, one confirmed (non-blocking) edge case for crafted requests
+
+Read `TasksController#update`/`#task_detail_dialog_close_stream`/`#move_to_selected_column` directly, and independently confirmed Rails' `params.expect` semantics via a live `bin/rails runner` check (not assumed):
+
+```text
+no column_id key at all:           key?(:column_id)=false  value=nil
+column_id present but blank string: key?(:column_id)=true   value=""
+column_id present but nil:          key?(:column_id)=true   value=nil
+```
+
+- **The discrimination signal is `task_update_params.key?(:column_id)`**, which genuinely distinguishes "was this key submitted at all" from "was it blank" — confirmed live, not assumed from Rails documentation.
+- **View-level confirmation, read directly**: the card's inline rename form (`app/views/tasks/_task.html.erb` → `folders/_inline_form` with `field_name: 'task[name]'`) renders exactly one `text_field_tag` for `task[name]` — no hidden `column_id` field anywhere in that partial (confirmed by reading `app/views/folders/_inline_form.html.erb`, which is fully generic/record-agnostic and only emits the one field it's given). The modal Save form (`app/views/tasks/show.html.erb`) always renders `f.select :column_id, @task.board.columns.map {...}` — an HTML `<select>` always submits a value on form submission (never omits the key), and `@task.board.columns` is never empty (every Board is seeded with 3 columns on creation, PR1). So for every real request the actual app UI can produce, the discrimination is exact and non-overlapping.
+- **Move-guard side confirmed safe regardless of key presence**: `move_to_selected_column` checks `task_update_params[:column_id].blank?` FIRST and returns early — both the "key absent" and "key present but blank/nil" cases evaluate `blank?` as `true`, so neither can ever reach `@task.board.columns.find(...)`. A blank/absent `column_id` can never trigger an unintended column move, confirmed by reading the guard clause directly.
+- **Confirmed via a real request spec** (`spec/requests/tasks_spec.rb` "PATCH /tasks/:id via context-menu Renombrar") that the actual rename payload (`{ task: { name: 'Revisar PR (v2)' } }`, no `column_id` key) produces a response **without** `target="task-detail-dialog"` — genuinely distinct from the modal Save path, not merely asserted.
+- **Live-tested edge case (crafted request, not reachable via the app's own UI)**: wrote and ran a throwaway request spec (not committed) sending `{ task: { name: 'Crafted', column_id: '' } }` — a payload shape the real UI never produces (the rename form has no `column_id` field at all; the modal's `<select>` never submits a blank value). Result: the task's name updates correctly, the task's `column_id` is genuinely unchanged (move-guard correctly no-ops on the blank value), but the response **does** include `target="task-detail-dialog"` — i.e., a crafted request with an explicit-but-blank `column_id` key is classified as the modal-Save path by the `key?` check and triggers an unconditional close-dialog stream targeting a frame that was never open. This is a confirmed, real edge case, not hypothetical.
+
+**Severity assessment**: **SUGGESTION, not WARNING/CRITICAL.** No data-integrity or authorization impact (the move-guard's independent `blank?` check keeps the column reassignment side fully safe regardless of this discrimination signal); at worst, an out-of-band `turbo_stream.update('task-detail-dialog', '')` is sent for a frame that isn't rendered on the page in the card-rename context, which Turbo Streams handle as a silent no-op (updating a target id absent from the current DOM does nothing, does not error). The payload required to trigger it cannot be produced by clicking through the actual UI. Worth a `.present?` check instead of `.key?` (or a one-line comment) for full airtightness, but non-blocking.
+
+## Frame-Scoped Write-Failure Handling — new Board/Column actions confirmed using the FIXED mechanism, not the old broken redirect-based one
+
+This was the highest-priority check per instructions, given PR3's history of a real bug here (redirect-based write-failure handling silently discarding frame-scoped writes). Verified directly, not trusted from apply-progress's claim:
+
+- **Both `BoardsController` and `ColumnsController` override `render_write_failure_in_frame`** (not left at `WriteFailureHandling`'s default redirect-based fallback), each re-rendering `delete_confirmations/dialog` with `status: :unprocessable_content` and a `write_failed: true` local — structurally identical to `TasksController`'s already-fixed pattern and `FoldersController`/`NotesController`'s PR3 post-fix pattern. Read directly in both controllers, not inferred.
+- **The branch condition itself (`turbo_frame_request?` in `WriteFailureHandling#handle_write_failure`) is the same shared, already-fixed method from PR3's post-fix pass** — confirmed via `git diff ed58326..HEAD -- app/controllers/concerns/write_failure_handling.rb` → **empty output**, i.e. WU4 did not need to touch this file at all; it correctly inherited the fix by branching off WU3's post-fix tip, exactly as the PR3 verify report recommended.
+- **Confirmed via real request specs simulating the `Turbo-Frame` header** (not just source reading) for BOTH new resources:
+  - `spec/requests/boards_spec.rb` "re-renders the delete-dialog frame in place with a non-2xx status when frame-scoped, instead of redirecting" — asserts `:unprocessable_content`, `not_to be_redirect`, body includes `turbo-frame id="delete-dialog"`, and `Board.exists?(board.id)` is still `true` (write genuinely rolled back, frame genuinely re-rendered in place). Ran green in the fresh 402/402 suite.
+  - `spec/requests/columns_spec.rb` — identical shape, identical assertions, for `Column`.
+- **Confirmed the non-frame-scoped fallback (Board/Column rename, which is NOT frame-wrapped, mirroring Folder/Note rename) is untouched and still correctly redirects**: `spec/requests/boards_spec.rb`/`columns_spec.rb` "redirects with an alert and logs when board/column rename fails at the DB level" — both assert `redirect_to(root_path)`/`redirect_to(board_path(board))`, both green.
+
+**Conclusion: the new Board/Column frame-scoped delete-confirmation actions correctly and provably use the PR3-fixed `turbo_frame_request?` mechanism — inherited for free by branching off the post-fix WU3 tip, requiring zero changes to `WriteFailureHandling` itself. No regression to the old broken redirect-based path for any frame-scoped action in this PR.**
+
+## Cross-User Authorization Sweep — verified with one real, non-blocking gap found
+
+- **Code-level: confirmed zero raw `Model.find` anywhere.** `rg -n "Board\.find|Column\.find|Task\.find" app/controllers/` → **no output**. Every lookup across all 3 controllers goes through `current_user.boards`/`.columns`/`.tasks`, confirmed by reading each `before_action` (`set_board`, `set_board_with_children`, `set_column`, `set_column_with_tasks`, `set_task`) directly.
+- **The specific WU3 coverage gap this PR claims to have closed**: apply-progress states task 4.11 "closed a WU3 coverage gap (`PATCH /tasks/:id` cross-user was never directly tested, only `show`/`destroy` were)". Confirmed genuine: `spec/requests/tasks_spec.rb`'s "PATCH /tasks/:id for another user's task" describe block (lines 170–179) is new in this PR's diff (`git diff ed58326..HEAD -- spec/requests/tasks_spec.rb` shows it as an added hunk), and it did pass immediately on the first RED→GREEN write (not a fix cycle) — consistent with the claim that `set_task`'s scoping was already correct, only untested at this specific action.
+- **Test-level: a real, newly-confirmed gap exists for `GET /tasks/:id/confirm_delete`.** Board and Column both carry a dedicated cross-user test for their `confirm_delete` action (`spec/requests/boards_spec.rb` "returns 404 viewing another user's delete confirmation"; `spec/requests/columns_spec.rb` "returns 404 viewing another user's column delete confirmation"), but **no equivalent test exists for Task's `confirm_delete`** (`rg -n "confirm_delete_task_path" spec/requests/tasks_spec.rb` → only 1 hit, the same-user "renders the plain...copy" test; zero cross-user hits). This contradicts apply-progress's task 4.11 description, which claims cross-user coverage "for all three resources" across "update/destroy/confirm_delete".
+  - **Risk assessment: low, code is safe.** `TasksController`'s `before_action :set_task, only: %i[show update destroy confirm_delete]` runs the exact same `current_user.tasks.find` scoping for `confirm_delete` as it does for `show` — and `show`'s cross-user 404 IS tested (`spec/requests/tasks_spec.rb:153`, pre-existing from WU3). Since `confirm_delete` shares the identical before_action/scoping expression with an already-tested sibling action (not a separately-implemented lookup), the actual production code is provably safe by construction, not merely by inference — but the specific action is untested, which is a genuine gap relative to apply-progress's claim and relative to the Board/Column parity this PR was supposed to establish.
+
+## Board/Column/Task Rename via Context Menu — confirmed genuinely distinct code paths where needed, correctly shared where safe
+
+- `BoardsController#update` / `ColumnsController#update` are dedicated, standalone actions — no shared/reused logic with any other flow, confirmed by direct reading.
+- `TasksController#update` is deliberately the SAME action serving both the modal Save and the card rename (see discrimination analysis above) — this was a genuine, disclosed design decision (not a pre-specified design.md item), and it is correctly NOT gated on `turbo_frame_request?`/`Turbo-Frame` header (apply-progress discloses this was a rejected earlier candidate, since none of WU3's existing modal-Save specs simulate that header and gating on it would have broken 351+ passing regression tests) — confirmed the actual signal used (`column_id` key presence) is backward-compatible with every pre-existing modal-Save request spec, all of which explicitly include `column_id` in their params (verified via `rg -n "column_id:" spec/requests/tasks_spec.rb`, every modal-Save-shaped test includes it).
+
+## Cascade Delete — verified via real DB-count assertions, not mocked
+
+- `spec/requests/boards_spec.rb` "cascades: destroys the board, its columns, and their tasks": `expect { delete board_path(board) }.to change(Board, :count).by(-1).and change(Column, :count).by(-3).and change(Task, :count).by(-6)` — a genuine multi-model DB-count assertion (3 columns × 2 tasks each, seeded via `create_list`), not a mock/stub. Ran green in the fresh suite.
+- `spec/requests/columns_spec.rb` "cascades: destroys the column and its tasks": `change(Column, :count).by(-1).and change(Task, :count).by(-2)`, plus a sibling test confirming the board and its OTHER columns/tasks are untouched (`board.columns.count` still `2`) — a genuine partial-cascade-scope check, not just "something got deleted".
+- Both cascades are enforced purely at the model layer (`Board has_many :columns, dependent: :destroy` / `Column has_many :tasks, dependent: :destroy`, both unmodified since PR1, confirmed via the earlier empty diff on `app/models/concerns/positionable.rb`/model files not appearing in this PR's diff stat) — no controller-level cascade code exists, matching the design. `set_board_with_children`/`set_column_with_tasks` eager-load before the cascade purely to keep Bullet N+1-clean, not to implement the cascade itself — confirmed by reading both methods directly.
+- **Cancel leaves data untouched**: confirmed via both a request-spec-level "confirm request never sent" check (`get confirm_delete_board_path(board)` does not change `Board.count`) and a real headless-Chrome system-spec scenario (`spec/system/boards_crud_spec.rb` "leaves the column and its tasks untouched when the dialog is cancelled" — opens the dialog, clicks Cancelar, asserts `Column.exists?`/`Task.exists?` both still `true`).
+
+## Hover-Target DOM Bug Fix — verified structurally sound, real hover-then-click interaction confirmed
+
+- **CSS fix confirmed correctly scoped**: `app/assets/stylesheets/board_view.css` — `.column__header:hover .column__actions, .column__header:focus-within .column__actions { opacity: 1; }` (lines 77–80) is scoped to `.column__header` (a small, header-sized element), not `.column` (the tall, full-height card that also contains the task list) — confirmed by reading the CSS directly, matching the bug description exactly (hovering the wide/tall `.column` card's center previously landed over the task-list area, never the narrower header).
+- **The system spec genuinely exercises real hover-then-click, not a workaround that bypasses the hover interaction**: `spec/system/boards_crud_spec.rb`'s `open_context_menu(row)` helper calls `row.hover` (a real Capybara/Selenium mouse-move simulation against whatever element is passed in) followed by `row.find('.context-menu__trigger').click`. For Column-scoped tests, the caller explicitly narrows the target to the header first (`header = column.find('.column__header'); open_context_menu(header)`) — this is hovering the CORRECT, narrower element per the CSS fix, not skipping the hover step or clicking a non-hover-gated trigger directly. Board and Task rows don't need this narrowing since their hoverable containers are already header/row-sized (not tall multi-child cards), confirmed by reading `_board.html.erb`/`_task.html.erb`'s structure (both wrap the context-menu trigger directly inside the same element the hover CSS rule targets).
+- **Confirmed the driver is real, not `:rack_test`**: `driven_by(:selenium_chrome_headless)` at the top of the spec file — genuine browser hover/CSS pseudo-class evaluation, not a headless request-only driver that would trivially "pass" without exercising `:hover` at all.
+- **All 3 example groups in the "rename via context menu" describe block passed in the fresh 402/402 run** (board, column, task), including the specific regression this fix targets.
+
+## `PositionRetryable`/`Positionable` Scope Discipline — confirmed untouched
+
+`git diff --stat ed58326..HEAD -- app/models/concerns/positionable.rb app/controllers/concerns/position_retryable.rb` → **empty output**, confirmed live. No position-affecting logic exists anywhere in this PR's rename/delete code — `update` actions never touch `position` (confirmed by reading `BoardsController#update`/`ColumnsController#update`, both call `.update!(name-only params)`), and `destroy` actions never reassign positions of sibling records. Scope discipline holds.
+
+## Issues
+
+### CRITICAL
+None.
+
+### WARNING
+1. **Documentation drift: `tasks.md`'s Phase 4 header (and `apply-progress`) both still claim PR4 is "based on PR2 tip `4790666`" (sibling of WU3), but this is factually stale.** `git merge-base sdd/boards-core-03-task-detail HEAD` conclusively confirms PR4 is actually based on `sdd/boards-core-03-task-detail`'s post-fix tip `ed58326` — the linear-chain base the PR3 post-fix verify report explicitly recommended (specifically so Board/Column delete confirmations would inherit the frame-scoped `WriteFailureHandling` fix "for free," which they did — confirmed above) and explicitly flagged as a to-do: *"`tasks.md`'s merge-order note should be updated to reflect this during WU4's apply phase."* That update was never made — `tasks.md:78-79` still reads "based on PR2 tip `4790666` ... (sibling of WU3, not stacked on it)". Functionally harmless (the actual code correctly inherited the fix, verified above via the empty `write_failure_handling.rb` diff), but the written record misrepresents the real dependency chain and should be corrected before archive so the chain's history is accurate.
+2. **Untested cross-user coverage gap: `GET /tasks/:id/confirm_delete` has no dedicated cross-user 404 test**, unlike its Board/Column siblings which both do. `apply-progress` claims task 4.11 covers cross-user 404s "on update/destroy/confirm_delete for all three resources" — true for Board and Column, not fully true for Task (only `show`/`update`/`destroy` have dedicated cross-user tests; `confirm_delete` does not). The production code is confirmed safe by construction (the `set_task` before_action applies the identical `current_user.tasks.find` scoping to `confirm_delete` as it does to the already cross-user-tested `show` action — verified by reading the before_action's `only:` list directly), so this is a coverage-completeness/claim-accuracy gap, not a live vulnerability. Recommend a one-line follow-up test before archive for full three-resource parity.
+
+### SUGGESTION
+1. **Confirmed (live-tested) edge case in the task-rename/modal-Save discrimination**: a crafted `PATCH /tasks/:id` request with `task[column_id]` present but blank (e.g. `column_id: ''`) — a payload shape the real app UI can never produce (the card-rename form has no `column_id` field at all; the modal's `<select>` never submits a blank value since every board always has ≥1 seeded column) — is classified by `task_update_params.key?(:column_id)` as the modal-Save path and triggers an unconditional `turbo_stream.update('task-detail-dialog', '')`, even when no such dialog was open. No functional or security impact: the independent `move_to_selected_column`'s `.blank?` check keeps the actual column-reassignment fully safe regardless (verified live: the task's `column_id` did not change), and a Turbo Stream `update` targeting a frame id absent from the current DOM is a silent no-op. Non-blocking; a `.present?` check instead of `.key?` (or a one-line code comment) would make the discrimination airtight against hand-crafted requests too, not just real UI traffic.
+
+## Verdict
+
+**PASS.** 14/14 Phase 4 tasks complete and genuinely implemented, confirmed against real code, not merely the checkbox state. 402/402 tests green on independent fresh execution (357 PR3 baseline + 45 new, including every pre-existing PR1–PR3 regression spec), Rubocop clean (117 files, 0 offenses), both re-run live rather than trusted from the apply report.
+
+The contents-aware delete copy's exact semantic was verified by reading the controller code directly, not inferred from passing tests: Board's cascade count (`current_user.tasks.where(board_id: @board.id).count`) is architecturally a tasks-summed-across-all-columns aggregate, incapable of degrading into a column count; Column's count (`@column.tasks.count`) is its own direct task count. The Board/Column/Task rename-via-context-menu discrimination is genuinely distinct where it needs to be (Board/Column `update` are standalone actions) and correctly, deliberately shared where safe (Task's `update` serves both the modal Save and the card rename, discriminated by `column_id` key presence) — confirmed airtight for every payload shape the real UI can produce, with one confirmed-but-harmless edge case for hand-crafted requests (SUGGESTION #1). The highest-priority check per instructions — frame-scoped write-failure handling on the NEW Board/Column delete-confirmation actions — is confirmed to genuinely and provably use the PR3-fixed `turbo_frame_request?` mechanism, inherited for free (zero diff on `write_failure_handling.rb`) by correctly branching off WU3's post-fix tip rather than the stale PR2 sibling point; both the frame-scoped in-place re-render and the untouched non-frame-scoped redirect fallback are proven via real request specs simulating the `Turbo-Frame` header. Cross-user authorization is enforced with zero raw `Model.find` calls anywhere in the 3 controllers (grep-confirmed), and the specific WU3 gap this PR claims to close (`PATCH /tasks/:id` cross-user) is genuinely closed — but a real, parallel gap was found and is not disclosed anywhere in apply-progress: `GET /tasks/:id/confirm_delete` lacks the cross-user test its Board/Column siblings both have (WARNING #2; code itself is safe, verified by construction). Cascade delete is proven via real multi-model DB-count assertions (`change(Board, :count).by(-1).and change(Column, :count).by(-3).and change(Task, :count).by(-6)`), not mocked. The self-reported hover-target DOM bug fix is structurally sound (CSS scoped to `.column__header`, not the tall `.column` card) and the system spec genuinely exercises a real hover-then-click interaction via `driven_by(:selenium_chrome_headless)`, not a workaround. `PositionRetryable`/`Positionable` are confirmed completely untouched by this PR (empty diff), consistent with WU4's rename/delete-only scope.
+
+Two non-blocking WARNINGs were found: a stale "based on PR2" claim in `tasks.md`/`apply-progress` that should say "based on WU3's post-fix tip `ed58326`" (functionally harmless — the fix WAS correctly inherited — but the written dependency-chain record is wrong and was explicitly flagged as a WU4 to-do that got missed), and an untested (but code-safe) cross-user gap on Task's `confirm_delete`. Neither blocks archive on its own, but both should be closed (a docs fix + one follow-up test) before or as part of archiving this change, since this is the final PR in the chain and both gaps are cheap to close now versus after archive.
+
+**PR4 (WU4 boards-crud) is safe to consider closed, with two non-blocking follow-ups recommended (tasks.md dependency-chain doc correction; one cross-user `confirm_delete` test for Task) before final archive. This completes all 4 PRs of the `boards-core` change (47/47 tasks across WU1–WU4) — ready for `sdd-archive` once the two follow-ups are addressed or explicitly waived by the user.**
