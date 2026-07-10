@@ -162,4 +162,188 @@ RSpec.describe 'Boards', type: :request do
       expect(Log).to have_received(:warn)
     end
   end
+
+  # WU4 boards-crud (spec: boards-crud "Rename via Context Menu"). Covers
+  # task 4.1 — the same inline-input pattern used by Folder/Note rename.
+  describe 'PATCH /boards/:id (spec: boards-crud "Renaming a board via context menu")' do
+    let!(:board) { create(:board, user: user, name: 'Sprint 12') }
+
+    it "updates the board's name" do
+      patch board_path(board), params: { board: { name: 'Sprint 13' } }
+
+      expect(board.reload.name).to eq('Sprint 13')
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('Sprint 13')
+    end
+
+    it 'falls back to "Tablero sin título" when renamed with an empty name (before_validation fires on update too)' do
+      patch board_path(board), params: { board: { name: '' } }
+
+      expect(board.reload.name).to eq('Tablero sin título')
+    end
+
+    it 'renders the inline-edit-controlled row markup (mirrors Folder/Note/Column rename)' do
+      patch board_path(board), params: { board: { name: 'Sprint 13' } }
+
+      expect(response.body).to include('data-controller="inline-edit"')
+    end
+  end
+
+  # WU4 boards-crud (spec: boards-crud "Contents-aware delete confirmation
+  # copy"). Covers task 4.7 — a Board's cascade count is TASKS summed across
+  # ALL its Columns (not column count), per spec.md's explicit confirmation
+  # against design-brief.md §8.
+  describe 'GET /boards/:id/confirm_delete (spec: boards-crud "Contents-aware delete confirmation copy")' do
+    context 'when the board has no columns' do
+      let!(:board) { create(:board, user: user, name: 'Vacío') }
+
+      before { board.columns.destroy_all }
+
+      it 'renders the plain leaf-item copy' do
+        get confirm_delete_board_path(board)
+
+        expect(response.body).to include('Esta acción no se puede deshacer.')
+      end
+
+      it 'wraps the dialog in the delete-dialog turbo frame' do
+        get confirm_delete_board_path(board)
+
+        expect(response.body).to include('turbo-frame id="delete-dialog"')
+      end
+    end
+
+    context 'when the board has columns but no tasks' do
+      let!(:board) { create(:board, user: user, name: 'Sprint 12') }
+
+      it 'renders the plain leaf-item copy (0 tasks summed across columns)' do
+        get confirm_delete_board_path(board)
+
+        expect(response.body).to include('Esta acción no se puede deshacer.')
+      end
+    end
+
+    context 'when the board has 2 columns containing 3 and 2 tasks respectively' do
+      let!(:board) { create(:board, user: user, name: 'Sprint 12') }
+
+      before do
+        to_do = board.columns.find_by(name: 'To Do')
+        in_progress = board.columns.find_by(name: 'In Progress')
+        create_list(:task, 3, column: to_do)
+        create_list(:task, 2, column: in_progress)
+      end
+
+      it 'renders the cascade copy with the TOTAL task count summed across columns, not the column count' do
+        get confirm_delete_board_path(board)
+
+        expect(response.body).to include('Esta acción también eliminará sus 5 tareas. No se puede deshacer.')
+      end
+    end
+  end
+
+  # WU4 boards-crud (spec: boards-crud "Confirmed delete cascades
+  # correctly"). Covers task 4.9 — cascade is enforced by `dependent:
+  # :destroy` at the model layer (PR1); no controller-level cascade code.
+  describe 'DELETE /boards/:id (spec: boards-crud "Confirming board deletion removes its columns and tasks")' do
+    let!(:board) { create(:board, user: user, name: 'Sprint 12') }
+
+    before do
+      board.columns.each { |column| create_list(:task, 2, column: column) }
+    end
+
+    it 'cascades: destroys the board, its columns, and their tasks' do
+      expect do
+        delete board_path(board)
+      end.to change(Board, :count).by(-1)
+                                  .and change(Column, :count).by(-3)
+                                                             .and change(Task, :count).by(-6)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="remove"')
+    end
+  end
+
+  describe 'cancelling the delete dialog (spec: boards-crud "Cancelling the dialog leaves data untouched")' do
+    let!(:board) { create(:board, user: user, name: 'Sprint 12') }
+
+    it 'leaves the board and its columns/tasks untouched when the confirm request is never sent' do
+      expect { get confirm_delete_board_path(board) }.not_to change(Board, :count)
+      expect(Board.exists?(board.id)).to be(true)
+    end
+  end
+
+  describe 'error handling on write failures for board rename/delete' do
+    let!(:board) { create(:board, user: user, name: 'Sprint 12') }
+
+    it 'redirects with an alert and logs when board rename fails at the DB level' do
+      allow_any_instance_of(Board).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      patch board_path(board), params: { board: { name: 'Sprint 13' } }
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects with an alert and logs when board deletion fails at the DB level' do
+      Bullet.raise = false
+      allow_any_instance_of(Board).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete board_path(board)
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+      expect(Board.exists?(board.id)).to be(true)
+    ensure
+      Bullet.raise = true
+    end
+
+    it 're-renders the delete-dialog frame in place with a non-2xx status when frame-scoped, instead of redirecting' do
+      Bullet.raise = false
+      allow_any_instance_of(Board).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete board_path(board), headers: { 'Turbo-Frame' => 'delete-dialog' }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).not_to be_redirect
+      expect(response.body).to include('turbo-frame id="delete-dialog"')
+      expect(Board.exists?(board.id)).to be(true)
+    ensure
+      Bullet.raise = true
+    end
+  end
+
+  # WU4 boards-crud cross-user authorization sweep (spec: boards-data-model
+  # "User-scoped data access"). `show` is already covered above; this covers
+  # the new update/destroy/confirm_delete actions (task 4.11).
+  describe 'cross-user authorization for boards-crud actions' do
+    let!(:other_board) { create(:board, name: 'Ajeno') }
+
+    it "returns 404 renaming another user's board" do
+      patch board_path(other_board), params: { board: { name: 'Hijacked' } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_board.reload.name).not_to eq('Hijacked')
+    end
+
+    it "returns 404 viewing another user's delete confirmation" do
+      get confirm_delete_board_path(other_board)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns 404 destroying another user's board, and does not destroy it" do
+      expect do
+        delete board_path(other_board)
+      end.not_to change(Board, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end
