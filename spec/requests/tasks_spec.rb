@@ -134,7 +134,7 @@ RSpec.describe 'Tasks', type: :request do
       option_names = select_node.css('option').map(&:text)
       selected_value = select_node.at_css('option[selected]')&.[]('value')
 
-      expect(option_names).to eq(%w[To\ Do In\ Progress Done])
+      expect(option_names).to eq(['To Do', 'In Progress', 'Done'])
       expect(selected_value).to eq(column.id.to_s)
     end
 
@@ -144,7 +144,7 @@ RSpec.describe 'Tasks', type: :request do
       get task_path(task)
 
       doc = response.parsed_body
-      option_values = doc.at_css('select[name="task[column_id]"]').css('option').map { |o| o['value'] }
+      option_values = doc.at_css('select[name="task[column_id]"]').css('option').pluck('value')
 
       expect(option_values).not_to include(*other_board.columns.pluck(:id).map(&:to_s))
     end
@@ -181,7 +181,8 @@ RSpec.describe 'Tasks', type: :request do
       first_sibling = create(:task, column: column, name: 'Older sibling')
       task.update!(position: 5)
 
-      patch task_path(task), params: { task: { name: task.name, description: 'Solo cambio la descripción', column_id: column.id } }
+      patch task_path(task),
+            params: { task: { name: task.name, description: 'Solo cambio la descripción', column_id: column.id } }
 
       expect(task.reload.position).to eq(5)
       expect(first_sibling.reload.position).not_to eq(task.reload.position)
@@ -190,7 +191,8 @@ RSpec.describe 'Tasks', type: :request do
     it 'moves the task to the selected column, re-appended at the end (position = nil re-append)' do
       create_list(:task, 2, column: in_progress)
 
-      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: in_progress.id } }
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: in_progress.id } }
 
       task.reload
       expect(task.column_id).to eq(in_progress.id)
@@ -198,11 +200,12 @@ RSpec.describe 'Tasks', type: :request do
     end
 
     it 'replaces the task card via turbo_stream and closes the dialog frame' do
-      patch task_path(task), params: { task: { name: 'Revisar PR (v2)', description: task.description, column_id: column.id } }
+      patch task_path(task),
+            params: { task: { name: 'Revisar PR (v2)', description: task.description, column_id: column.id } }
 
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
       expect(response.body).to include('Revisar PR (v2)')
-      expect(response.body).to include("target=\"task-detail-dialog\"")
+      expect(response.body).to include('target="task-detail-dialog"')
     end
   end
 
@@ -215,14 +218,16 @@ RSpec.describe 'Tasks', type: :request do
     let!(:other_board) { create(:board, user: user, name: 'Otro tablero propio') }
     let!(:foreign_column) { other_board.columns.first }
 
-    it "returns 404 for a column_id belonging to a DIFFERENT board, even one the same user owns" do
-      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
+    it 'returns 404 for a column_id belonging to a DIFFERENT board, even one the same user owns' do
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
 
       expect(response).to have_http_status(:not_found)
     end
 
     it 'does not move the task to the foreign column' do
-      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
 
       expect(task.reload.column_id).to eq(column.id)
     end
@@ -230,7 +235,8 @@ RSpec.describe 'Tasks', type: :request do
     it 'logs the denied cross-board move attempt' do
       allow(Log).to receive(:warn)
 
-      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
 
       expect(Log).to have_received(:warn).with('record not found', message: anything, path: anything)
     end
@@ -262,8 +268,8 @@ RSpec.describe 'Tasks', type: :request do
         delete task_path(task)
 
         expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
-        expect(response.body).to include("target=\"delete-dialog\"")
-        expect(response.body).to include("target=\"task-detail-dialog\"")
+        expect(response.body).to include('target="delete-dialog"')
+        expect(response.body).to include('target="task-detail-dialog"')
       end
     end
 
