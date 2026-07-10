@@ -45,12 +45,20 @@ Rails.application.routes.draw do
   # nested under its Board (`POST /boards/:id/columns`); `create` for Tasks
   # is nested under its Column (`POST /columns/:id/tasks`) — both deep-nest
   # for create only, mirroring the folder/note nesting pattern above.
-  # `update`/`destroy`/`confirm_delete` for boards/columns/tasks, and
-  # `tasks#show` (the Task Detail modal), arrive in WU3/WU4.
+  # `update`/`destroy`/`confirm_delete` for boards/columns arrive in WU4.
   resources :boards, only: %i[show create] do
     resources :columns, only: [:create], shallow: true
   end
   resources :columns, only: [] do
     resources :tasks, only: [:create], shallow: true
+  end
+
+  # Task Detail modal (boards-core WU3, spec: task-detail). `show` loads the
+  # form into the `task-detail-dialog` Turbo Frame; `update` is the explicit
+  # Save (edit fields + Column move, design.md decision #4/#5); `destroy`
+  # follows the same member `confirm_delete` -> `DELETE` two-step as
+  # Folder/Note (design.md "reuses delete_confirmations/_dialog").
+  resources :tasks, only: %i[show update destroy] do
+    member { get :confirm_delete }
   end
 end

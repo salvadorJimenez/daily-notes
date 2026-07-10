@@ -1,6 +1,8 @@
 <%# Task card (spec: board-view "Task cards render in position order within
-    their column"). Name-only render at this stage — full detail (dialog
-    with description + Column select) is WU3's `tasks#show` modal. %>
+    their column"). The name links into `tasks#show` (WU3's Task Detail
+    modal, spec: task-detail "Task Detail modal opens pre-filled") —
+    `data-turbo-frame` targets the always-present `task-detail-dialog` frame
+    in the layout, so opening a card never navigates the whole page. %>
 <li id="<%= dom_id(task) %>" class="task-card">
-  <span class="task-card__name"><%= task.name %></span>
+  <%= link_to task.name, task_path(task), class: 'task-card__name', data: { turbo_frame: 'task-detail-dialog' } %>
 </li>

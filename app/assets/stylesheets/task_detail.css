@@ -1,0 +1,152 @@
+/*
+ * Task Detail modal (design-brief §5 Screen 4 "Task Detail", boards-core
+ * WU3, spec: task-detail). Native <dialog>, styled to match the app's
+ * existing modal treatment (`.delete-dialog` in notes_crud.css) — same
+ * surface/radius/shadow card look, new BEM-scoped classes since this is a
+ * form, not a confirmation.
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as board_view.css/notes_crud.css — no manifest edit needed.
+ */
+
+.task-detail-dialog {
+  width: 100%;
+  max-width: 480px;
+  padding: 24px;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+
+.task-detail-dialog::backdrop {
+  background-color: rgb(0 0 0 / 40%);
+}
+
+.task-detail-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 16px;
+}
+
+.task-detail-dialog__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.task-detail-dialog__close {
+  padding: 0;
+  color: var(--color-tertiary);
+  font-size: 1.25rem;
+  line-height: 1;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.task-detail-dialog__close:hover {
+  color: var(--color-text);
+}
+
+.task-detail-dialog__error {
+  margin: -8px 0 16px;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.task-detail-dialog__error[hidden] {
+  display: none;
+}
+
+.task-detail-form__field {
+  margin: 0 0 16px;
+}
+
+.task-detail-form__label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.task-detail-form__input,
+.task-detail-form__textarea,
+.task-detail-form__select {
+  width: 100%;
+  padding: 8px 10px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.task-detail-form__textarea {
+  resize: vertical;
+}
+
+.task-detail-form__input:focus,
+.task-detail-form__textarea:focus,
+.task-detail-form__select:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.task-detail-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.task-detail-dialog__delete {
+  color: var(--color-error);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.task-detail-dialog__delete:hover {
+  text-decoration: underline;
+}
+
+.task-detail-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.task-detail-dialog__cancel {
+  padding: 8px 16px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.task-detail-dialog__cancel:hover {
+  background-color: var(--color-inset);
+}
+
+.task-detail-dialog__save {
+  padding: 8px 16px;
+  color: var(--color-on-accent);
+  font-size: 0.875rem;
+  background-color: var(--color-accent);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.task-detail-dialog__save:hover {
+  background-color: var(--color-accent-hover);
+}

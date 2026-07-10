@@ -1,14 +1,20 @@
 # frozen_string_literal: true
 
-# Task CRUD (boards-core WU2, spec: board-view "Inline quick-add for task
-# cards per column"). `create` is the name-only fast path — no
-# `description`, no modal (the full Task Detail modal is WU3's
-# `tasks#show`). `Task#default_name` (before_validation) defaults a
-# blank/missing name to "Sin título" before the presence check ever runs —
-# so `save!` (via `PositionRetryable#save_with_position_retry!`) is used
-# directly (mirrors ColumnsController), with the build+retry split letting a
-# concurrent `RecordNotUnique` on `(column_id, position)` retry once instead
-# of losing the write — see `PositionRetryable`. `position` is assigned by
+# Task CRUD (boards-core WU2 create + WU3 task-detail, spec: board-view
+# "Inline quick-add for task cards per column", task-detail). `create` is
+# the name-only fast path — no `description`, no modal. `show`/`update`/
+# `destroy`/`confirm_delete` are WU3's Task Detail modal: `show` loads the
+# edit form into the `task-detail-dialog` Turbo Frame (reuses
+# `dialog_controller.js`, zero new Stimulus controllers — design.md
+# decision #5); `update` is the explicit Save (name/description edit +
+# Column move); `confirm_delete`/`destroy` reuse the same
+# `delete_confirmations/_dialog` two-step as Folder/Note. `Task#default_name`
+# (before_validation) defaults a blank/missing name to "Sin título" before
+# the presence check ever runs — so `save!` (via
+# `PositionRetryable#save_with_position_retry!`) is used directly (mirrors
+# ColumnsController), with the build+retry split letting a concurrent
+# `RecordNotUnique` on `(column_id, position)` retry once instead of losing
+# the write — see `PositionRetryable`. `position` is assigned by
 # `Positionable` (append-only, max + 1), not computed here. DB-level write
 # failures are still handled by `WriteFailureHandling`, redirecting back to
 # the owning board (not `root_path`) so a failure doesn't bounce the user
@@ -16,8 +22,16 @@
 class TasksController < ApplicationController
   include WriteFailureHandling
   include PositionRetryable
+  include DeleteConfirmable
 
   before_action :set_column, only: [:create]
+  before_action :set_task, only: %i[show]
+
+  # spec: task-detail "Task Detail modal opens pre-filled", "Column field
+  # lists the board's own columns" — `@task.board.columns` (already ordered
+  # by `position`, see `Board#columns`) is read directly in the view; no
+  # ivar juggling needed beyond `@task` itself.
+  def show; end
 
   def create
     @task = @column.tasks.build(task_params)
@@ -37,12 +51,23 @@ class TasksController < ApplicationController
     @column = current_user.columns.find(params.expect(:column_id))
   end
 
+  # Scoped to `current_user.tasks` (denormalized `user_id`, boards-data-model)
+  # so opening/editing/deleting another user's task raises
+  # `ActiveRecord::RecordNotFound` (404), never leaking cross-user data.
+  def set_task
+    @task = current_user.tasks.find(params.expect(:id))
+  end
+
   # `:name` only — `description` stays blank, per the quick-add fast path.
   def task_params
     params.expect(task: [:name])
   end
 
+  # `@column` (set for `create`) is checked first: a `create` failure can
+  # leave `@task` built-but-unsaved with `board`/`user` not yet backfilled
+  # (those are assigned in `before_validation`, which a stubbed/raised
+  # `save!` never reaches), so `@task.board` alone would be `nil` there.
   def write_failure_redirect_path
-    board_path(@column.board)
+    board_path(@column&.board || @task.board)
   end
 end
