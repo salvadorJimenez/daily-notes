@@ -129,6 +129,15 @@ RSpec.describe 'Boards', type: :request do
 
       expect { get board_path(board) }.not_to raise_error
     end
+
+    it 'renders successfully when a board has been emptied of all its columns' do
+      board.columns.destroy_all
+
+      get board_path(board)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Agregar columna')
+    end
   end
 
   describe "GET /boards/:id for another user's board (spec: notes-data-model-style \"User-scoped data access\")" do

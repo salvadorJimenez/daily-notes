@@ -887,3 +887,113 @@ The contents-aware delete copy's exact semantic was verified by reading the cont
 Two non-blocking WARNINGs were found: a stale "based on PR2" claim in `tasks.md`/`apply-progress` that should say "based on WU3's post-fix tip `ed58326`" (functionally harmless — the fix WAS correctly inherited — but the written dependency-chain record is wrong and was explicitly flagged as a WU4 to-do that got missed), and an untested (but code-safe) cross-user gap on Task's `confirm_delete`. Neither blocks archive on its own, but both should be closed (a docs fix + one follow-up test) before or as part of archiving this change, since this is the final PR in the chain and both gaps are cheap to close now versus after archive.
 
 **PR4 (WU4 boards-crud) is safe to consider closed, with two non-blocking follow-ups recommended (tasks.md dependency-chain doc correction; one cross-user `confirm_delete` test for Task) before final archive. This completes all 4 PRs of the `boards-core` change (47/47 tasks across WU1–WU4) — ready for `sdd-archive` once the two follow-ups are addressed or explicitly waived by the user.**
+
+---
+
+# FULL-CHAIN FINAL VERIFY — boards-core (all 4 PRs, entire change)
+
+**Date**: 2026-07-10
+**Branch**: `sdd/boards-core-04-boards-crud` (tip)
+**HEAD confirmed via `git log`**: includes `593a02e`, `3872b0b`, `a12c362`, `1e0fb30`, `74fb10c`, `fcbcb57` (all present, in that history order, most-recent-first: `593a02e docs(sdd): record verify report for boards-core PR4 boards-crud (PASS)` sits atop `fcbcb57`).
+**Merge-base vs `main`**: `55e57232dcd73c59bb5340caa42669b745224ca8`, 54 commits ahead.
+
+This is the final gate before `sdd-archive`. Per instructions, PR1–PR4 are treated as already independently verified (not re-verified from scratch); this pass focuses on (1) confirming the PR4 fix-pass commits are genuine, (2) a fresh full-repo live test/lint run, (3) a full spec-vs-implementation cross-check across all 5 delta spec files looking for anything that fell through a PR boundary, (4) tasks.md completeness, (5) cross-cutting regression on shared concerns, (6) scope discipline on the cumulative diff.
+
+## 1. PR4 fix-pass commits — all confirmed genuine
+
+Read each commit's diff directly (not trusted from apply-progress claims):
+
+- **`3872b0b` test(tasks): cross-user 404 for `confirm_delete`** — adds `GET /tasks/:id/confirm_delete for another user's task`, asserting `:not_found` and that the response body excludes the other user's task name. Mirrors the existing Board/Column pattern exactly. Genuine.
+- **`a12c362` test(tasks): write-failure test for context-menu rename** — stubs `Task#save!`... actually `Task#save` via `allow_any_instance_of(Task).to receive(:save!)` raising `ActiveRecord::StatementInvalid`, asserts a **plain redirect** (`redirect_to(board_path(column.board))`, not `:unprocessable_content`), `flash[:alert]` present, `Log.warn` received. Correctly exercises the non-frame-scoped branch (no `Turbo-Frame` header sent), distinct from the frame-scoped modal-Save failure test that already existed. Genuine and correctly targeted — confirms this test would fail without the correct branch selection in `WriteFailureHandling#handle_write_failure` (the plain-rename path must NOT take the frame branch).
+- **`1e0fb30` test(boards-crud): system spec, Task delete-cancel** — real Capybara flow: opens context menu on a task card, clicks "Eliminar", asserts the `.delete-dialog` opens, clicks `.delete-dialog__cancel`, asserts the dialog closes and `Task.exists?(task.id)` is still `true`. This is the exact scenario spec.md's boards-crud "Cancelling the dialog leaves data untouched" describes (written specifically about a Task), previously only covered for Board/Column. Genuine, closes a real spec-scenario gap.
+- **`74fb10c` docs**: corrects tasks.md's Phase 4 header to say PR4 is based on PR3's post-fix tip `ed58326` (confirmed via `git merge-base sdd/boards-core-04-boards-crud sdd/boards-core-03-task-detail` == `ed58326`), not the stale "PR2 tip `4790666`" claim. Matches reality — verified the merge-base command directly.
+- **`fcbcb57` refactor: `DeleteConfirmable#cascade_delete_copy(count, noun)` extraction** — read the full diff. All 4 call sites converted:
+  - `BoardsController#board_delete_copy`: `cascade_delete_copy(task_count, 'tareas')` — was `return PLAIN_DELETE_COPY if task_count.zero?` + inline string. **Byte-identical output**: the extracted method does exactly `return PLAIN_DELETE_COPY if count.zero?; "Esta acción también eliminará sus #{count} #{noun}. No se puede deshacer."` — same string template, same zero-check, same `PLAIN_DELETE_COPY` constant reused.
+  - `ColumnsController#column_delete_copy`: same pattern, `cascade_delete_copy(task_count, 'tareas')`.
+  - `FoldersController#confirm_delete` and `FoldersController#render_write_failure_in_frame` (the "x2" call sites): both replaced their inline zero-check + string interpolation with `cascade_delete_copy(@folder.notes.count, 'notas')`. Same template, same noun placement, same output shape.
+  - Confirmed byte-identical at runtime, not just by inspection: the full suite (405/405, see below) includes the pre-existing exact-string assertions for all 4 call sites (Board/Column cascade-copy specs in `boards_spec.rb`/`columns_spec.rb`, Folder's in `folders_spec.rb`/existing write-failure specs) — **none of these assertions were modified by the refactor commit** (`git show --stat fcbcb57` touches zero spec files), and all still pass. This is the strongest possible evidence of byte-identical output: the same string-literal assertions, unmodified, still green after the extraction.
+
+## 2. Full suite live run — reconfirmed, matches claims exactly
+
+```
+bin/rspec            → 405 examples, 0 failures  (fix agent claimed 405/405 — MATCH)
+bundle exec rubocop  → 117 files inspected, no offenses detected  (fix agent claimed 117/0 — MATCH)
+```
+
+Both re-run live in this session, not trusted from apply-progress.
+
+## 3. Full-chain spec compliance — all 5 delta spec files read and cross-checked
+
+Read `boards-data-model/spec.md`, `board-view/spec.md`, `task-detail/spec.md`, `boards-crud/spec.md`, `app-shell/spec.md` (MODIFICATION delta) in full and mapped every requirement/scenario to a runtime-passing test.
+
+**boards-data-model** (7 requirements, PR1-owned, trusted per instructions as already independently verified — model specs for Board/Column/Task/Positionable/User all ran green in the fresh 405/405 run): compliant.
+
+**board-view** (6 requirements): 5 of 6 fully covered with passing tests —
+- Columns render left-to-right in position order: `boards_spec.rb` + `board_view_spec.rb` (system). Covered.
+- Column header shows name/count/overflow: `boards_spec.rb` "renders each column header with its task count badge". Covered.
+- Task cards render in position order: `boards_spec.rb` "renders task cards in position order within their column". Covered.
+- Add-column affordance appends: `boards_spec.rb` + `board_view_spec.rb` "appends a new column at the end of the row". Covered.
+- New board seeds 3 starter columns: `boards_spec.rb`/`board_view_spec.rb` "creates a board... seeded with 3 starter columns". Covered.
+- Inline quick-add for task cards: `tasks_spec.rb` "creates a name-only task with a blank description, appended at the end" + `board_view_spec.rb` system spec. Covered.
+- **GAP FOUND**: "A board can be emptied of all columns" (scenario: *GIVEN a Board with only its 3 seeded Columns, all empty of Tasks / WHEN the user deletes all 3 Columns / THEN the Board persists with 0 Columns and no error occurs*) has **no covering automated test anywhere in the suite** — confirmed via targeted search across `spec/requests/columns_spec.rb`, `spec/system/boards_crud_spec.rb`, `spec/system/board_view_spec.rb`, `spec/models/board_spec.rb`: zero tests delete all 3 seeded columns and assert the board still exists/renders with 0 columns. This is exactly the kind of cross-PR-boundary gap the instructions asked to hunt for (matching notes-core's note-title-inline-edit precedent) — the individual mechanics (single-column cascade delete, board with 0 columns rendering) are each tested in isolation, but the specific "empty it all the way to zero" scenario from spec.md was never assembled into one test across any of the 4 PRs.
+  - **Live-verified safe (not just theorized)**: ran a direct `bin/rails runner` check in a rolled-back transaction — created a board (3 seeded columns), called `board.columns.destroy_all`, confirmed `board.columns.count == 0` and `Board.exists?(board.id) == true` afterward, no exception raised. `app/views/boards/show.html.erb` has no minimum-column branch (`render partial: ..., collection: @board.columns` on an empty collection renders nothing, no error), and `Board` has no `validates :columns, presence: true` or similar. The code path is safe by construction, same class of finding as the already-fixed Task `confirm_delete` gap.
+  - Per the hard verification rule ("a spec scenario is compliant only when a covering test passed at runtime"), this is a genuine **CRITICAL** finding — not because the app is broken, but because the spec scenario has zero runtime proof anywhere in the 4-PR chain, and this final full-chain pass exists specifically to catch exactly this shape of gap before archive.
+
+**task-detail** (5 requirements): all fully covered — modal pre-filled (`tasks_spec.rb` GET + `task_detail_spec.rb` system), Column select scoped to own board (`tasks_spec.rb` "does not offer another board's columns"), changing+saving moves task (`tasks_spec.rb` + system spec "moves the task into the newly selected column"), saving without changing column leaves it unchanged (`tasks_spec.rb` "updates name and description... without touching the column", explicitly asserts `column_id` unchanged), persistent delete link (`tasks_spec.rb` confirm_delete/destroy + system spec "destroys the task and closes the dialog"). Compliant.
+
+**boards-crud** (6 requirements): all fully covered, including the two scenarios closed by this fix pass — Task's `confirm_delete` cross-user 404 (`3872b0b`) and Task's delete-cancel (`1e0fb30`). Cross-board task-move validation covered by `tasks_spec.rb`'s "PATCH /tasks/:id cross-board move guard" block, which explicitly asserts both the 404 AND `task.reload.column_id` unchanged — matches the spec scenario's "update is rejected and T's column_id is unchanged" wording precisely. Compliant.
+
+**app-shell** (MODIFIED delta, 1 requirement, 2 scenarios): both covered — `boards_spec.rb` "renders no placeholder text and an empty list with no boards" (covers the 0-boards scenario, distinct from the board-view gap above — this one IS tested) and the "shows both Board rows" case covered across the `GET /boards/:id` and sidebar rendering specs. Compliant.
+
+**Total across all 5 files**: 22 requirements, ~35 scenarios. 34/35 have runtime-passing covering tests. 1 scenario (board-view's "board can be emptied of all columns") has zero covering test, verified safe by direct runtime inspection but not proven by an automated test.
+
+## 4. tasks.md completeness
+
+`grep -c '^\- \[x\]'` → 47. `grep -c '^\- \[ \]'` → 0. All 47 tasks across all 4 phases marked complete, no unchecked items. The `74fb10c` doc correction (PR4's actual base is `ed58326`, not the stale `4790666` claim) is confirmed accurate against `git merge-base` and is now consistent with reality.
+
+## 5. Cross-cutting regression on shared concerns
+
+Full repo suite (405/405, above) already includes every request spec. Ran the specifically flagged files in isolation as an extra confirmation pass:
+
+```
+bin/rspec spec/requests/folders_spec.rb spec/requests/notes_spec.rb spec/requests/blocks_spec.rb
+→ 61 examples, 0 failures
+```
+
+`WriteFailureHandling`, `DeleteConfirmable`, `Positionable`, `PositionRetryable` are all exercised by this subset (Folder/Note frame-scoped write-failure paths from PR3's fix pass, `DeleteConfirmable#cascade_delete_copy` from this pass's `fcbcb57`, `Positionable` via `Block`'s retrofit from PR1, `PositionRetryable` via `BlocksController`). 100% green, no regressions from boards-core's lifetime of shared-concern changes.
+
+## 6. Scope discipline — cumulative diff vs `main`
+
+`git diff main..HEAD --stat`: 65 files changed, +5314/-95.
+
+All changed files map cleanly to: Board/Column/Task migrations+models (`db/migrate/*_create_{boards,columns,tasks}.rb`, `app/models/{board,column,task}.rb`, `app/models/concerns/positionable.rb`), the `Positionable`/`Block` retrofit (`app/models/block.rb`, PR1), `PositionRetryable` (`app/controllers/concerns/position_retryable.rb`, PR2's race-retry — explicitly noted as in-scope, not optimistic locking), Kanban board view + Task Detail + boards CRUD views/controllers/routes/CSS, the `WriteFailureHandling` frame-scoping fix and its explicitly-approved extension to `FoldersController`/`NotesController` (PR3's fix pass, cross-cutting but pre-approved), the `DeleteConfirmable#cascade_delete_copy` extraction (this pass, `fcbcb57`, also pre-approved as a cross-cutting DRY fix touching Folder), all corresponding specs, and the SDD artifacts themselves (`design.md`, `proposal.md`, `review-ledger.md`, 5 `spec.md` files, `tasks.md`, `verify-report.md`).
+
+**One stray, unrelated file found**: `.codegraph/.gitignore` (+5 lines, new file), introduced in commit `0b6ed4d` (a WU4 feat commit) and never reverted — unlike the earlier stray `.atl/` skill-registry cache files from the same PR, which WERE explicitly caught and reverted in `136e151`. This is local CodeGraph tooling configuration, not part of boards-core's scope, harmless (a `.gitignore` has zero runtime effect), but it is genuine scope leakage that slipped past the same cleanup pass that caught its sibling stray-file issue. **SUGGESTION**: drop this file from the change (or fold it into a separate unrelated commit) before archive — trivial, zero-risk, but inconsistent to leave in given the sibling stray file WAS caught and cleaned up.
+
+No other unrelated files, no scope creep beyond what was explicitly approved.
+
+## 7. Optimistic locking / concurrency note
+
+Confirmed as instructed: `PositionRetryable` (introduced PR2, used by `BoardsController`... actually `TasksController`/`ColumnsController` position-assignment creates, and `BlocksController` via its own retrofitted `save_with_position_retry`→now `PositionRetryable`) is a narrow, single-retry race guard specifically for `ActiveRecord::RecordNotUnique` on position-assignment — not full optimistic locking (no `lock_version` column exists anywhere in `db/schema.rb`, confirmed). This is treated as in-scope per the task instructions and is not flagged as scope creep.
+
+## Issues (Full-Chain Final Pass)
+
+### CRITICAL
+1. **board-view spec scenario "A board can be emptied of all columns" has zero covering automated test anywhere across the 4-PR chain.** Verified live (via `bin/rails runner`, rolled back) that the actual behavior is correct and safe — no exception, board persists with 0 columns, view renders without error — but per the hard verification rule, an untested spec scenario is CRITICAL regardless of manual confirmation. This is the exact class of gap this final pass was tasked to find. Recommended fix: one small request or system spec (e.g. in `spec/requests/columns_spec.rb` or `spec/system/boards_crud_spec.rb`) that deletes all 3 seeded columns of a board and asserts `board.reload.columns.count == 0` plus a successful `GET /boards/:id` (200, no error, empty column row). Estimated effort: same size as the PR4 fix-pass's other one-off test additions (~15-20 lines).
+
+### WARNING
+1. **Stray `.codegraph/.gitignore` file leaked into the boards-core diff** (via `0b6ed4d`), unlike its sibling stray-file issue in the same PR which was caught and reverted (`136e151`). Zero functional impact, but inconsistent scope hygiene — should be dropped or moved to an unrelated commit before archive.
+2. (Carried forward, non-blocking, already disclosed in the PR4 section above) tasks.md's dependency-chain history is now corrected via `74fb10c`; no outstanding doc-drift WARNING remains from PR4's original 2 WARNINGs — both were resolved by this fix pass. Listed here only for continuity/audit trail.
+
+### SUGGESTION
+1. Carried forward from the PR4 report: the `column_id: ''` (present-but-blank) edge case in Task's modal-Save/rename discrimination remains a live, harmless, non-blocking edge case for hand-crafted requests only — no change in this final pass.
+
+## FINAL VERDICT — ENTIRE `boards-core` CHANGE
+
+**FAIL (1 CRITICAL, 1 WARNING, 1 SUGGESTION) — NOT yet ready for `sdd-archive`.**
+
+Every prior PR (1–4) independently verified PASS, and this full-chain pass reconfirms: 405/405 tests green (live re-run, matches claims), Rubocop 117/0 (live re-run, matches claims), 47/47 tasks genuinely complete, the PR4 fix-pass's 5 commits are all genuine and correctly targeted, the `DeleteConfirmable` extraction produces byte-identical output at all 4 call sites (proven by unmodified pre-existing exact-string assertions still passing), shared-concern cross-cutting regression is 100% green (`folders_spec.rb`/`notes_spec.rb`/`blocks_spec.rb` all green), and cumulative scope discipline holds except for one trivial stray file.
+
+However, the full spec-vs-implementation cross-check surfaced exactly the class of gap this pass was designed to catch: **board-view's "board can be emptied of all columns" scenario has never been exercised by an automated test across any of the 4 PRs** — confirmed safe by direct runtime inspection, but not proven by a passing test, which is a hard-rule CRITICAL under this verification protocol.
+
+**Recommendation**: do not archive yet. Add the one missing test for the zero-columns scenario (cheap, ~15-20 lines, same shape as the other fix-pass tests already added in this PR), optionally drop the stray `.codegraph/.gitignore`, then re-run `bin/rspec`/`bundle exec rubocop` once more and re-verify this single CRITICAL is closed. Given the fix is trivial and isolated, this does not require re-verifying the whole chain again — a scoped re-verify of the new test plus a fresh full-suite run is sufficient before proceeding to `sdd-archive`.
