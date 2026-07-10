@@ -101,4 +101,172 @@ RSpec.describe 'Columns', type: :request do
       expect(Log).to have_received(:warn)
     end
   end
+
+  # WU4 boards-crud (spec: boards-crud "Rename via Context Menu"). Covers
+  # task 4.3 — the same inline-input pattern used by Folder/Note/Board.
+  describe 'PATCH /columns/:id (spec: boards-crud "Renaming a column via context menu")' do
+    let!(:column) { board.columns.find_by(name: 'To Do') }
+
+    it "updates the column's name" do
+      patch column_path(column), params: { column: { name: 'Backlog' } }
+
+      expect(column.reload.name).to eq('Backlog')
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('Backlog')
+    end
+
+    it 'falls back to "Sin título" when renamed with an empty name' do
+      patch column_path(column), params: { column: { name: '' } }
+
+      expect(column.reload.name).to eq('Sin título')
+    end
+
+    it 'renders the inline-edit-controlled markup' do
+      patch column_path(column), params: { column: { name: 'Backlog' } }
+
+      expect(response.body).to include('data-controller="inline-edit"')
+    end
+  end
+
+  # WU4 boards-crud (spec: boards-crud "Contents-aware delete confirmation
+  # copy"). Covers task 4.7.
+  describe 'GET /columns/:id/confirm_delete (spec: boards-crud "Contents-aware delete confirmation copy")' do
+    context 'when the column is empty' do
+      let!(:column) { board.columns.find_by(name: 'Done') }
+
+      it 'renders the plain leaf-item copy' do
+        get confirm_delete_column_path(column)
+
+        expect(response.body).to include('Esta acción no se puede deshacer.')
+      end
+
+      it 'wraps the dialog in the delete-dialog turbo frame' do
+        get confirm_delete_column_path(column)
+
+        expect(response.body).to include('turbo-frame id="delete-dialog"')
+      end
+    end
+
+    context 'when the column has 4 tasks' do
+      let!(:column) { board.columns.find_by(name: 'To Do') }
+
+      before { create_list(:task, 4, column: column) }
+
+      it 'renders the cascade copy with the exact task count' do
+        get confirm_delete_column_path(column)
+
+        expect(response.body).to include('Esta acción también eliminará sus 4 tareas. No se puede deshacer.')
+      end
+    end
+  end
+
+  # WU4 boards-crud (spec: boards-crud "Confirmed delete cascades
+  # correctly"). Covers task 4.9 — cascade is enforced by `dependent:
+  # :destroy` at the model layer (PR1); no controller-level cascade code.
+  describe 'DELETE /columns/:id (spec: boards-crud "Confirmed delete cascades correctly")' do
+    let!(:column) { board.columns.find_by(name: 'To Do') }
+
+    before { create_list(:task, 2, column: column) }
+
+    it 'cascades: destroys the column and its tasks' do
+      expect do
+        delete column_path(column)
+      end.to change(Column, :count).by(-1)
+                                   .and change(Task, :count).by(-2)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('action="remove"')
+    end
+
+    it 'does not affect the board or its other columns/tasks' do
+      delete column_path(column)
+
+      expect(Board.exists?(board.id)).to be(true)
+      expect(board.columns.count).to eq(2)
+    end
+  end
+
+  describe 'cancelling the delete dialog (spec: boards-crud "Cancelling the dialog leaves data untouched")' do
+    let!(:column) { board.columns.find_by(name: 'To Do') }
+
+    it 'leaves the column untouched when the confirm request is never sent' do
+      expect { get confirm_delete_column_path(column) }.not_to change(Column, :count)
+      expect(Column.exists?(column.id)).to be(true)
+    end
+  end
+
+  describe 'error handling on write failures for column rename/delete' do
+    let!(:column) { board.columns.find_by(name: 'To Do') }
+
+    it 'redirects back to the board with an alert and logs when column rename fails at the DB level' do
+      allow_any_instance_of(Column).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      patch column_path(column), params: { column: { name: 'Backlog' } }
+
+      expect(response).to redirect_to(board_path(board))
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+
+    it 'redirects back to the board with an alert and logs when column deletion fails at the DB level' do
+      Bullet.raise = false
+      allow_any_instance_of(Column).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete column_path(column)
+
+      expect(response).to redirect_to(board_path(board))
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+      expect(Column.exists?(column.id)).to be(true)
+    ensure
+      Bullet.raise = true
+    end
+
+    it 're-renders the delete-dialog frame in place with a non-2xx status when frame-scoped, instead of redirecting' do
+      Bullet.raise = false
+      allow_any_instance_of(Column).to receive(:destroy!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      delete column_path(column), headers: { 'Turbo-Frame' => 'delete-dialog' }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).not_to be_redirect
+      expect(response.body).to include('turbo-frame id="delete-dialog"')
+      expect(Column.exists?(column.id)).to be(true)
+    ensure
+      Bullet.raise = true
+    end
+  end
+
+  # WU4 boards-crud cross-user authorization sweep (task 4.11).
+  describe 'cross-user authorization for boards-crud actions' do
+    let!(:other_board) { create(:board, name: 'Ajeno') }
+    let!(:other_column) { other_board.columns.first }
+
+    it "returns 404 renaming another user's column" do
+      patch column_path(other_column), params: { column: { name: 'Hijacked' } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_column.reload.name).not_to eq('Hijacked')
+    end
+
+    it "returns 404 viewing another user's column delete confirmation" do
+      get confirm_delete_column_path(other_column)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns 404 destroying another user's column, and does not destroy it" do
+      expect do
+        delete column_path(other_column)
+      end.not_to change(Column, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end
