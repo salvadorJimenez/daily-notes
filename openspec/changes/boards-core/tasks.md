@@ -62,16 +62,16 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 3 — WU3 task-detail (spec: task-detail)
 
-- [ ] 3.1 [RED] `spec/requests/tasks_spec.rb` — `GET /tasks/:id` loads Task Detail form in `<dialog>` Turbo Frame, pre-filled name/description/Column `<select>` (options scoped to the task's own board's columns, current column pre-selected)
-- [ ] 3.2 [GREEN] `tasks_controller#show`; `app/views/tasks/show.html.erb` (dialog frame form); reuse `dialog_controller.js` — no new JS
-- [ ] 3.3 [RED] `spec/requests/tasks_spec.rb` — `PATCH /tasks/:id` explicit Save updates name/description; changing Column select reassigns `column_id` (`position = nil` → re-appended via `Positionable` in target column)
-- [ ] 3.4 [GREEN] `tasks_controller#update`
-- [ ] 3.5 [RED] `spec/requests/tasks_spec.rb` — `PATCH` with a crafted `column_id` belonging to another board returns 404 (cross-board move guard)
-- [ ] 3.6 [GREEN] `tasks_controller#update` guards via `@task.board.columns.find(column_id)`
-- [ ] 3.7 [RED] `spec/requests/tasks_spec.rb` — "Eliminar tarea" footer link: `GET confirm_delete` + `DELETE /tasks/:id` removes task, closes dialog
-- [ ] 3.8 [GREEN] `tasks_controller#confirm_delete`/`#destroy`; footer link in `app/views/tasks/show.html.erb` (reuses `delete_confirmations/_dialog`)
-- [ ] 3.9 [RED+GREEN] `spec/system/task_detail_spec.rb` — open task card → modal pre-filled; edit + explicit Save (no autosave) persists; Column change moves task; Eliminar tarea deletes and closes
-- [ ] 3.10 [REFACTOR] confirm `dialog_controller.js` reused (no new Stimulus controller); full WU3 suite green
+- [x] 3.1 [RED] `spec/requests/tasks_spec.rb` — `GET /tasks/:id` loads Task Detail form in `<dialog>` Turbo Frame, pre-filled name/description/Column `<select>` (options scoped to the task's own board's columns, current column pre-selected)
+- [x] 3.2 [GREEN] `tasks_controller#show`; `app/views/tasks/show.html.erb` (dialog frame form); reuse `dialog_controller.js` — no new JS
+- [x] 3.3 [RED] `spec/requests/tasks_spec.rb` — `PATCH /tasks/:id` explicit Save updates name/description; changing Column select reassigns `column_id` (`position = nil` → re-appended via `Positionable` in target column)
+- [x] 3.4 [GREEN] `tasks_controller#update`
+- [x] 3.5 [RED] `spec/requests/tasks_spec.rb` — `PATCH` with a crafted `column_id` belonging to another board returns 404 (cross-board move guard)
+- [x] 3.6 [GREEN] `tasks_controller#update` guards via `@task.board.columns.find(column_id)`
+- [x] 3.7 [RED] `spec/requests/tasks_spec.rb` — "Eliminar tarea" footer link: `GET confirm_delete` + `DELETE /tasks/:id` removes task, closes dialog
+- [x] 3.8 [GREEN] `tasks_controller#confirm_delete`/`#destroy`; footer link in `app/views/tasks/show.html.erb` (reuses `delete_confirmations/_dialog`)
+- [x] 3.9 [RED+GREEN] `spec/system/task_detail_spec.rb` — open task card → modal pre-filled; edit + explicit Save (no autosave) persists; Column change moves task; Eliminar tarea deletes and closes
+- [x] 3.10 [REFACTOR] confirm `dialog_controller.js` reused (no new Stimulus controller); full WU3 suite green
 
 ## Phase 4 — WU4 boards-crud (spec: boards-crud)
 
