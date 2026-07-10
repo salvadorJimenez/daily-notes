@@ -64,10 +64,23 @@
   border-radius: 10px;
 }
 
-.column__menu-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--color-tertiary);
+/* Column header's Context Menu (spec: boards-crud "Rename via Context
+   Menu") — hidden until the header is hovered/focused, reusing
+   `.context-menu`'s generic trigger/panel styling (notes_crud.css) for the
+   menu itself. */
+.column__actions {
+  display: flex;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.column__header:hover .column__actions,
+.column__header:focus-within .column__actions {
+  opacity: 1;
+}
+
+.column__inline-form {
+  padding: 0 8px 8px;
 }
 
 .column__tasks {
