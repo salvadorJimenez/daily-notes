@@ -183,5 +183,26 @@ RSpec.describe 'Boards CRUD (context menu rename/delete, contents-aware cascade 
       expect(Column.exists?(to_do.id)).to be(true)
       expect(Task.exists?(task.id)).to be(true)
     end
+
+    # spec: boards-crud "Cancelling the dialog leaves data untouched" — the
+    # canonical scenario in spec.md is written specifically about a Task
+    # ("GIVEN the Delete Confirmation Dialog is open for a Task / WHEN the
+    # user clicks Cancelar / THEN the Task is not deleted"); Board/Column
+    # cancel behavior is covered above, this closes the Task-specific gap.
+    it 'leaves the task untouched when the dialog is cancelled' do
+      to_do = board.columns.find_by(name: 'To Do')
+      task = create(:task, column: to_do, name: 'Revisar PR')
+      visit board_path(board)
+
+      row = find('.task-card', text: 'Revisar PR')
+      open_context_menu(row)
+      row.find('.context-menu__option', text: 'Eliminar').click
+      expect(page).to have_selector('dialog[open].delete-dialog')
+
+      find('.delete-dialog__cancel').click
+
+      expect(page).to have_no_selector('dialog[open]')
+      expect(Task.exists?(task.id)).to be(true)
+    end
   end
 end
