@@ -75,10 +75,13 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 4 — WU4 boards-crud (spec: boards-crud) — COMPLETE (14/14 tasks, [x])
 
-Branch `sdd/boards-core-04-boards-crud`, based on PR2 tip `4790666` per the
-merge-order note above (sibling of WU3, not stacked on it). Genuine
-RED-first TDD throughout — see TDD Cycle Evidence in the apply-progress
-artifact. Diff vs PR2 tip: 13 files, +911/-57 = 968 changed lines (forecast
+Branch `sdd/boards-core-04-boards-crud`, based on PR3's post-fix tip
+`ed58326` — the actual branch topology is linear (PR1→PR2→PR3→PR4), not the
+originally-planned `WU2 -> {WU3, WU4}` sibling shape the merge-order note
+above describes (confirmed via `git merge-base sdd/boards-core-04-boards-crud
+sdd/boards-core-03-task-detail` == `ed58326`; already decided during PR3's
+re-verify). Genuine RED-first TDD throughout — see TDD Cycle Evidence in the
+apply-progress artifact. Diff vs PR2 tip: 13 files, +911/-57 = 968 changed lines (forecast
 was ~650–750 baseline, calibrated realistic band 1,200–2,000) — **under**
 the calibrated band, thanks to heavy reuse of notes-core's generic
 `inline-edit`/`popover`/`dialog` Stimulus controllers and
