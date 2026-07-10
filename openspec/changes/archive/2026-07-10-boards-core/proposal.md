@@ -83,5 +83,3 @@ notes/auth/theming behavior is touched.
 - [ ] Opening a task shows the detail modal; changing its Column and saving moves the task; "Eliminar tarea" deletes it.
 - [ ] TABLEROS shows the real board list (placeholder removed) and still collapses/reflows via `:has()`.
 - [ ] All behavior covered by RSpec model + request + system specs (Strict TDD); Bullet N+1 clean.
-</content>
-</invoke>
