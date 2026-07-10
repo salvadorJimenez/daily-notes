@@ -38,7 +38,7 @@ RSpec.describe 'Task Detail modal (open, explicit Save, Column move, delete)', t
       find('.task-card__name', text: 'Revisar PR').click
 
       fill_in 'task[description]', with: 'Cambié la descripción'
-      find('.task-detail-form__input').send_keys(:tab) # blur, unlike Blocks' autosave
+      find_field('task[description]').send_keys(:tab) # blur the edited field, unlike Blocks' autosave
 
       expect(task.reload.description).to eq('Ver comentarios')
     end
