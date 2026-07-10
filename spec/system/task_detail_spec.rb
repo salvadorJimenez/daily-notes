@@ -68,6 +68,10 @@ RSpec.describe 'Task Detail modal (open, explicit Save, Column move, delete)', t
 
       in_progress_column = find('.column', text: 'In Progress')
       expect(in_progress_column).to have_selector('.task-card__name', text: 'Revisar PR')
+
+      to_do_column = find('.column', text: 'To Do')
+      expect(to_do_column).to have_no_selector('.task-card__name', text: 'Revisar PR')
+
       expect(task.reload.column_id).to eq(in_progress.id)
     end
   end
