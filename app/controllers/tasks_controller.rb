@@ -67,10 +67,18 @@ class TasksController < ApplicationController
   # re-appends it at the end of the target column) when the selected column
   # actually differs from the task's current one — a no-op Save (editing
   # only name/description) must never reshuffle the task's position.
+  #
+  # spec: task-detail move mechanism, design.md decision #4 "Column move" —
+  # the lookup is scoped through `@task.board.columns` (NOT
+  # `current_user.columns`), so a crafted `column_id` belonging to a
+  # DIFFERENT board — even one the current user also owns — raises
+  # `ActiveRecord::RecordNotFound` (404 via
+  # `ApplicationController#render_not_found`) instead of silently moving
+  # the task cross-board.
   def move_to_selected_column
     return if task_update_params[:column_id].blank?
 
-    target_column = current_user.columns.find(task_update_params[:column_id])
+    target_column = @task.board.columns.find(task_update_params[:column_id])
     return if target_column.id == @task.column_id
 
     @task.column = target_column
