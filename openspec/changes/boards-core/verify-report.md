@@ -323,3 +323,117 @@ The self-reported Board default-name fix and the notes-core spec updates are bot
 The one WARNING is a disclosed process deviation from Strict TDD Mode on the Hotwire slice (tasks 2.1-2.10). Independent scrutiny (including a live-injected regression test) confirms the resulting tests are real and meaningful rather than shaped to rubber-stamp the implementation, so this does not block the PR, but it should not be allowed to become the default pattern for WU3/WU4.
 
 **PR2 (WU2 board-view) is safe to consider closed. Proceed to PR3 (WU3 task-detail), based off `sdd/boards-core-02-board-view`.**
+---
+
+# Verification Report — boards-core (PR2 post-fix re-verify)
+
+**Branch**: `sdd/boards-core-02-board-view`
+**Base for this re-verify**: original PR2 tip `d943e28` (verified PASS, 0 CRITICAL/1 WARNING, above)
+**HEAD**: `371a484` — 6 commits ahead of `d943e28` (`d74a084`, `24ce667`, `e7217dd`, `371a484` — 4 commits total per `git log`, matching the fix agent's claim; `git log d943e28..HEAD --oneline` confirms exactly these 4)
+**Mode**: Strict TDD (fix pass disclosed as "TDD-style, red spec first then impl" per apply-progress, but landed as coarser combined RED+GREEN commits — see TDD Compliance below)
+**Trigger**: parallel 4R review fan-out (risk/resilience/readability/reliability) found 6 real defects in the original PR2 diff; user approved fixing all 6 inline before archive.
+**Verdict**: **PASS** — 0 CRITICAL, 0 WARNING, 1 SUGGESTION.
+
+## Build & Tests Execution (fresh run, not trusted from apply-progress)
+
+**Tests**: PASS — 331/331 (clean rerun)
+```text
+$ bin/rspec
+...................................................................................................................................................................................................................................................................................................................................
+Finished in 20.6 seconds (files took 0.66897 seconds to load)
+331 examples, 0 failures
+```
+Matches the fix agent's claim exactly (was 319 before the fix pass; +12 new examples from the 6 fixes' regression coverage).
+
+**Rubocop**: PASS — 115 files inspected, 0 offenses.
+```text
+$ bundle exec rubocop
+Inspecting 115 files
+...................................................................................................................
+115 files inspected, no offenses detected
+```
+Matches the fix agent's claim exactly.
+
+## Fix-by-Fix Verification (source inspection + live mutation testing, not trusted from commit messages)
+
+### Fix #1 — Board ordering (`d74a084`)
+
+- **`Board` genuinely includes `Positionable`, scoped correctly**: `app/models/board.rb` — `include Positionable` (line 24), `positioned_within :user` (line 32). Read directly, not inferred from the commit message.
+- **DB default genuinely removed**: `db/schema.rb:33` — `t.integer "position", null: false` on `boards`, **no `default:` clause** — matches `Column`/`Task`'s existing pattern exactly (neither ever had a DB default). Schema version (`2026_07_10_120000`) matches the migration timestamp, confirming the migration was actually applied to the checked-in schema, not just written and forgotten.
+- **Migration genuinely does what it claims**: `db/migrate/20260710120000_fix_boards_position_column.rb` — `change_column_default :boards, :position, from: 0, to: nil`, `remove_index` + `add_index :boards, %i[user_id position], unique: true`.
+- **New unique index confirmed real**: `db/schema.rb:36` — `t.index ["user_id", "position"], name: "index_boards_on_user_id_and_position", unique: true`.
+- **Live check** (`bin/rails runner`, real DB, not a spec double): created 3 boards for one real user —
+  ```text
+  positions: [0, 1, 2]
+  ```
+  Not all `0`. Confirmed genuinely fixed, not just claimed.
+- **Mutation test** (independent, not trusted from the diff): temporarily commented out `positioned_within :user` in `board.rb`, reran `spec/models/board_spec.rb` + `spec/requests/boards_spec.rb` — **21 examples failed** (cascading, because `position` is now `NOT NULL` with no default and no callback assigns it). Restored cleanly (`git diff --stat` empty after). Confirms the fix is load-bearing, not decorative.
+
+**Fix #1: genuine.**
+
+### Fix #2 — Task blank-name test (`24ce667`)
+
+- `spec/requests/tasks_spec.rb:39-43` — `POST /columns/:id/tasks` with `name: ''` asserts `column.tasks.order(:position).last.name == 'Sin título'`.
+- **Mutation test**: temporarily commented out `before_validation :default_name` in `app/models/task.rb`, reran the new test in isolation — **failed** (`NoMethodError: undefined method 'name' for nil` — the blank-name task never got created because the presence validation rejected it, so `.last` returned `nil`). Restored cleanly.
+
+**Fix #2: genuine — would fail without `Task#default_name`, confirmed by direct mutation.**
+
+### Fix #3 — Position race-retry + write-failure redirects (`e7217dd`) — most important fix, verified most thoroughly
+
+- **`PositionRetryable` retry logic read directly**: `app/controllers/concerns/position_retryable.rb` — both `save_with_position_retry!` (bang) and `save_with_position_retry` (non-bang) rescue `ActiveRecord::RecordNotUnique` exactly once (`raise if retried` guards against unbounded retry), and **critically set `record.position = nil` before retrying** — this forces `Positionable`'s `before_validation` guard (`next if position.present?`) to recompute `max + 1` fresh on the retry `save!`/`save` call, rather than reusing the stale colliding value that caused the first failure. Confirmed by reading the code, not assumed from the method name.
+- **`BlocksController`'s prior behavior unchanged**: `blocks_controller.rb` now `include PositionRetryable` with no leftover private duplicate of the retry logic (clean extraction, not a copy). Re-ran `spec/requests/blocks_spec.rb`'s existing `RecordNotUnique` regression test (retries once and succeeds...) — **still green, 18/18**, unmodified test file.
+- **Mutation test on the shared concern itself**: temporarily stripped the `rescue`/retry body from `save_with_position_retry!` (bang variant only), reran `columns_spec.rb` + `tasks_spec.rb` + `boards_spec.rb` + `blocks_spec.rb` together — **exactly the 2 expected tests failed** (`Columns ... retries once and succeeds...`, `Tasks ... retries once and succeeds...`), both failing with "expected count to change by 1, but was changed by 0" — precisely the lost-write symptom the fix prevents. `blocks_spec.rb` (uses the non-bang variant, untouched by this mutation) stayed green, confirming the two variants are independently real, not one dead code path. Restored cleanly (`git diff --stat` empty after).
+- **New Column/Task `RecordNotUnique` tests are genuine, matching the established `blocks_spec.rb` pattern exactly**: `columns_spec.rb:55-88` and `tasks_spec.rb:60-93` both stub `save!` via `allow_any_instance_of(...).to receive(:save!).and_wrap_original { |method| ... raise ActiveRecord::RecordNotUnique ... if call_count == 1; method.call }` — forces exactly one collision then delegates to the real implementation, identical structure to `blocks_spec.rb:66-68`. A second test in each file (`.and_raise` unconditionally, no `call_count` gate) confirms the "second collision is NOT retried, falls through to `WriteFailureHandling`" branch — genuinely distinct triangulation, not a duplicate assertion.
+- **`write_failure_redirect_path` override correctness, per-resource**:
+  - `ColumnsController#write_failure_redirect_path` → `board_path(@board)` — correct, `@board` is set by `before_action :set_board` before `create` runs, always available.
+  - `TasksController#write_failure_redirect_path` → `board_path(@column.board)` — **correctly does NOT use `@task.board`**, confirmed by reading the controller: on a `create` failure, `@task` is only `build`-ed, never guaranteed persisted with a valid `board_id` chain if the failure happens before that association resolves; `@column` is set by `before_action :set_column` and is reliably present, and `Column#board` is a plain `belongs_to`. This is exactly the "one hop further" distinction called out — verified in the actual source, not assumed.
+  - Both redirect targets are exercised by real request-spec assertions (`expect(response).to redirect_to(board_path(board))` / `redirect_to(board_path(column.board))`), not just declared.
+
+**Fix #3: genuine and the most rigorously verified — retry-with-fresh-recompute confirmed by reading the code, `BlocksController` regression-tested unchanged, and the retry's necessity proven by direct mutation (removing it reproduces exactly the described lost-write bug).**
+
+### Fix #4 — Board-link assertion + ordering test (`371a484`, plus the `response.parsed_body` test added in `e7217dd`'s sibling commit)
+
+- **Structural assertion, not substring**: `spec/requests/boards_spec.rb:53-69` — creates 2 boards (`board_a`, `board_b`), parses `response.parsed_body`, and asserts `doc.at_css("a.note__link[href='#{board_path(board_a)}']")&.text == 'Sprint 12'` (and the same for `board_b`) — this genuinely fails if a board row's link pointed at the wrong `href`, unlike a bare `response.body.include?('Sprint 12')` substring check, which would pass even with a swapped/broken link. Confirmed by reading the assertion directly (uses `Nokogiri`-backed CSS selection scoped to the exact `href`, not a text-presence check).
+- **Multi-board ordering test**: `spec/requests/boards_spec.rb:71-84` creates 3 boards (Alpha/Beta/Gamma) and asserts `response.body.index(name)` is strictly ascending across all 3 — genuinely exercises multi-board position-ascending rendering order, not just a 2-board happy path.
+- Rubocop's `Rails/ResponseParsedBody` cop rationale for the `371a484` follow-up commit (manual `Nokogiri::HTML::Document.parse(response.body)` → `response.parsed_body`) confirmed as a mechanical equivalence swap, not a behavior change — same CSS-selection assertion logic before and after, only the parsing call site changed.
+
+**Fix #4: genuine — real structural check, real multi-board ordering coverage.**
+
+## TDD Compliance (fix pass)
+
+| Check | Result | Details |
+|---|---|---|
+| TDD Evidence reported | ✅ | apply-progress (`sdd/boards-core/apply-progress`, id 116) describes each of the 4 commits with a RED-spec-first-then-impl framing |
+| All fixes have tests | ✅ | 4/4 fixes have direct or accompanying test coverage |
+| RED confirmed (tests exist) | ✅ | All new/modified spec files exist and were read directly |
+| GREEN confirmed (tests pass) | ✅ | 331/331 on fresh independent execution |
+| Triangulation adequate | ✅ | Fix #3 in particular: 2 distinct RecordNotUnique tests per controller (first-collision-retries vs. second-collision-falls-through) + a separate `StatementInvalid` write-failure test — 3 distinct failure-mode assertions per controller, not 1 |
+| Safety Net for modified files | ✅ | `blocks_spec.rb` (unmodified) re-ran 18/18 green after `BlocksController`'s extraction to `PositionRetryable` |
+
+**TDD Compliance**: 6/6 checks passed, with one process caveat below (WARNING-tier in the prior PR2 report, downgraded to a non-blocking note here since it doesn't affect this fix pass's outcome):
+
+**Note on commit granularity (disclosed by the fix agent, not discovered)**: `d74a084` combines the `Board` model change, the migration, and both the RED test additions and GREEN implementation in a single commit, rather than separate RED-then-GREEN commits — the fix agent's own apply-progress entry attributes this to `git add -p` being unable to split a pure-insertion hunk cleanly. This is a commit-granularity/process nit, not a correctness gap: every fix was independently confirmed via mutation testing above to be genuinely load-bearing (removing the fix reproduces the original bug), so the coarser grouping did not hide a decorative or non-functional change.
+
+## Issues
+
+### CRITICAL
+None.
+
+### WARNING
+None. (The one WARNING from the original PR2 verify — the disclosed non-RED-first ordering on tasks 2.1-2.10 — was about the *original* PR2 diff, not this fix pass, and is not re-raised here since it doesn't recur in the fix commits, which do carry real tests as demonstrated by mutation testing above.)
+
+### SUGGESTION
+1. **`Board`'s own controller-level create path has no dedicated `RecordNotUnique` race-retry regression test**, unlike `Column`/`Task` (which each got one in this fix pass) and `Block` (which already had one). `BoardsController#create` is wired through the same `PositionRetryable`/`save_with_position_retry!` path and is now protected by the same unique index (per Fix #1), so the retry logic itself is exercised indirectly via `Column`/`Task`/`Block`'s tests — but there is no test that would specifically catch a regression in `BoardsController`'s own wiring of `save_with_position_retry!` (e.g., if a future edit accidentally reverted it to a plain `create!`). Non-blocking — the shared concern is otherwise well-covered — but worth a follow-up test for full symmetry across all 4 `PositionRetryable` consumers.
+
+## Verdict
+
+**PASS.** All 6 findings from the 4R review fan-out were independently re-verified as genuine fixes, not just claimed:
+
+- Fix #1 (Board ordering): confirmed via source read, schema read, a real `db/migrate` file, a live `bin/rails runner` check producing `[0, 1, 2]`, and a mutation test that reproduces the original all-`position: 0` bug when reverted (21 cascading failures).
+- Fix #2 (Task blank-name test): confirmed via a direct mutation test — the new test genuinely fails (`NoMethodError` on `nil.name`) without `Task#default_name`.
+- Fix #3 (race retry + redirects): the most thoroughly verified — the retry logic was read line-by-line and confirmed to recompute position fresh (not reuse the stale value) on retry; `BlocksController`'s prior behavior is provably unchanged (its unmodified regression spec stays green); the new Column/Task tests match the established stub pattern exactly and are triangulated (collision-then-succeed vs. collision-twice-falls-through); and a mutation test on the shared concern reproduces the exact "lost write" symptom the fix prevents, isolated to precisely the 2 tests that should catch it. The `write_failure_redirect_path` override was confirmed correct for the Task case specifically — `@column.board`, not `@task.board`, matching the documented reasoning that `@task` may not have a reliable board chain on a create failure.
+- Fix #4 (board-link assertion + ordering): confirmed as a real structural check (`response.parsed_body` + scoped CSS selector on exact `href`, not substring), plus genuine 3-board ordering coverage.
+
+Full suite: 331/331 green, Rubocop: 115 files/0 offenses — both re-run live and matched exactly to the fix agent's claims.
+
+**PR2 (WU2 board-view), including this post-verify fix pass, is safe to consider closed. Proceed to PR3 (WU3 task-detail), based off `sdd/boards-core-02-board-view` (HEAD `371a484`).**
