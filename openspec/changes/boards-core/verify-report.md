@@ -437,3 +437,185 @@ None. (The one WARNING from the original PR2 verify — the disclosed non-RED-fi
 Full suite: 331/331 green, Rubocop: 115 files/0 offenses — both re-run live and matched exactly to the fix agent's claims.
 
 **PR2 (WU2 board-view), including this post-verify fix pass, is safe to consider closed. Proceed to PR3 (WU3 task-detail), based off `sdd/boards-core-02-board-view` (HEAD `371a484`).**
+
+---
+
+# Verification Report — boards-core (PR3: WU3 task-detail)
+
+**Branch**: `sdd/boards-core-03-task-detail` off `sdd/boards-core-02-board-view` (tip `4790666`, verified PASS above) off tracker `sdd/boards-core` off `main`
+**HEAD**: `8cc87b0` — confirmed via `git log --oneline`; 11 commits ahead of `4790666`, matching apply-progress's claimed commit sequence exactly (`5980419`→`0375396`→`9893e81`→`fa79bea`→`607805b`→`245c33f`→`26e076d`→`60054df`→`9e1bcbb`→`35beacf`→`8cc87b0`)
+**Mode**: Strict TDD — genuine RED-first throughout this PR (directly verified, not trusted from the narrative — see below)
+**Verdict**: **PASS** — 0 CRITICAL, 1 WARNING, 1 SUGGESTION.
+
+PR1 and PR2 already verified PASS (PR2 required a post-verify fix pass, now clean at `4790666`) — not re-verified from scratch here; only spot-checked for regressions (all pre-existing model/request specs for Board/Column/Task/Positionable/Block re-ran green as part of the fresh 351/351 full-suite run below; `app/controllers/application_controller.rb`, `app/models/concerns/positionable.rb`, and `db/schema.rb` are all byte-for-byte unmodified since `4790666` per `git diff 4790666..HEAD`).
+
+## Completeness
+
+| Metric | Value |
+|---|---|
+| Tasks total (Phase 3, WU3 task-detail) | 10 |
+| Tasks complete | 10/10 `[x]` on disk in `tasks.md`, all confirmed against real code |
+| Tasks incomplete | 0 |
+| Phase 4 (`[ ]` WU4 boards-crud) | Correctly still unchecked — untouched by this PR |
+| `tasks.md` working-tree state | Clean, committed at `8cc87b0` (checkbox flips only, +20/-2 per apply-progress's own diff accounting) |
+
+## Build & Tests Execution (fresh run, not trusted from apply-progress)
+
+**Tests**: PASS — 351/351 (clean rerun)
+```text
+$ bin/rspec
+...................................................................................................................................................................................................................................................................................................................................................................
+Finished in 21.24 seconds (files took 0.78772 seconds to load)
+351 examples, 0 failures
+```
+Matches apply-progress's claimed figure exactly (up from PR2's 331 baseline + 20 new WU3 examples).
+
+**Rubocop**: PASS — 116 files inspected, 0 offenses.
+```text
+$ bundle exec rubocop
+Inspecting 116 files
+....................................................................................................................
+116 files inspected, no offenses detected
+```
+Matches apply-progress's claimed figure exactly.
+
+## Scope Discipline / Diff Accounting — confirmed matching the claim exactly
+
+`git diff --stat 4790666..HEAD`:
+```text
+ app/assets/stylesheets/task_detail.css | 152 ++++++++++++++++++++++++++++
+ app/controllers/tasks_controller.rb    | 130 ++++++++++++++++++++++--
+ app/views/layouts/application.html.erb |   7 +-
+ app/views/tasks/_task.html.erb         |   8 +-
+ app/views/tasks/show.html.erb          |  56 +++++++++++
+ config/routes.rb                       |  12 ++-
+ openspec/changes/boards-core/tasks.md  |  20 ++--
+ spec/requests/tasks_spec.rb            | 177 +++++++++++++++++++++++++++++++++
+ spec/system/task_detail_spec.rb        |  90 +++++++++++++++++
+ 9 files changed, 626 insertions(+), 26 deletions(-)
+```
+9 files, +626/-26 = 652 changed lines — matches apply-progress's own accounting precisely (forecast was ~350–450 lines; the overrun is explained by 152 lines of new, boilerplate-matching `task_detail.css` and 20 lines of `tasks.md` docs churn — core code+tests land at ~454 lines, near the top of the forecast band).
+
+## RED-First TDD — independently verified by RUNNING specs at the RED commit, not just reading the diff narrative
+
+Per the task's explicit instruction not to trust the narrative, 2 of the 5 claimed RED→GREEN pairs were spot-checked by checking out each commit in an isolated `git worktree` (separate from the working branch) and actually running the relevant examples — not merely inspecting `git show` diffs.
+
+### Pair 1 — cross-board move guard (`607805b` RED → `245c33f` GREEN), the highest-priority pair
+
+- **At `607805b`** (spec added, `tasks_controller.rb` still has the naive `current_user.columns.find` from `fa79bea`): ran `bundle exec rspec spec/requests/tasks_spec.rb -e "cross-board move guard"` → **3 examples, 3 failures**, genuinely RED:
+  ```text
+  1) ... returns 404 for a column_id belonging to a DIFFERENT board...
+     expected the response to have a not_found status code (404) but it was 200
+  2) ... does not move the task to the foreign column
+     expected: 7
+          got: 10
+  3) ... logs the denied cross-board move attempt
+     received: 0 times
+  ```
+  This is not a trivial "route missing" failure — it is a live demonstration of the actual vulnerability: the request returned `200` and the task's `column_id` genuinely changed to the foreign column's id (`10`), proving the naive `current_user.columns.find` scoping really did let a same-user cross-board move through silently before the fix.
+- **At `245c33f`** (checked out immediately after, same worktree): ran the identical command → **3 examples, 0 failures**. Genuinely GREEN.
+
+### Pair 2 — GET /tasks/:id detail modal (`5980419` RED → `0375396` GREEN)
+
+- **At `5980419`** (spec added, no route/controller action exists yet): ran `bundle exec rspec spec/requests/tasks_spec.rb -e "GET /tasks/:id"` → **4 examples, 4 failures**, all `NoMethodError: undefined method 'task_path'` — genuinely RED (route literally didn't exist), consistent with the commit message's claim.
+- (`0375396`'s GREEN was not re-run in isolation for this pair, but is covered by the full 351/351 fresh suite run above, which includes these exact 4 examples passing.)
+
+**Conclusion**: both spot-checked pairs are genuinely RED-first — real failing runs precede real passing runs, with the RED failures being substantively different from each other (an actual security-relevant behavior difference in Pair 1, a missing-route error in Pair 2), not a single templated "not implemented yet" failure copy-pasted across all 5 claimed pairs. Combined with the diff-level evidence for the remaining 3 pairs (each RED commit touches only `spec/`, each GREEN commit touches only implementation files, in strictly separate commits), the apply agent's TDD Cycle Evidence table is corroborated, not merely asserted.
+
+## Highest-Priority Item: Cross-Board Task-Move Guard (3.5/3.6) — verified airtight, self-correction confirmed genuine
+
+**(a) The self-correction genuinely happened.** `git show 245c33f` shows the complete, minimal diff:
+```diff
+-    target_column = current_user.columns.find(task_update_params[:column_id])
++    target_column = @task.board.columns.find(task_update_params[:column_id])
+```
+This is a one-line scoping change, isolated to `TasksController#move_to_selected_column`, in its own commit, immediately following the RED commit (`607805b`) that proved the prior scoping (`current_user.columns.find`, introduced in `fa79bea`/task 3.4) was insufficient. Directly confirmed by reading both commits' diffs, not inferred from commit messages.
+
+**(b) The FINAL implementation is airtight.** Read `app/controllers/tasks_controller.rb#move_to_selected_column` directly at `HEAD` (`8cc87b0`):
+```ruby
+def move_to_selected_column
+  return if task_update_params[:column_id].blank?
+
+  target_column = @task.board.columns.find(task_update_params[:column_id])
+  return if target_column.id == @task.column_id
+
+  @task.column = target_column
+  @task.position = nil
+end
+```
+Confirmed: the guard is exactly `@task.board.columns.find(column_id)`, not the weaker `current_user.columns.find`. No regression back to the naive check. `Board#columns` is `has_many ... order(:position)` (from PR1, unmodified), and `.find` on an `ActiveRecord::Associations::CollectionProxy` raises `ActiveRecord::RecordNotFound` for any id not in that specific board's columns, regardless of which user owns the foreign board — correctly rejecting a cross-board `column_id` even when the crafted id belongs to a column the current user legitimately owns on a *different* board.
+
+**(c) The test for 3.5 is materially the right shape.** `spec/requests/tasks_spec.rb` "PATCH /tasks/:id cross-board move guard" (lines 216–243):
+```ruby
+let!(:task) { create(:task, column: column, name: 'Revisar PR') }
+let!(:other_board) { create(:board, user: user, name: 'Otro tablero propio') }
+let!(:foreign_column) { other_board.columns.first }
+```
+`other_board` is explicitly created with `user: user` — **the SAME user** as the one who owns `task`'s board, not a different user. This is confirmed materially distinct from (and additional to) the separate, pre-existing cross-*user* 404 tests elsewhere in the same file (`"GET /tasks/:id for another user's task"`, `"DELETE /tasks/:id for another user's task"`, both using a *different* factory-generated user). A naive `current_user`-scoped guard would pass every cross-user test in this file while still failing this specific same-user/different-board test — which is exactly what was proven live via the RED-run above (200 status, task moved to the foreign column). Not a superficial rename of a standard authz test.
+
+## Task Detail Modal — Column select scoping and pre-selection
+
+- `app/views/tasks/show.html.erb`: `f.select :column_id, @task.board.columns.map { |c| [c.name, c.id] }, {}, class: 'task-detail-form__select'` — genuinely scoped to `@task.board.columns` (position-ordered, from `Board#columns`), never a global `Column.all` or `current_user.columns` list.
+- `spec/requests/tasks_spec.rb` "GET /tasks/:id" asserts the rendered `<select>` offers exactly `['To Do', 'In Progress', 'Done']` (the task's own board's 3 seeded columns) with the current column pre-selected (`option[selected]` value matches `column.id`), and a separate test explicitly creates `other_board = create(:board, user: user, ...)` (same user, different board) and asserts its column ids are **not** among the rendered `<option>` values — reusing the same same-user/different-board rigor as the move-guard test above, at the read (GET) layer this time.
+- Pre-selection relies on Rails' form builder auto-selecting the option matching `@task.column_id` — confirmed correct by the passing assertion, not a hardcoded `selected` attribute that could silently drift from the actual current value.
+
+## Explicit Save — confirmed no autosave/debounce behavior
+
+- `app/views/tasks/show.html.erb`: the form is a plain `form_with model: @task, url: task_path(@task), method: :patch`, with `<%= f.submit 'Guardar' %>` as the only mechanism that triggers a PATCH — no `data-action="blur->..."`, no debounce/`input`-event wiring on `f.text_field`/`f.text_area`/`f.select`, unlike notes-core's block editor.
+- `spec/system/task_detail_spec.rb` "explicit Save persists edits, no autosave-on-blur" directly proves this behaviorally, not just structurally: one example fills in the description field, explicitly triggers a blur (`send_keys(:tab)`), and asserts `task.reload.description` is **still the old value** — a real negative assertion that would fail if any blur-triggered persistence existed. A second example confirms clicking "Guardar" does persist. Both ran green as part of the fresh 351/351 suite (real headless-Chrome browser interactions, not stubbed).
+
+## Column-Move Re-Append — position uniqueness confirmed to hold, live-checked
+
+- `Positionable#positioned_within`'s `before_validation` recomputes `position` as `(target_column.tasks.maximum(:position) || -1) + 1` fresh at save time whenever `position` is `nil` — and `move_to_selected_column` explicitly nils `position` only when the column genuinely changed, so a same-column no-op Save never touches position (confirmed by a dedicated request-spec example asserting position is unchanged when only editing description, with a sibling task present to detect any unintended reshuffle).
+- The `[column_id, position]` DB-level **UNIQUE** index (`db/schema.rb`, unmodified since PR1) backstops this at the constraint layer regardless of application logic.
+- Live-checked via the passing request spec `'moves the task to the selected column, re-appended at the end (position = nil re-append)'`, which seeds 2 pre-existing tasks in the *target* column before the move and asserts the moved task's new `position` equals the target column's post-move `maximum(:position)` — this is a genuine collision-adjacent scenario (a non-empty target column), not an empty-column edge case, and it passed cleanly with no `RecordNotUnique` raised.
+
+## Turbo Stream Cross-Column DOM Relocation Fix (`9e1bcbb`) — confirmed structurally sound
+
+- `app/views/tasks/_task.html.erb`: `<li id="<%= dom_id(task) %>" class="task-card">` — the DOM id Rails' `turbo_stream.remove(@task)` targets by default.
+- `app/views/columns/_column.html.erb`: `<ul class="column__tasks" id="column-<%= column.id %>-tasks">` — matches exactly the append target string `"column-#{@task.column_id}-tasks"` used in `TasksController#task_render_streams`.
+- `task_render_streams` correctly branches on `@task.saved_change_to_column_id?`: unchanged column → `turbo_stream.replace` (preserves in-place order, correct for a same-column edit); changed column → `turbo_stream.remove(@task)` + `turbo_stream.append` into the **new** column's `<ul>` (correct for a move, since `replace` cannot relocate a node across different parent containers).
+- Confirmed via a real headless-Chrome system spec (`spec/system/task_detail_spec.rb` "changing the Column select and saving moves the task"), which visits the actual page, selects "In Progress", clicks "Guardar", and asserts the card is present inside the "In Progress" `.column` element by locating that container first (`find('.column', text: 'In Progress')`) — a genuine DOM-relocation assertion, not a database-only check. This example ran green as part of the fresh 351/351 suite.
+- Minor gap (see SUGGESTION below): the system spec does not add an explicit assertion that the card is *absent* from the old "To Do" column's DOM after the move — the mechanism (`remove` targets a globally-unique DOM id, so it is structurally impossible for the card to remain in the old list once removed) makes this a very low-risk gap, not a correctness concern, but it would have made the regression-catching power of this specific test airtight rather than merely strong.
+
+## "Eliminar tarea" Delete Flow
+
+- `TasksController#confirm_delete`/`#destroy` reuse `delete_confirmations/_dialog` — confirmed via `git diff 4790666..HEAD -- app/views/delete_confirmations/` → **empty, 0 lines changed**. No new delete UI was added.
+- `destroy` renders `[turbo_stream.remove(@task), turbo_stream.update('delete-dialog', ''), turbo_stream.update('task-detail-dialog', '')]` — explicitly closes **both** the delete-confirmation frame and the Task Detail modal frame it was opened from (a Task's "Eliminar tarea" link lives *inside* the still-open task-detail-dialog, so only clearing `delete-dialog` would leave the parent modal open, pointing at a now-deleted record).
+- Confirmed live via `spec/system/task_detail_spec.rb` "'Eliminar tarea' deletes and closes the modal": opens the task, clicks "Eliminar tarea", confirms the dialog, then asserts both `page).to have_no_selector('.task-card__name', text: 'Revisar PR')` **and** `page).to have_no_selector('dialog[open]')` — a real DOM-state assertion that the modal is genuinely closed, not left open pointing at a deleted record. Ran green as part of the fresh full-suite run.
+
+## Stimulus Controller Reuse — confirmed, zero new controllers
+
+`git diff 4790666..HEAD -- app/javascript/controllers/` → **empty output** (confirmed live, matching the apply agent's claim precisely). The entire `app/javascript/` tree shows zero diff for this PR. `dialog_controller.js` is reused as-is for `task-detail-dialog`, exactly as it already was for `delete-dialog`.
+
+## `WriteFailureHandling`/`PositionRetryable` Coverage on `update` — gap found, not fully as instructed
+
+- **Code-level**: confirmed present and correctly wired. `TasksController` includes both `WriteFailureHandling` and `PositionRetryable` (unchanged from PR2), and `update` calls `save_with_position_retry!(@task)` — the identical call used by `create`. `write_failure_redirect_path` correctly falls back to `@task.board` when `@column` is `nil` (the `update`/`destroy`/`confirm_delete` actions never set `@column`), confirmed by reading the method's guard (`@column&.board || @task.board`).
+- **Test-level**: **gap confirmed.** The two describe blocks that exercise `RecordNotUnique` retry (`"concurrent create race"`) and DB-level write failure (`"error handling on write failures"`) in `spec/requests/tasks_spec.rb` are **pre-existing from PR2** — confirmed via `git diff 4790666..HEAD -- spec/requests/tasks_spec.rb`, which shows these blocks (lines 59–108) are **not part of the WU3 diff** (the diff's first new hunk starts after line 108). Both blocks exclusively exercise `POST /columns/:id/tasks` (`create`); neither stubs `Task#save!` through a `PATCH /tasks/:id` (`update`) request. There is no test in this PR (or inherited from PR2) that would catch a regression specifically in `update`'s use of `save_with_position_retry!`/`WriteFailureHandling` (e.g., a future edit that accidentally reverted `update` to a plain `@task.save!`).
+- **Disclosure check**: apply-progress's Phase 3 writeup does not mention this gap or attempt to address it — it is not disclosed as a known limitation anywhere in the apply-progress artifact. Given the task instructions explicitly called for the apply agent to "confirm/add" this coverage, and it was silently not added (not even disclosed as skipped), this is a genuine, undisclosed gap.
+- **Severity assessment**: WARNING, not CRITICAL — `update` and `create` share the exact same generic `save_with_position_retry!(record)` method (parameterized purely by the passed record, no action-specific branching inside `PositionRetryable` itself), and this method's correctness is independently proven for `create`-style writes by the PR2 fix-pass's mutation-tested `RecordNotUnique`/`StatementInvalid` coverage (see PR2 post-fix report's Fix #3 above) plus the equivalent coverage already existing for `Block`/`Column`/`Board`. The risk of `update`'s invocation specifically breaking without being caught is low given this shared-implementation structure, but it remains an untested code path and an unfulfilled instruction, not a confirmed-safe deliberate deferral.
+
+## Issues
+
+### CRITICAL
+None.
+
+### WARNING
+1. **`WriteFailureHandling`/`PositionRetryable` coverage on `TasksController#update` is missing and undisclosed.** The concerns are correctly included and `update` correctly calls `save_with_position_retry!(@task)`, but no request spec stubs a `RecordNotUnique` or `StatementInvalid` failure specifically through the `PATCH /tasks/:id` path — the existing "concurrent create race"/"error handling on write failures" describe blocks in `tasks_spec.rb` are pre-existing from PR2 and only exercise `create`. This was an explicit instruction to the apply agent ("confirm/add this") that was silently not fulfilled and not disclosed as a known gap in apply-progress. Low residual risk (shared generic implementation, already mutation-tested for `create`-style writes in the PR2 fix pass), but should be closed with a dedicated `update`-path test before or during WU4, and future apply-progress reports should explicitly disclose any instructed-but-skipped verification step rather than omitting it silently.
+
+### SUGGESTION
+1. `spec/system/task_detail_spec.rb`'s Column-move system spec asserts the card is present in the new "In Progress" column's DOM but does not add an explicit `have_no_selector` assertion that the card is absent from the old "To Do" column afterward. The `turbo_stream.remove`/`dom_id`-based mechanism makes this a structurally low-risk gap (a globally-unique DOM id cannot exist in two places at once), not a correctness concern, but adding the negative assertion would make this specific regression test airtight rather than merely strong.
+
+## Verdict
+
+**PASS.** 10/10 Phase 3 tasks complete and genuinely implemented, confirmed against real code, not merely the checkbox state. 351/351 tests green on independent fresh execution, Rubocop clean (116 files, 0 offenses), both re-run live. Diff accounting (9 files, +626/-26) matches apply-progress's own claim exactly.
+
+RED-first TDD was independently verified by actually checking out and running specs at 2 of the 5 claimed RED commits in an isolated worktree — not merely reading commit diffs — and both produced genuinely distinct, substantively real failures (a live-demonstrated cross-board security gap for the guard pair; a missing-route error for the modal pair), followed by genuinely passing GREEN runs.
+
+The cross-board task-move guard (3.5/3.6) — the highest-priority correctness item — is confirmed on all three fronts requested: the self-correction from `current_user.columns.find` to `@task.board.columns.find` is a real, isolated one-line diff in `245c33f` immediately following a RED commit that live-demonstrated the gap (a same-user, different-board move actually succeeding, 200 status, task moved); the final implementation at `HEAD` matches exactly `@task.board.columns.find(column_id)`, not a regressed weaker check; and the 3.5 test genuinely uses a column on a **different board owned by the same user**, materially distinct from (and additional to) this file's separate cross-*user* 404 tests.
+
+Task Detail's Column select is genuinely scoped to the task's own board (verified both structurally and via a dedicated "does not offer another board's columns" test using a same-user different board). Explicit Save has no autosave/debounce path (verified via a real negative blur-then-check system-spec assertion). Column-move re-append was live-checked against a non-empty target column with no position collision. The turbo_stream remove+append fix is structurally sound (DOM ids verified to line up end-to-end) and proven via a real headless-browser system spec. "Eliminar tarea" reuses the existing delete-confirmation partial unchanged and genuinely closes the Task Detail modal on delete (verified via a `dialog[open]` absence assertion). Zero new Stimulus controllers were added, confirmed via an empty `git diff` on the controllers directory.
+
+The one WARNING is a real, undisclosed test-coverage gap: `update`'s use of `WriteFailureHandling`/`PositionRetryable` is correctly wired in code but untested at the `update` action specifically, despite being an explicit apply instruction. This does not block the PR (low residual risk given the shared, already-proven generic retry implementation) but should be closed before or during WU4, and the silent-omission pattern should be called out so it isn't repeated.
+
+**PR3 (WU3 task-detail) is safe to consider closed, with one follow-up test recommended (not blocking). Proceed to PR4 (WU4 boards-crud), based off `sdd/boards-core-02-board-view` tip `4790666` (sibling of WU3 per design.md's `WU1 -> WU2 -> {WU3, WU4}` merge-order note — NOT based off WU3's branch).**
