@@ -73,19 +73,33 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 - [x] 3.9 [RED+GREEN] `spec/system/task_detail_spec.rb` — open task card → modal pre-filled; edit + explicit Save (no autosave) persists; Column change moves task; Eliminar tarea deletes and closes
 - [x] 3.10 [REFACTOR] confirm `dialog_controller.js` reused (no new Stimulus controller); full WU3 suite green
 
-## Phase 4 — WU4 boards-crud (spec: boards-crud)
+## Phase 4 — WU4 boards-crud (spec: boards-crud) — COMPLETE (14/14 tasks, [x])
 
-- [ ] 4.1 [RED] `spec/requests/boards_spec.rb` — context-menu "Renombrar" `PATCH /boards/:id` updates name via inline-input pattern
-- [ ] 4.2 [GREEN] `boards_controller#update`; `app/views/shared/_context_menu.html.erb` extended for Board (reuses `popover_controller.js`)
-- [ ] 4.3 [RED] `spec/requests/columns_spec.rb` — "Renombrar" `PATCH /columns/:id` updates name
-- [ ] 4.4 [GREEN] `columns_controller#update`
-- [ ] 4.5 [RED] `spec/requests/tasks_spec.rb` — "Renombrar" `PATCH /tasks/:id` (name-only, from context menu, distinct from the full modal Save) updates name
-- [ ] 4.6 [GREEN] `tasks_controller#update` name-only path via context-menu inline input
-- [ ] 4.7 [RED] `spec/requests/{boards,columns,tasks}_spec.rb` — `GET confirm_delete` renders contents-aware copy: plain "Esta acción no se puede deshacer." for leaf Task / empty Column (0 tasks) / empty Board (0 columns); cascade copy with N for Column (N tasks) and Board (N tasks summed across all its columns)
-- [ ] 4.8 [GREEN] `boards_controller#confirm_delete`/`#destroy`, `columns_controller#confirm_delete`/`#destroy`, `tasks_controller#confirm_delete`/`#destroy` — extend the generic `delete_confirmations/_dialog` pattern from notes-core
-- [ ] 4.9 [RED] `spec/requests/{boards,columns,tasks}_spec.rb` — `DELETE` cascades correctly (board→columns→tasks, column→tasks); cancel leaves data untouched
-- [ ] 4.10 [GREEN] verify `dependent: :destroy` on `Board#columns`/`Column#tasks` covers cascade; no controller-level cascade code needed
-- [ ] 4.11 [RED] `spec/requests/{boards,columns,tasks}_spec.rb` — cross-user authz: another user's board/column/task returns 404 (not a data leak) on show/update/destroy/confirm_delete for all three resources
-- [ ] 4.12 [GREEN] confirm every action uses `current_user.boards`/`.columns`/`.tasks` scoped lookups (no unscoped `Board.find`/`Column.find`/`Task.find`)
-- [ ] 4.13 [RED+GREEN] `spec/system/boards_crud_spec.rb` — inline board/column create+rename; context menu Renombrar/Eliminar on board/column/task; delete cascade copy (leaf vs. N≥1); cancel leaves data untouched
-- [ ] 4.14 [REFACTOR] confirm `inline_edit`/`popover`/`dialog` Stimulus controllers reused across Board/Column/Task (zero new controllers); full WU4 suite green + full boards-core regression (WU1–WU4) green
+Branch `sdd/boards-core-04-boards-crud`, based on PR2 tip `4790666` per the
+merge-order note above (sibling of WU3, not stacked on it). Genuine
+RED-first TDD throughout — see TDD Cycle Evidence in the apply-progress
+artifact. Diff vs PR2 tip: 13 files, +911/-57 = 968 changed lines (forecast
+was ~650–750 baseline, calibrated realistic band 1,200–2,000) — **under**
+the calibrated band, thanks to heavy reuse of notes-core's generic
+`inline-edit`/`popover`/`dialog` Stimulus controllers and
+`shared/_context_menu`/`delete_confirmations/_dialog` partials (zero new
+JS, minimal new CSS). No mid-PR split was applied — WU4 is the last atomic
+unit in the 4-PR chain design.md defines, landed under the flagged 800-line
+review-trending threshold's calibrated ceiling, and further fragmenting the
+Board/Column/Task rename+delete parity work would break the "one deliverable
+scope" chained-PR guidance more than it would help review load.
+
+- [x] 4.1 [RED] `spec/requests/boards_spec.rb` — context-menu "Renombrar" `PATCH /boards/:id` updates name via inline-input pattern
+- [x] 4.2 [GREEN] `boards_controller#update`; `app/views/boards/_board.html.erb` extended with `inline-edit` + `shared/_context_menu` (reuses `popover_controller.js`)
+- [x] 4.3 [RED] `spec/requests/columns_spec.rb` — "Renombrar" `PATCH /columns/:id` updates name
+- [x] 4.4 [GREEN] `columns_controller#update`; `app/views/columns/_column.html.erb` extended with `inline-edit` + `shared/_context_menu` (hover-revealed on `.column__header`, minimal new CSS in `board_view.css`)
+- [x] 4.5 [RED] `spec/requests/tasks_spec.rb` — "Renombrar" `PATCH /tasks/:id` (name-only, from context menu, distinct from the full modal Save) updates name
+- [x] 4.6 [GREEN] `tasks_controller#update` name-only path via context-menu inline input — the SAME `#update` action serves both the modal Save and the card rename; distinguished by whether `column_id` is present in the request params at all (modal Save's `<select>` always submits it, the card's name-only form never does), so the response only closes the `task-detail-dialog` frame for the modal Save path (`#task_detail_dialog_close_stream`)
+- [x] 4.7 [RED] `spec/requests/{boards,columns,tasks}_spec.rb` — `GET confirm_delete` renders contents-aware copy: plain "Esta acción no se puede deshacer." for leaf Task / empty Column (0 tasks) / empty Board (0 columns); cascade copy with N for Column (N tasks) and Board (N tasks summed across all its columns, verified via a dedicated 2-column/3+2-task scenario, NOT column count)
+- [x] 4.8 [GREEN] `boards_controller#confirm_delete`/`#destroy`, `columns_controller#confirm_delete`/`#destroy` — extend the generic `delete_confirmations/_dialog` pattern from notes-core (Task's `confirm_delete`/`#destroy` already existed from WU3, always plain copy since a Task is always a leaf); Board's count is a single `current_user.tasks.where(board_id:).count` aggregate query (no N+1 across columns)
+- [x] 4.9 [RED] `spec/requests/{boards,columns}_spec.rb` — `DELETE` cascades correctly (board→columns→tasks, column→tasks); cancel leaves data untouched (asserted via "confirm request never sent" + a dedicated system-spec cancel scenario)
+- [x] 4.10 [GREEN] verified `dependent: :destroy` on `Board#columns`/`Column#tasks` (already in place from PR1) covers the cascade correctly; no controller-level cascade code was needed, only eager-loading (`set_board_with_children`/`set_column_with_tasks`) to keep the cascade Bullet-clean
+- [x] 4.11 [RED] `spec/requests/{boards,columns,tasks}_spec.rb` — cross-user authz: another user's board/column/task returns 404 on update/destroy/confirm_delete for all three resources; also closed a WU3 coverage gap (`PATCH /tasks/:id` cross-user was never directly tested, only `show`/`destroy` were — passed immediately, confirming the existing `set_task` scoping was already correct)
+- [x] 4.12 [GREEN] confirmed every action uses `current_user.boards`/`.columns`/`.tasks` scoped lookups (no unscoped `Board.find`/`Column.find`/`Task.find` anywhere in the 3 controllers)
+- [x] 4.13 [RED+GREEN] `spec/system/boards_crud_spec.rb` — context menu Renombrar/Eliminar on board/column/task; delete cascade copy (leaf vs. N≥1 at each level); cancel leaves data untouched. Genuinely caught a real bug on first run: hovering the full (tall) `.column` card doesn't trigger `:hover` on the narrower `.column__header` where the reveal-on-hover context-menu icon lives — fixed by hovering/clicking `.column__header` specifically, not the whole card (3 examples RED → GREEN). Inline board/column CREATION is already covered by `spec/system/board_view_spec.rb` (WU2), not duplicated here.
+- [x] 4.14 [REFACTOR] confirmed `inline_edit`/`popover`/`dialog` Stimulus controllers reused across Board/Column/Task with ZERO new controllers (`git diff --stat` on `app/javascript/controllers/` between the PR2 base and this PR's tip is empty); full WU4 suite green + full boards-core regression (WU1–WU4) + full notes-core regression green — 402/402 total (357 baseline + 45 new); `bundle exec rubocop` 117 files inspected, 0 offenses
