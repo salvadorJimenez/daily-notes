@@ -35,6 +35,12 @@ RSpec.describe 'Tasks', type: :request do
       expect(response.body).to include("target=\"column-#{column.id}-tasks\"")
       expect(response.body).to include('Revisar PR')
     end
+
+    it 'falls back to "Sin título" when submitted with an empty name' do
+      post column_tasks_path(column), params: { task: { name: '' } }
+
+      expect(column.tasks.order(:position).last.name).to eq('Sin título')
+    end
   end
 
   describe 'cross-user authorization' do
