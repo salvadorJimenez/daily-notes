@@ -25,7 +25,7 @@ class TasksController < ApplicationController
   include DeleteConfirmable
 
   before_action :set_column, only: [:create]
-  before_action :set_task, only: %i[show]
+  before_action :set_task, only: %i[show update]
 
   # spec: task-detail "Task Detail modal opens pre-filled", "Column field
   # lists the board's own columns" — `@task.board.columns` (already ordered
@@ -43,7 +43,39 @@ class TasksController < ApplicationController
     ]
   end
 
+  # spec: task-detail "Changing and saving the Column field moves the task",
+  # "Saving without changing the column leaves it unchanged" — explicit
+  # Save (PATCH), no autosave. `position` is only reset to `nil` (re-
+  # appended by `Positionable` at the end of the target column) when the
+  # selected column actually differs from the task's current one; editing
+  # only name/description must never reshuffle the task within its current
+  # column.
+  def update
+    move_to_selected_column
+    @task.assign_attributes(task_update_params.except(:column_id))
+    save_with_position_retry!(@task)
+
+    render turbo_stream: [
+      turbo_stream.replace(@task, partial: 'tasks/task', locals: { task: @task }),
+      turbo_stream.update('task-detail-dialog', '')
+    ]
+  end
+
   private
+
+  # Only reassigns `@task.column` (and nils `position` so `Positionable`
+  # re-appends it at the end of the target column) when the selected column
+  # actually differs from the task's current one — a no-op Save (editing
+  # only name/description) must never reshuffle the task's position.
+  def move_to_selected_column
+    return if task_update_params[:column_id].blank?
+
+    target_column = current_user.columns.find(task_update_params[:column_id])
+    return if target_column.id == @task.column_id
+
+    @task.column = target_column
+    @task.position = nil
+  end
 
   # Scoped to `current_user.columns` so appending a task to another user's
   # column raises `ActiveRecord::RecordNotFound` (404).
@@ -61,6 +93,12 @@ class TasksController < ApplicationController
   # `:name` only — `description` stays blank, per the quick-add fast path.
   def task_params
     params.expect(task: [:name])
+  end
+
+  # Full Task Detail modal Save — `:name`, `:description`, and `:column_id`
+  # (the non-drag move mechanism, spec: task-detail).
+  def task_update_params
+    params.expect(task: %i[name description column_id])
   end
 
   # `@column` (set for `create`) is checked first: a `create` failure can
