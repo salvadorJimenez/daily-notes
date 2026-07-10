@@ -205,4 +205,34 @@ RSpec.describe 'Tasks', type: :request do
       expect(response.body).to include("target=\"task-detail-dialog\"")
     end
   end
+
+  # WU3 task-detail (spec: task-detail move mechanism, design.md decision #4
+  # "Column move" — cross-board move guard). Covers task 3.5/3.6: a crafted
+  # `column_id` for a column on ANOTHER board — even one the same user also
+  # owns — must be rejected, never silently succeed.
+  describe 'PATCH /tasks/:id cross-board move guard' do
+    let!(:task) { create(:task, column: column, name: 'Revisar PR') }
+    let!(:other_board) { create(:board, user: user, name: 'Otro tablero propio') }
+    let!(:foreign_column) { other_board.columns.first }
+
+    it "returns 404 for a column_id belonging to a DIFFERENT board, even one the same user owns" do
+      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 'does not move the task to the foreign column' do
+      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
+
+      expect(task.reload.column_id).to eq(column.id)
+    end
+
+    it 'logs the denied cross-board move attempt' do
+      allow(Log).to receive(:warn)
+
+      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: foreign_column.id } }
+
+      expect(Log).to have_received(:warn).with('record not found', message: anything, path: anything)
+    end
+  end
 end
