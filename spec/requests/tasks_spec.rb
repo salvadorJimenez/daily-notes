@@ -159,4 +159,50 @@ RSpec.describe 'Tasks', type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  # WU3 task-detail (spec: task-detail "Changing and saving the Column field
+  # moves the task", "Saving without changing the column leaves it
+  # unchanged"). Covers `PATCH /tasks/:id` (task 3.3) — explicit Save (no
+  # autosave-on-blur, unlike note-editor's Blocks).
+  describe 'PATCH /tasks/:id (spec: task-detail "explicit Save")' do
+    let!(:in_progress) { board.columns.find_by(name: 'In Progress') }
+    let!(:task) { create(:task, column: column, name: 'Revisar PR', description: 'Ver comentarios') }
+
+    it 'updates name and description via explicit Save, without touching the column' do
+      patch task_path(task), params: { task: { name: 'Revisar PR (v2)', description: 'Listo', column_id: column.id } }
+
+      task.reload
+      expect(task.name).to eq('Revisar PR (v2)')
+      expect(task.description).to eq('Listo')
+      expect(task.column_id).to eq(column.id)
+    end
+
+    it "leaves the task's position within its column unchanged when only editing description" do
+      first_sibling = create(:task, column: column, name: 'Older sibling')
+      task.update!(position: 5)
+
+      patch task_path(task), params: { task: { name: task.name, description: 'Solo cambio la descripción', column_id: column.id } }
+
+      expect(task.reload.position).to eq(5)
+      expect(first_sibling.reload.position).not_to eq(task.reload.position)
+    end
+
+    it 'moves the task to the selected column, re-appended at the end (position = nil re-append)' do
+      create_list(:task, 2, column: in_progress)
+
+      patch task_path(task), params: { task: { name: task.name, description: task.description, column_id: in_progress.id } }
+
+      task.reload
+      expect(task.column_id).to eq(in_progress.id)
+      expect(task.position).to eq(in_progress.tasks.maximum(:position))
+    end
+
+    it 'replaces the task card via turbo_stream and closes the dialog frame' do
+      patch task_path(task), params: { task: { name: 'Revisar PR (v2)', description: task.description, column_id: column.id } }
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('Revisar PR (v2)')
+      expect(response.body).to include("target=\"task-detail-dialog\"")
+    end
+  end
 end
