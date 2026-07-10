@@ -415,5 +415,23 @@ RSpec.describe 'Tasks', type: :request do
 
       expect(response.body).to include('data-controller="inline-edit"')
     end
+
+    # The context-menu rename is NOT frame-scoped (no `task-detail-dialog` is
+    # open when it's used), unlike the modal Save's frame-scoped write
+    # failure test above — no `Turbo-Frame` header is sent here, so this must
+    # take `WriteFailureHandling`'s plain `redirect_to` branch, not
+    # `render_write_failure_in_frame`'s in-place re-render.
+    it 'redirects to the board with an alert and logs when the rename fails at the DB level' do
+      allow_any_instance_of(Task).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      patch task_path(task), params: { task: { name: 'Revisar PR (v2)' } }
+
+      expect(response).to redirect_to(board_path(column.board))
+      expect(response).not_to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
   end
 end
