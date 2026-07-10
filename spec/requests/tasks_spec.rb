@@ -55,4 +55,55 @@ RSpec.describe 'Tasks', type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  describe 'concurrent create race (spec: design.md shared position race-retry, mirrors BlocksController)' do
+    it 'retries once and succeeds instead of losing the write on ActiveRecord::RecordNotUnique' do
+      # Mirrors the Block regression test in spec/requests/blocks_spec.rb — a
+      # true two-connection race isn't reproducible deterministically here,
+      # so stub `Task#save!` to raise `ActiveRecord::RecordNotUnique` on its
+      # first call only, exercising `PositionRetryable`'s retry branch for
+      # real.
+      call_count = 0
+      allow_any_instance_of(Task).to receive(:save!).and_wrap_original do |method|
+        call_count += 1
+        raise ActiveRecord::RecordNotUnique, 'stub: unique index violation on (column_id, position)' if call_count == 1
+
+        method.call
+      end
+
+      expect do
+        post column_tasks_path(column), params: { task: { name: 'Revisar PR' } }
+      end.to change { column.tasks.count }.by(1)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(call_count).to eq(2)
+    end
+
+    it 'does not retry a second time and lets a repeated collision fall through to the write-failure rescue' do
+      allow_any_instance_of(Task).to receive(:save!)
+        .and_raise(ActiveRecord::RecordNotUnique, 'stub: unique index violation on (column_id, position)')
+      allow(Log).to receive(:warn)
+
+      expect do
+        post column_tasks_path(column), params: { task: { name: 'Revisar PR' } }
+      end.not_to(change { column.tasks.count })
+
+      expect(response).to redirect_to(board_path(column.board))
+      expect(flash[:alert]).to be_present
+    end
+  end
+
+  describe 'error handling on write failures (BLOCKER: no test coverage on the WriteFailureHandling rescue path)' do
+    it 'redirects back to the board (not root_path) with an alert and logs when task creation fails at the DB level' do
+      allow_any_instance_of(Task).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      post column_tasks_path(column), params: { task: { name: 'Revisar PR' } }
+
+      expect(response).to redirect_to(board_path(column.board))
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+  end
 end

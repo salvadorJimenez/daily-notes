@@ -5,16 +5,23 @@
 # `description`, no modal (the full Task Detail modal is WU3's
 # `tasks#show`). `Task#default_name` (before_validation) defaults a
 # blank/missing name to "Sin título" before the presence check ever runs —
-# so `create!` is used directly (mirrors ColumnsController). `position` is
-# assigned by `Positionable` (append-only, max + 1), not computed here.
-# DB-level write failures are still handled by `WriteFailureHandling`.
+# so `save!` (via `PositionRetryable#save_with_position_retry!`) is used
+# directly (mirrors ColumnsController), with the build+retry split letting a
+# concurrent `RecordNotUnique` on `(column_id, position)` retry once instead
+# of losing the write — see `PositionRetryable`. `position` is assigned by
+# `Positionable` (append-only, max + 1), not computed here. DB-level write
+# failures are still handled by `WriteFailureHandling`, redirecting back to
+# the owning board (not `root_path`) so a failure doesn't bounce the user
+# out of the board they were working in.
 class TasksController < ApplicationController
   include WriteFailureHandling
+  include PositionRetryable
 
   before_action :set_column, only: [:create]
 
   def create
-    @task = @column.tasks.create!(task_params)
+    @task = @column.tasks.build(task_params)
+    save_with_position_retry!(@task)
 
     render turbo_stream: [
       turbo_stream.append("column-#{@column.id}-tasks", partial: 'tasks/task', locals: { task: @task }),
@@ -33,5 +40,9 @@ class TasksController < ApplicationController
   # `:name` only — `description` stays blank, per the quick-add fast path.
   def task_params
     params.expect(task: [:name])
+  end
+
+  def write_failure_redirect_path
+    board_path(@column.board)
   end
 end

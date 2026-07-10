@@ -50,4 +50,55 @@ RSpec.describe 'Columns', type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  describe 'concurrent create race (spec: design.md shared position race-retry, mirrors BlocksController)' do
+    it 'retries once and succeeds instead of losing the write on ActiveRecord::RecordNotUnique' do
+      # Mirrors the Block regression test in spec/requests/blocks_spec.rb — a
+      # true two-connection race isn't reproducible deterministically here,
+      # so stub `Column#save!` to raise `ActiveRecord::RecordNotUnique` on
+      # its first call only, exercising `PositionRetryable`'s retry branch
+      # for real.
+      call_count = 0
+      allow_any_instance_of(Column).to receive(:save!).and_wrap_original do |method|
+        call_count += 1
+        raise ActiveRecord::RecordNotUnique, 'stub: unique index violation on (board_id, position)' if call_count == 1
+
+        method.call
+      end
+
+      expect do
+        post board_columns_path(board), params: { column: { name: 'Review' } }
+      end.to change { board.columns.count }.by(1)
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(call_count).to eq(2)
+    end
+
+    it 'does not retry a second time and lets a repeated collision fall through to the write-failure rescue' do
+      allow_any_instance_of(Column).to receive(:save!)
+        .and_raise(ActiveRecord::RecordNotUnique, 'stub: unique index violation on (board_id, position)')
+      allow(Log).to receive(:warn)
+
+      expect do
+        post board_columns_path(board), params: { column: { name: 'Review' } }
+      end.not_to(change { board.columns.count })
+
+      expect(response).to redirect_to(board_path(board))
+      expect(flash[:alert]).to be_present
+    end
+  end
+
+  describe 'error handling on write failures (BLOCKER: no test coverage on the WriteFailureHandling rescue path)' do
+    it 'redirects back to the board, not root_path, with an alert and logs when column creation fails' do
+      allow_any_instance_of(Column).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+      allow(Log).to receive(:warn)
+
+      post board_columns_path(board), params: { column: { name: 'Review' } }
+
+      expect(response).to redirect_to(board_path(board))
+      expect(flash[:alert]).to be_present
+      expect(Log).to have_received(:warn)
+    end
+  end
 end

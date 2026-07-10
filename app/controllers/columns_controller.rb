@@ -4,17 +4,24 @@
 # appends a new column", boards-crud "Inline column creation"). `create`
 # never actually fails validation in practice — `Column#default_name`
 # (before_validation) defaults a blank/missing name to "Sin título" before
-# the presence check ever runs — so `create!` is used directly (mirrors
-# BoardsController/FoldersController). `position` is assigned by
+# the presence check ever runs — so `save!` (via
+# `PositionRetryable#save_with_position_retry!`) is used directly (mirrors
+# BoardsController/FoldersController), with the build+retry split letting a
+# concurrent `RecordNotUnique` on `(board_id, position)` retry once instead
+# of losing the write — see `PositionRetryable`. `position` is assigned by
 # `Positionable` (append-only, max + 1), not computed here. DB-level write
-# failures are still handled by `WriteFailureHandling`.
+# failures are still handled by `WriteFailureHandling`, redirecting back to
+# the board (not `root_path`) so a failure doesn't bounce the user out of
+# the board they were working in.
 class ColumnsController < ApplicationController
   include WriteFailureHandling
+  include PositionRetryable
 
   before_action :set_board, only: [:create]
 
   def create
-    @column = @board.columns.create!(column_params)
+    @column = @board.columns.build(column_params)
+    save_with_position_retry!(@column)
 
     # `turbo_stream.before` (not `.append`) keeps the "+ Agregar columna"
     # affordance pinned at the end of the row (spec: board-view "Adding a
@@ -39,5 +46,9 @@ class ColumnsController < ApplicationController
 
   def column_params
     params.expect(column: [:name])
+  end
+
+  def write_failure_redirect_path
+    board_path(@board)
   end
 end

@@ -31,6 +31,14 @@ module WriteFailureHandling
 
   def handle_write_failure(exception)
     Log.warn('write action failed', message: exception.message, path: request.path)
-    redirect_to root_path, alert: WRITE_FAILURE_ALERT
+    redirect_to write_failure_redirect_path, alert: WRITE_FAILURE_ALERT
+  end
+
+  # Board-agnostic default (Folder/Note/Board creation failures have no
+  # single "current board" to bounce back to). Board-scoped controllers
+  # (Column/Task) override this to redirect back to the board being edited
+  # instead of losing the user's context on the notes index.
+  def write_failure_redirect_path
+    root_path
   end
 end
