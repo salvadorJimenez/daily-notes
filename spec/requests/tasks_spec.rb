@@ -160,6 +160,24 @@ RSpec.describe 'Tasks', type: :request do
     end
   end
 
+  # WU4 boards-crud cross-user authorization sweep (task 4.11) — closes a
+  # coverage gap left over from WU3: `PATCH /tasks/:id` (both the full modal
+  # Save and the WU4 context-menu rename share this action) was never
+  # directly tested against another user's task, only `GET show` and
+  # `DELETE destroy` were. `set_task`'s `current_user.tasks.find` scoping
+  # already covers this correctly (built in WU3) — this closes the gap in
+  # coverage, not a new implementation.
+  describe "PATCH /tasks/:id for another user's task" do
+    let!(:other_task) { create(:task, column: create(:board).columns.first, name: 'Ajena') }
+
+    it "returns 404, does not rename the other user's task" do
+      patch task_path(other_task), params: { task: { name: 'Hijacked' } }
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_task.reload.name).not_to eq('Hijacked')
+    end
+  end
+
   # WU3 task-detail (spec: task-detail "Changing and saving the Column field
   # moves the task", "Saving without changing the column leaves it
   # unchanged"). Covers `PATCH /tasks/:id` (task 3.3) — explicit Save (no
