@@ -292,6 +292,17 @@ RSpec.describe 'Tasks', type: :request do
       end
     end
 
+    describe "GET /tasks/:id/confirm_delete for another user's task" do
+      let!(:other_task) { create(:task, column: create(:board).columns.first, name: 'Ajena') }
+
+      it "returns 404, not the other user's delete confirmation" do
+        get confirm_delete_task_path(other_task)
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.body).not_to include(other_task.name)
+      end
+    end
+
     describe 'DELETE /tasks/:id' do
       it 'destroys the task' do
         expect { delete task_path(task) }.to change(Task, :count).by(-1)
