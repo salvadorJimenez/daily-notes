@@ -25,7 +25,7 @@ class TasksController < ApplicationController
   include DeleteConfirmable
 
   before_action :set_column, only: [:create]
-  before_action :set_task, only: %i[show update]
+  before_action :set_task, only: %i[show update destroy confirm_delete]
 
   # spec: task-detail "Task Detail modal opens pre-filled", "Column field
   # lists the board's own columns" — `@task.board.columns` (already ordered
@@ -57,6 +57,28 @@ class TasksController < ApplicationController
 
     render turbo_stream: [
       turbo_stream.replace(@task, partial: 'tasks/task', locals: { task: @task }),
+      turbo_stream.update('task-detail-dialog', '')
+    ]
+  end
+
+  # spec: task-detail "Persistent delete link in the modal footer" — a Task
+  # is always a leaf (no children of its own), so it always gets the plain
+  # copy, mirroring NotesController#confirm_delete.
+  def confirm_delete
+    render partial: 'delete_confirmations/dialog',
+           locals: { name: @task.name, body_copy: PLAIN_DELETE_COPY, destroy_url: task_path(@task) }
+  end
+
+  # Closes BOTH the delete-dialog and task-detail-dialog frames — the
+  # trigger link lives inside the (still open) task-detail-dialog, so
+  # deleting must dismiss the confirmation AND the modal it was opened
+  # from, not just the confirmation.
+  def destroy
+    @task.destroy!
+
+    render turbo_stream: [
+      turbo_stream.remove(@task),
+      turbo_stream.update('delete-dialog', ''),
       turbo_stream.update('task-detail-dialog', '')
     ]
   end
