@@ -155,4 +155,31 @@ class TasksController < ApplicationController
   def write_failure_redirect_path
     board_path(@column&.board || @task.board)
   end
+
+  # `update`/`destroy` are the only frame-scoped write actions here (`show`
+  # loads the form into `task-detail-dialog`; `confirm_delete` loads the
+  # confirmation into `delete-dialog`) — `create`'s quick-add form is not
+  # frame-wrapped, so it never reaches this method (see
+  # WriteFailureHandling#handle_write_failure's `turbo_frame_request?`
+  # branch). Re-rendering `@task`'s current in-memory state (edits already
+  # `assign_attributes`-applied, just not persisted) means a failed Save
+  # doesn't discard what the user typed.
+  def render_write_failure_in_frame
+    case action_name
+    when 'update' then render_task_detail_write_failure
+    when 'destroy' then render_delete_confirmation_write_failure
+    else super
+    end
+  end
+
+  def render_task_detail_write_failure
+    render 'tasks/show', locals: { write_failed: true }, status: :unprocessable_content
+  end
+
+  def render_delete_confirmation_write_failure
+    render partial: 'delete_confirmations/dialog',
+           locals: { name: @task.name, body_copy: PLAIN_DELETE_COPY, destroy_url: task_path(@task),
+                     write_failed: true },
+           status: :unprocessable_content
+  end
 end

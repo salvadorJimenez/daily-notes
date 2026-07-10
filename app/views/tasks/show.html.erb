@@ -37,8 +37,18 @@
               class: 'task-detail-form__select' %>
       </div>
 
-      <%# Hidden until a failed PATCH surfaces it (dialog_controller.js#handleSubmitEnd). %>
-      <p class="task-detail-dialog__error" data-dialog-target="error" hidden>No se pudo guardar. Inténtalo de nuevo.</p>
+      <%# Rendered visible up front by TasksController#render_write_failure_in_frame on a
+          DB-level write failure (`write_failed` local) — a full Turbo Frame
+          re-render replaces this whole `<dialog>`, including its old
+          `data-dialog-target="error"` node, BEFORE `turbo:submit-end` fires
+          (dialog_controller.js#handleSubmitEnd only ever mutates the node
+          that's about to be discarded, so it can't be the thing that makes
+          this banner visible for a re-rendered frame). The `hidden`
+          attribute/JS toggle still matters for a genuine network-level
+          failure (fetch itself rejects, no response, no re-render at all)
+          — that's the scenario `handleSubmitEnd` still covers. %>
+      <p class="task-detail-dialog__error" data-dialog-target="error"
+         <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
 
       <div class="task-detail-dialog__footer">
         <%# spec: task-detail "Persistent delete link in the modal footer" —
