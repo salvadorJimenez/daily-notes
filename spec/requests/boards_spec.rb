@@ -60,7 +60,7 @@ RSpec.describe 'Boards', type: :request do
       # pass even if a board row's link pointed at the wrong board — parse
       # the markup and assert the specific `<a class="note__link"
       # href="...">` fragment resolves to each board's own `board_path`.
-      doc = Nokogiri::HTML::Document.parse(response.body)
+      doc = response.parsed_body
       link_a = doc.at_css("a.note__link[href='#{board_path(board_a)}']")
       link_b = doc.at_css("a.note__link[href='#{board_path(board_b)}']")
 
