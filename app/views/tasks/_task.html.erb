@@ -1,8 +1,28 @@
 <%# Task card (spec: board-view "Task cards render in position order within
-    their column"). The name links into `tasks#show` (WU3's Task Detail
-    modal, spec: task-detail "Task Detail modal opens pre-filled") —
+    their column"; boards-crud "Rename via Context Menu", "Contents-aware
+    delete confirmation copy"). The name links into `tasks#show` (WU3's Task
+    Detail modal, spec: task-detail "Task Detail modal opens pre-filled") —
     `data-turbo-frame` targets the always-present `task-detail-dialog` frame
-    in the layout, so opening a card never navigates the whole page. %>
-<li id="<%= dom_id(task) %>" class="task-card">
-  <%= link_to task.name, task_path(task), class: 'task-card__name', data: { turbo_frame: 'task-detail-dialog' } %>
+    in the layout, so opening a card never navigates the whole page.
+
+    `inline-edit` toggles the card between its display row and the rename
+    form, reused from `folders/_inline_form` exactly like Folder/Note/Board/
+    Column rename — this is the lighter-weight, name-only rename (task
+    4.5/4.6), distinct from the full Task Detail modal Save above. The
+    Context Menu icon is revealed on hover (spec: boards-crud "Board,
+    Column, and Task rows/cards MUST expose a context-menu icon on hover"),
+    reusing the same generic `.context-menu` markup/CSS as Folder/Note/
+    Board/Column — its "Eliminar" reuses the confirm_delete/destroy actions
+    already built in WU3 for the modal footer's "Eliminar tarea" link. %>
+<li id="<%= dom_id(task) %>" class="task-card" data-controller="inline-edit">
+  <div class="task-card__row" data-inline-edit-target="display">
+    <%= link_to task.name, task_path(task), class: 'task-card__name', data: { turbo_frame: 'task-detail-dialog' } %>
+    <div class="task-card__actions">
+      <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_task_path(task) %>
+    </div>
+  </div>
+  <div class="task-card__inline-form" data-inline-edit-target="form" hidden>
+    <%= render 'folders/inline_form', url: task_path(task), method: :patch, value: task.name,
+          placeholder: 'Sin título', field_name: 'task[name]' %>
+  </div>
 </li>

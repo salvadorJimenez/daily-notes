@@ -44,18 +44,22 @@ class TasksController < ApplicationController
   end
 
   # spec: task-detail "Changing and saving the Column field moves the task",
-  # "Saving without changing the column leaves it unchanged" — explicit
-  # Save (PATCH), no autosave. `position` is only reset to `nil` (re-
-  # appended by `Positionable` at the end of the target column) when the
-  # selected column actually differs from the task's current one; editing
-  # only name/description must never reshuffle the task within its current
-  # column.
+  # "Saving without changing the column leaves it unchanged"; boards-crud
+  # "Renaming a task via context menu" — explicit Save (PATCH), no autosave.
+  # `position` is only reset to `nil` (re-appended by `Positionable` at the
+  # end of the target column) when the selected column actually differs from
+  # the task's current one; editing only name/description must never
+  # reshuffle the task within its current column. Serves BOTH the full Task
+  # Detail modal Save (name/description/column, always sends `column_id`)
+  # AND the card's lighter-weight context-menu rename (name only, WU4 task
+  # 4.5/4.6) — see `#task_detail_dialog_close_stream` for how the response
+  # tells the two apart.
   def update
     move_to_selected_column
     @task.assign_attributes(task_update_params.except(:column_id))
     save_with_position_retry!(@task)
 
-    render turbo_stream: task_render_streams + [turbo_stream.update('task-detail-dialog', '')]
+    render turbo_stream: task_render_streams + task_detail_dialog_close_stream
   end
 
   # spec: task-detail "Persistent delete link in the modal footer" — a Task
@@ -100,6 +104,20 @@ class TasksController < ApplicationController
       turbo_stream.remove(@task),
       turbo_stream.append("column-#{@task.column_id}-tasks", partial: 'tasks/task', locals: { task: @task })
     ]
+  end
+
+  # spec: boards-crud "Renaming a task via context menu" — the card's
+  # inline-input rename form (`app/views/tasks/_task.html.erb`) posts
+  # `task[name]` ONLY, with no `column_id` key in the request at all
+  # (distinct from the modal Save form, which always submits a `column_id`
+  # value via its `<select>`, even when unchanged). `#update` is shared by
+  # both flows; only the full modal Save actually has a `task-detail-dialog`
+  # frame open to close — closing it unconditionally would blank out a
+  # dialog the card rename never opened in the first place.
+  def task_detail_dialog_close_stream
+    return [] unless task_update_params.key?(:column_id)
+
+    [turbo_stream.update('task-detail-dialog', '')]
   end
 
   # Only reassigns `@task.column` (and nils `position` so `Positionable`

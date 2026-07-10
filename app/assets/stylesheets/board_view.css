@@ -100,11 +100,40 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 }
 
+.task-card__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .task-card__name {
   display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   color: var(--color-text);
   font-weight: 700;
   font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Task card's Context Menu (spec: boards-crud "Rename via Context Menu")
+   — hidden until the row is hovered/focused, same reveal pattern as
+   `.column__actions`/`.note__actions`. */
+.task-card__actions {
+  display: flex;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.task-card__row:hover .task-card__actions,
+.task-card__row:focus-within .task-card__actions {
+  opacity: 1;
+}
+
+.task-card__inline-form {
+  margin-top: 8px;
 }
 
 /* "+ Agregar tarjeta" per-column quick-add (spec: board-view "Inline
