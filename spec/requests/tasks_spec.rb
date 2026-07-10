@@ -347,4 +347,44 @@ RSpec.describe 'Tasks', type: :request do
       end
     end
   end
+
+  # WU4 boards-crud (spec: boards-crud "Rename via Context Menu"). Covers
+  # task 4.5 — a lighter-weight, name-only rename distinct from the full
+  # Task Detail modal Save (which always sends `column_id` too). Reuses the
+  # SAME `PATCH /tasks/:id` endpoint as the modal Save (task 4.6): the
+  # payload shape (no `column_id` key at all) is what tells `#update` this
+  # is the card's inline rename, not a modal Save, so it must not also try
+  # to close the (not open) `task-detail-dialog` frame.
+  describe 'PATCH /tasks/:id via context-menu Renombrar (name-only, distinct from the modal Save)' do
+    let!(:task) { create(:task, column: column, name: 'Revisar PR', description: 'Ver comentarios') }
+
+    it "updates only the task's name, from the card's inline input" do
+      patch task_path(task), params: { task: { name: 'Revisar PR (v2)' } }
+
+      task.reload
+      expect(task.name).to eq('Revisar PR (v2)')
+      expect(task.description).to eq('Ver comentarios')
+      expect(task.column_id).to eq(column.id)
+    end
+
+    it 'falls back to "Sin título" when renamed with an empty name' do
+      patch task_path(task), params: { task: { name: '' } }
+
+      expect(task.reload.name).to eq('Sin título')
+    end
+
+    it 'replaces the task card via turbo_stream, without closing the (not open) task-detail-dialog frame' do
+      patch task_path(task), params: { task: { name: 'Revisar PR (v2)' } }
+
+      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+      expect(response.body).to include('Revisar PR (v2)')
+      expect(response.body).not_to include('target="task-detail-dialog"')
+    end
+
+    it 'renders the inline-edit-controlled card markup' do
+      patch task_path(task), params: { task: { name: 'Revisar PR (v2)' } }
+
+      expect(response.body).to include('data-controller="inline-edit"')
+    end
+  end
 end
