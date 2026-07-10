@@ -106,4 +106,57 @@ RSpec.describe 'Tasks', type: :request do
       expect(Log).to have_received(:warn)
     end
   end
+
+  # WU3 task-detail (spec: task-detail "Task Detail modal opens pre-filled",
+  # "Column field lists the board's own columns"). Covers `GET /tasks/:id`
+  # (task 3.1) — the modal loads into the always-present `task-detail-dialog`
+  # Turbo Frame, pre-filled with the task's current name/description, and a
+  # Column `<select>` scoped to the task's own board (never a system-wide
+  # Column list).
+  describe 'GET /tasks/:id (spec: task-detail "Task Detail modal opens pre-filled")' do
+    let!(:in_progress) { board.columns.find_by(name: 'In Progress') }
+    let!(:task) { create(:task, column: column, name: 'Revisar PR', description: 'Ver comentarios') }
+
+    it 'renders into the task-detail-dialog Turbo Frame, pre-filled with name/description' do
+      get task_path(task)
+
+      doc = response.parsed_body
+      expect(doc.at_css('turbo-frame#task-detail-dialog')).to be_present
+      expect(doc.at_css('input[name="task[name]"]')&.[]('value')).to eq('Revisar PR')
+      expect(doc.at_css('textarea[name="task[description]"]')&.text).to eq('Ver comentarios')
+    end
+
+    it "offers exactly the task's own board columns, in position order, with the current column pre-selected" do
+      get task_path(task)
+
+      doc = response.parsed_body
+      select_node = doc.at_css('select[name="task[column_id]"]')
+      option_names = select_node.css('option').map(&:text)
+      selected_value = select_node.at_css('option[selected]')&.[]('value')
+
+      expect(option_names).to eq(%w[To\ Do In\ Progress Done])
+      expect(selected_value).to eq(column.id.to_s)
+    end
+
+    it "does not offer another board's columns" do
+      other_board = create(:board, user: user, name: 'Ajeno propio')
+
+      get task_path(task)
+
+      doc = response.parsed_body
+      option_values = doc.at_css('select[name="task[column_id]"]').css('option').map { |o| o['value'] }
+
+      expect(option_values).not_to include(*other_board.columns.pluck(:id).map(&:to_s))
+    end
+  end
+
+  describe "GET /tasks/:id for another user's task" do
+    let!(:other_task) { create(:task, column: create(:board).columns.first) }
+
+    it 'returns 404, not the other user\'s task' do
+      get task_path(other_task)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end
