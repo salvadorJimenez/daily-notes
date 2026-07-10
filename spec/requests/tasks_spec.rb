@@ -235,4 +235,46 @@ RSpec.describe 'Tasks', type: :request do
       expect(Log).to have_received(:warn).with('record not found', message: anything, path: anything)
     end
   end
+
+  # WU3 task-detail (spec: task-detail "Persistent delete link in the modal
+  # footer"). Covers task 3.7 — "Eliminar tarea" reuses the generic
+  # delete_confirmations/_dialog two-step (GET confirm_delete renders the
+  # dialog, DELETE removes the task and closes both dialog frames).
+  describe 'Eliminar tarea (spec: task-detail "Persistent delete link in the modal footer")' do
+    let!(:task) { create(:task, column: column, name: 'Revisar PR') }
+
+    describe 'GET /tasks/:id/confirm_delete' do
+      it 'renders the plain (leaf) delete confirmation copy, naming the task' do
+        get confirm_delete_task_path(task)
+
+        expect(response.body).to include('delete-dialog')
+        expect(response.body).to include('Revisar PR')
+        expect(response.body).to include('Esta acción no se puede deshacer.')
+      end
+    end
+
+    describe 'DELETE /tasks/:id' do
+      it 'destroys the task' do
+        expect { delete task_path(task) }.to change(Task, :count).by(-1)
+      end
+
+      it 'removes the card and closes both dialog frames via turbo_stream' do
+        delete task_path(task)
+
+        expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
+        expect(response.body).to include("target=\"delete-dialog\"")
+        expect(response.body).to include("target=\"task-detail-dialog\"")
+      end
+    end
+
+    describe "DELETE /tasks/:id for another user's task" do
+      let!(:other_task) { create(:task, column: create(:board).columns.first) }
+
+      it "returns 404, does not destroy the other user's task" do
+        expect { delete task_path(other_task) }.not_to change(Task, :count)
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+  end
 end
