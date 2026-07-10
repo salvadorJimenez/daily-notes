@@ -619,3 +619,101 @@ Task Detail's Column select is genuinely scoped to the task's own board (verifie
 The one WARNING is a real, undisclosed test-coverage gap: `update`'s use of `WriteFailureHandling`/`PositionRetryable` is correctly wired in code but untested at the `update` action specifically, despite being an explicit apply instruction. This does not block the PR (low residual risk given the shared, already-proven generic retry implementation) but should be closed before or during WU4, and the silent-omission pattern should be called out so it isn't repeated.
 
 **PR3 (WU3 task-detail) is safe to consider closed, with one follow-up test recommended (not blocking). Proceed to PR4 (WU4 boards-crud), based off `sdd/boards-core-02-board-view` tip `4790666` (sibling of WU3 per design.md's `WU1 -> WU2 -> {WU3, WU4}` merge-order note — NOT based off WU3's branch).**
+
+---
+
+# PR3 post-fix re-verify — boards-core (WU3 task-detail, frame-scoped write-failure fix pass)
+
+**Branch**: `sdd/boards-core-03-task-detail`, based on `sdd/boards-core-02-board-view` tip `4790666` (linear chain — confirmed via `git merge-base sdd/boards-core-02-board-view sdd/boards-core-03-task-detail` = `4790666`; the tracker branch `sdd/boards-core` itself has NOT been fast-forwarded past `main`, so in practice each WU branches off the immediately preceding WU's tip, not off the tracker)
+**HEAD**: `57fb22d` — `git log --oneline` confirms 5 new commits on top of the original PR3 verify tip `6f9d012`: `32ddf75`, `82c89d6`, `3eca3d0`, `7eadc2b`, `57fb22d`
+**Trigger**: original PR3 verify PASSED (0 CRITICAL, 1 WARNING); a parallel 4R review fan-out subsequently found a genuine functional bug (Turbo Frame-scoped Save/Delete silently discarding failed writes) that the user approved fixing
+**Mode**: Strict TDD (project-wide) — see TDD Discipline note below for a deviation found in this specific fix pass
+**Verdict**: **PASS** — 0 CRITICAL, 2 WARNING (1 new, 1 minor process note), 0 blocking SUGGESTION. Both WARNINGs from the *original* PR3 verify (coverage gap on `TasksController#update`'s write-failure path, and the missing "absent from old column" system-spec assertion) are now independently confirmed CLOSED by this fix pass.
+
+## Root fix verification — `WriteFailureHandling#handle_write_failure`
+
+Read `app/controllers/concerns/write_failure_handling.rb` at HEAD directly:
+
+```ruby
+def handle_write_failure(exception)
+  Log.warn('write action failed', message: exception.message, path: request.path, method: request.method)
+  return render_write_failure_in_frame if turbo_frame_request?
+  redirect_to write_failure_redirect_path, alert: WRITE_FAILURE_ALERT
+end
+```
+
+- The branch is genuinely conditional on Rails' own `turbo_frame_request?` (keys off the `Turbo-Frame` header Turbo's frame JS adds automatically to any frame-scoped `fetch()`) — not a heuristic on controller/action name, so it cannot misfire for the wrong request shape.
+- The non-frame fallback (`redirect_to write_failure_redirect_path, alert:`) is byte-for-byte the pre-fix behavior, confirmed still reachable and exercised: re-ran `spec/requests/boards_spec.rb`'s pre-existing "redirects with an alert and logs when board creation fails at the DB level" test in isolation (`bin/rspec spec/requests/boards_spec.rb -e "write failure"` → 1 example, 0 failures) and confirmed by reading `BoardsController`/`ColumnsController` — neither overrides `render_write_failure_in_frame`, and neither action is frame-scoped, so `Board`/`Column` creation write failures are provably unaffected by this fix.
+- The concern's default `render_write_failure_in_frame` (reached only if a future frame-scoped action forgets to override it) still falls back to the same redirect rather than raising — a defensible "fail safe, not fail loud" default, documented inline.
+- Confirmed `BlocksController` does **not** `include WriteFailureHandling` at all and was correctly left untouched — it already used a different, already-correct pattern (non-bang `#update` + `422` re-render of the same frame) per the concern's own header comment, so it was never subject to this bug and required no fix.
+
+## In-place re-render correctness — including the edit-retention question
+
+`TasksController#render_write_failure_in_frame` correctly dispatches on `action_name` (`update`/`destroy`) and re-renders `tasks/show`/`delete_confirmations/_dialog` with `status: :unprocessable_content` — confirmed both by static reading and by the passing request specs (`spec/requests/tasks_spec.rb:313-348`) which assert the exact status code, `expect(response).not_to be_redirect`, and the correct `turbo-frame id="..."` wrapper in the body.
+
+**Edit-retention check (explicitly requested, not pre-existing test coverage):** `TasksController#update` calls `@task.assign_attributes(task_update_params.except(:column_id))` **before** `save_with_position_retry!(@task)` raises — so by the time the rescue path renders `tasks/show`, `@task`'s in-memory `name`/`description`/`column_id` already reflect the just-typed edit, not the stale DB row. This is asserted by the code path (`PositionRetryable#save_with_position_retry!` only calls `record.save!`, no reload in between) and was independently confirmed live: wrote a throwaway request spec that stubs `Task#save!` to raise, PATCHes with `name: 'Nuevo nombre EDITADO'`, and asserts the re-rendered response body contains the just-typed string — **passed** (1 example, 0 failures), then deleted the throwaway file (not part of the permanent suite). This is genuinely correct behavior, matching the inline code comment's claim.
+
+**Gap found**: neither the fix agent's new request spec nor the new system spec actually assert this edit-retention behavior — `spec/requests/tasks_spec.rb:330` only checks `task.reload.name` (the **DB**, correctly still stale) and the system spec at `spec/system/task_detail_spec.rb:101-116` only checks the dialog stays open + error banner + DB unchanged, never that the typed value `'Revisar PR (listo)'` is still visible in the re-rendered form field. The behavior is real and correct (independently verified above), but it is untested — a future regression here (e.g., someone "simplifying" the rescue path to `render 'tasks/show'` without reusing the same `@task`) would not be caught by the current suite. **WARNING** (see Issues).
+
+## Folders/Notes retrofit — regression risk (highest priority per instructions)
+
+- `FoldersController#render_write_failure_in_frame` and `NotesController#render_write_failure_in_frame` both correctly `return super unless action_name == 'destroy'` (the only frame-scoped action in either controller), then recompute the exact same contents-aware `body_copy` their `confirm_delete` action already computes, and render with `status: :unprocessable_content` + `write_failed: true`.
+- Ran the full **pre-existing, unmodified** `spec/requests/folders_spec.rb` and `spec/requests/notes_spec.rb` suites in isolation (not just as part of the full run): `bin/rspec spec/requests/folders_spec.rb spec/requests/notes_spec.rb` → **43 examples, 0 failures**. Every pre-fix test (inline creation, rename, contents-aware confirm_delete copy, cascade destroy, cross-user 404s, the original non-frame `redirect_to root_path` write-failure tests) still passes unmodified.
+- Confirmed the new frame-scoped tests are genuinely additive, not replacements: `spec/requests/folders_spec.rb:143-157` and `spec/requests/notes_spec.rb:253-264` are new `it` blocks appended after the pre-existing "redirects ... when folder/note deletion fails" tests, which remain intact and still assert the plain (non-frame) `redirect_to(root_path)` path — proving both code paths (frame-scoped and not) are exercised and both pass.
+- No `openspec/specs/notes-crud/spec.md` (the already-archived, merged spec) requirement language mentions redirect-vs-frame-render as a spec-level behavior — this was purely an implementation-level bug, not a violation of any documented requirement, so no spec drift/update is needed on the archived `notes-core` spec files.
+
+## Root-cause claim (Turbo FrameController DOM replacement before `turbo:submit-end`) — fix coherence confirmed
+
+The claim itself (Turbo's `FrameController` swaps the frame's DOM node before dispatching `turbo:submit-end` against it) is not independently verified against Turbo's internals, but the **fix built on top of that claim is internally coherent and behaviorally proven**:
+- `dialog_controller.js#handleSubmitEnd` is unchanged (still only toggles `errorTarget.hidden = false`) — confirmed via reading the file; the fix does not remove or bypass this JS path, it adds a second, independent mechanism.
+- Both `app/views/delete_confirmations/_dialog.html.erb` and `app/views/tasks/show.html.erb` now render the error `<p>` **without** the `hidden` attribute whenever `local_assigns[:write_failed]` is true — a genuinely server-rendered visibility toggle, not a CSS class name reused for cosmetics.
+- The claim is falsifiable and was falsified/confirmed the way it should be: `spec/system/task_detail_spec.rb:101-116` is a **real headless-Chrome system spec** (`driven_by(:selenium_chrome_headless)`), not a request-spec proxy — it visits the actual page, fills the form, clicks "Guardar", and asserts `page.have_selector('.task-detail-dialog__error', text: 'No se pudo guardar')` is visible in the live DOM. This is exactly the class of assertion needed to prove a real-browser, real-Turbo-timing claim; a request spec alone (which never executes JS) could not have proven or disproven the DOM-replacement-before-event-dispatch claim either way. Ran green as part of the fresh 357/357 suite.
+
+## The 3 other fixes — spot-checked against both test and code
+
+1. **`3eca3d0` (blur wrong field)**: confirmed via `git show 3eca3d0` — a 1-line diff changing `find_field('task[description]').send_keys(:tab)`'s target from `.task-detail-form__input` (the Name field's CSS class) to the actually-edited `task[description]` field. Before the fix, the test blurred a field that was never filled in, so it passed for the wrong reason (there being no autosave anywhere) rather than proving no-autosave-on-blur specifically for the edited field. Genuine, meaningful correction.
+2. **`7eadc2b` (old-column-absence assertion)**: confirmed via `git show 7eadc2b` — adds `to_do_column = find('.column', text: 'To Do'); expect(to_do_column).to have_no_selector('.task-card__name', text: 'Revisar PR')` immediately after the existing new-column-presence assertion. This closes exactly the SUGGESTION raised in the original PR3 verify report ("does not add an explicit assertion that the card is absent from the old column"). Directly verified this assertion is real and would catch a stale-duplicate regression (the mechanism it guards, `turbo_stream.remove`/`dom_id`, was already structurally sound, so this raises assertion strength rather than fixing a live bug).
+3. **`57fb22d` (remove+append request-level pin)**: confirmed via `git show 57fb22d` — new request-spec example asserts `response.body` matches both `<turbo-stream action="remove" target="task_#{task.id}">` and `<turbo-stream action="append" target="column-#{in_progress.id}-tasks">` for a genuine cross-column PATCH. Read `TasksController#task_render_streams` to confirm the regex targets match the actual method's output shape exactly (`turbo_stream.remove(@task)` → `remove`/`task_<id>`; `turbo_stream.append("column-#{@task.column_id}-tasks", ...)` → `append`/`column-<id>-tasks`). This closes a real gap the original verify report implicitly noted was only proven at the DB/browser layers, never at the response-body layer — cheaper and more deterministic than the system spec for pinning this specific behavior.
+
+## Full suite + lint — re-run live, not taken on claim
+
+- `bin/rspec` (full suite): **357 examples, 0 failures** — matches apply-progress's claim exactly (351 baseline + 6 new: 3 `tasks_spec` + 1 `folders_spec` + 1 `notes_spec` + 1 system spec).
+- `bundle exec rubocop`: **116 files inspected, 0 offenses** — matches apply-progress's claim exactly.
+- `bin/rspec spec/requests/folders_spec.rb spec/requests/notes_spec.rb` in isolation: **43 examples, 0 failures** — confirms no cross-test pollution is masking a regression in the retrofitted, already-shipped controllers.
+- `bin/rspec spec/requests/boards_spec.rb -e "write failure"` in isolation: **1 example, 0 failures**, and read to confirm it still asserts `redirect_to(root_path)` — confirms the non-frame-scoped fallback path is genuinely untouched.
+
+## TDD discipline note on this specific fix pass
+
+`git log` shows the fix commit (`32ddf75`) precedes the test commit (`82c89d6`) — implementation before regression coverage, not RED-first. This is a real deviation from the project's Strict TDD Mode. Mitigating factors: (a) this is a bug-fix pass responding to a review-discovered, root-cause-diagnosed issue (the user's brief describes a diagnostic system-spec screenshot preceding the fix, i.e. the RED evidence existed as an ephemeral diagnostic artifact, not as a committed spec), not new-feature development where RED-first is unambiguously the right workflow; (b) `apply-progress`'s own writeup does not claim RED-first discipline for this fix pass (unlike its explicit "TDD Cycle Evidence" table for the *original* WU3 pass) — so this is not a disclosure violation, just an undisclosed-but-visible process deviation; (c) full regression coverage landed in the very next commit, and the full suite is green. **WARNING**, not CRITICAL — flagged for process awareness, not because the resulting code/tests are wrong.
+
+## Issues
+
+### CRITICAL
+None.
+
+### WARNING
+1. **Edit-retention on a failed Task Detail Save is correct but untested.** `TasksController#update`'s rescue path re-renders `tasks/show` with `@task`'s in-memory (unsaved) edits intact — genuinely correct behavior, confirmed live via a throwaway spec (see above) — but no test in the new suite (request or system) asserts the just-typed value is still visible in the re-rendered form. A future regression that discarded in-memory edits before the rescue-path render (e.g., an accidental `@task.reload` inserted anywhere in the rescue chain) would not be caught. Low urgency (behavior is correct today, and the fix's structure — assign-then-save-then-render-on-rescue — makes an accidental reload unlikely to be introduced casually), but should get a dedicated assertion (e.g., `expect(response.body).to include('Nuevo nombre')` in the existing frame-scoped-failure request spec) before or during WU4.
+2. **Fix committed before its regression test (`32ddf75` before `82c89d6`), a real deviation from Strict TDD Mode.** Not a correctness problem — the fix is fully covered by the immediately-following test commit and the full suite is green — but it is a genuine process deviation worth naming so it isn't repeated on the next urgent bug-fix pass. `apply-progress` does not misrepresent this (it never claims RED-first for the fix pass), so this is not a disclosure violation.
+
+### SUGGESTION
+None outstanding — both SUGGESTION/WARNING items from the original PR3 verify report are now confirmed closed (see below).
+
+## Original PR3 WARNING/SUGGESTION — re-checked, both now CLOSED
+
+- **Original WARNING** ("`WriteFailureHandling`/`PositionRetryable` coverage on `TasksController#update` is missing and undisclosed"): **CLOSED.** `spec/requests/tasks_spec.rb:316-331` now stubs `Task#save!` to raise `ActiveRecord::StatementInvalid` through a real `PATCH /tasks/:id` request and asserts the rescue path fires correctly. (Residual, very minor: this specifically covers the `StatementInvalid`/frame-scoped path, not a `RecordNotUnique`-retry-on-`update` scenario the way `create`'s "concurrent create race" describe block does — but this was not what the original WARNING asked for, and the retry logic itself is the same generic, already-proven `PositionRetryable#save_with_position_retry!` used by `create`.)
+- **Original SUGGESTION** ("Column-move system spec doesn't assert absence from the old column"): **CLOSED** by `7eadc2b` (see above).
+
+## Verdict
+
+**PASS.** All 5 fix-pass commits are genuine, correctly scoped, and independently verified against the actual code and a live re-run of the full suite (357/357) and Rubocop (116 files, 0 offenses) — not taken on claim. The root fix (`turbo_frame_request?` branch in `WriteFailureHandling`) is correct, the non-frame fallback is proven unaffected (Board/Column creation write-failure test re-run and confirmed still redirecting), and the frame-scoped in-place re-render genuinely preserves the user's unsaved edits (confirmed live, though this specific behavior is undertested — WARNING #1). The Folders/Notes retrofit onto already-merged, already-archived `notes-core` code is the highest-risk item per the task brief and is confirmed clean: all pre-existing specs pass unmodified, both in the full suite and in isolation, and no archived spec document contradicts the change (this was an implementation-level bug, not a spec violation). The root-cause claim about Turbo's DOM-replacement timing is not verified against Turbo's internals directly, but the fix built on it is coherent, and the regression is proven via a genuine real-browser system spec, not a request-spec proxy. The 3 minor test fixes (wrong-field blur, old-column-absence, remove+append pin) are all real, meaningful corrections, spot-checked against both the diff and the code they exercise. One process note (WARNING #2: fix-before-test ordering) is flagged for awareness, not because anything is broken.
+
+**PR3 (WU3 task-detail) — original implementation + this fix pass — is safe to consider closed.**
+
+### Next step: base structure has changed since the original PR3 verify
+
+The original PR3 verify recommended basing PR4 (WU4 boards-crud) off `sdd/boards-core-02-board-view` tip `4790666`, per `tasks.md`'s documented sibling-branch shape (`WU1 -> WU2 -> {WU3, WU4}`). **That recommendation is now superseded.** Two independent reasons:
+
+1. **Established practice in this repo is already a strict linear chain, not siblings off a shared point.** `git merge-base` confirms `sdd/boards-core-03-task-detail` is based on `sdd/boards-core-02-board-view`'s own tip (`4790666`), and the tracker branch `sdd/boards-core` itself has never been fast-forwarded past `main` — each WU branch in practice is created from the immediately preceding WU's tip, not from a shared tracker point. WU4 has not started yet, so there is no existing sibling branch to protect from "diff bleed" — the concern the tasks.md merge-order note was originally guarding against does not yet apply.
+2. **WU4 (boards-crud) needs this exact fix.** Per `tasks.md`, WU4 adds `confirm_delete`/`destroy` for `BoardsController`/`ColumnsController`, reusing the same `delete_confirmations/_dialog` → `delete-dialog` Turbo Frame pattern that `TasksController`/`FoldersController`/`NotesController` already use. If WU4 branches off `4790666` (pre-fix), its new Board/Column delete confirmations would reintroduce the exact same silently-discarded-failure bug this pass just fixed, requiring either a third redundant fix or a merge/rebase before WU4 can ship safely.
+
+**Recommendation: base PR4 (WU4 boards-crud) off `sdd/boards-core-03-task-detail` tip `57fb22d`** (this branch, post-fix), continuing the linear chain and inheriting the shared `WriteFailureHandling` fix so Board/Column delete confirmations get frame-scoped failure handling for free from the start, rather than needing it retrofitted a second time. `tasks.md`'s merge-order note should be updated to reflect this during WU4's apply phase.
