@@ -1,12 +1,22 @@
-<%# Board row (spec: app-shell "TABLEROS renders the real Board list").
-    Boards are a flat list, no nested tree (unlike Folder->Note) — no
-    collapse chevron, no nested body (design.md: "no collapse/nested body,
-    simpler than Folder"). Reuses the existing `.note__row`/`.note__link`
-    CSS (no new sidebar CSS) since visually it's the same flat-link row
-    shape as a Note row. Rename/delete (Context Menu) land in WU4
-    (boards-crud). %>
-<li id="<%= dom_id(board) %>" class="board">
-  <div class="note__row">
+<%# Board row (spec: app-shell "TABLEROS renders the real Board list",
+    boards-crud "Rename via Context Menu", "Contents-aware delete
+    confirmation copy"). Boards are a flat list, no nested tree (unlike
+    Folder->Note) — no collapse chevron, no nested body (design.md: "no
+    collapse/nested body, simpler than Folder"). Reuses the existing
+    `.note__row`/`.note__link`/`.note__actions`/`.note__inline-form` CSS (no
+    new sidebar CSS) since visually it's the same flat-link row shape as a
+    Note row — same on-hover Context Menu affordance too. `inline-edit`
+    toggles the row between its display state and the rename form, reused
+    from `folders/_inline_form` exactly like Folder/Note/Column rename. %>
+<li id="<%= dom_id(board) %>" class="board" data-controller="inline-edit">
+  <div class="note__row" data-inline-edit-target="display">
     <%= link_to board.name, board_path(board), class: 'note__link' %>
+    <div class="note__actions">
+      <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_board_path(board) %>
+    </div>
+  </div>
+  <div class="note__inline-form" data-inline-edit-target="form" hidden>
+    <%= render 'folders/inline_form', url: board_path(board), method: :patch, value: board.name,
+          placeholder: 'Nuevo tablero', field_name: 'board[name]' %>
   </div>
 </li>
