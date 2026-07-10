@@ -101,9 +101,7 @@ class BoardsController < ApplicationController
 
   def board_delete_copy
     task_count = current_user.tasks.where(board_id: @board.id).count
-    return PLAIN_DELETE_COPY if task_count.zero?
-
-    "Esta acción también eliminará sus #{task_count} tareas. No se puede deshacer."
+    cascade_delete_copy(task_count, 'tareas')
   end
 
   # `update` is not frame-scoped (rename is a plain inline-input PATCH, like

@@ -98,9 +98,7 @@ class ColumnsController < ApplicationController
 
   def column_delete_copy
     task_count = @column.tasks.count
-    return PLAIN_DELETE_COPY if task_count.zero?
-
-    "Esta acción también eliminará sus #{task_count} tareas. No se puede deshacer."
+    cascade_delete_copy(task_count, 'tareas')
   end
 
   # `@board` (set for `create`) is used first; `update`/`confirm_delete`/

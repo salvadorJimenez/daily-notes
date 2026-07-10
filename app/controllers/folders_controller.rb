@@ -38,12 +38,7 @@ class FoldersController < ApplicationController
   # with N >= 1 notes gets the cascade copy naming the exact count. Copy is
   # computed here, once, not in the shared dialog partial.
   def confirm_delete
-    children_count = @folder.notes.count
-    body_copy = if children_count.zero?
-                  PLAIN_DELETE_COPY
-                else
-                  "Esta acción también eliminará sus #{children_count} notas. No se puede deshacer."
-                end
+    body_copy = cascade_delete_copy(@folder.notes.count, 'notas')
 
     render partial: 'delete_confirmations/dialog',
            locals: { name: @folder.name, body_copy: body_copy, destroy_url: folder_path(@folder) }
@@ -92,12 +87,7 @@ class FoldersController < ApplicationController
   def render_write_failure_in_frame
     return super unless action_name == 'destroy'
 
-    children_count = @folder.notes.count
-    body_copy = if children_count.zero?
-                  PLAIN_DELETE_COPY
-                else
-                  "Esta acción también eliminará sus #{children_count} notas. No se puede deshacer."
-                end
+    body_copy = cascade_delete_copy(@folder.notes.count, 'notas')
 
     render partial: 'delete_confirmations/dialog',
            locals: { name: @folder.name, body_copy: body_copy, destroy_url: folder_path(@folder), write_failed: true },
