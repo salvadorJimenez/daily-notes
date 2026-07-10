@@ -55,10 +55,7 @@ class TasksController < ApplicationController
     @task.assign_attributes(task_update_params.except(:column_id))
     save_with_position_retry!(@task)
 
-    render turbo_stream: [
-      turbo_stream.replace(@task, partial: 'tasks/task', locals: { task: @task }),
-      turbo_stream.update('task-detail-dialog', '')
-    ]
+    render turbo_stream: task_render_streams + [turbo_stream.update('task-detail-dialog', '')]
   end
 
   # spec: task-detail "Persistent delete link in the modal footer" — a Task
@@ -84,6 +81,26 @@ class TasksController < ApplicationController
   end
 
   private
+
+  # `turbo_stream.replace` swaps a DOM node IN PLACE — it never relocates a
+  # node between different parent containers. That is correct for a plain
+  # name/description edit (the card must stay exactly where it was in its
+  # column's list), but WRONG for a Column move: the card would keep
+  # rendering inside its old column's `<ul>` until a full reload. When the
+  # column actually changed (`saved_change_to_column_id?`, set by the save
+  # just above), remove the card from wherever it is and append it to the
+  # END of its new column's list instead — matching `Positionable`'s
+  # append-only DB semantics.
+  def task_render_streams
+    unless @task.saved_change_to_column_id?
+      return [turbo_stream.replace(@task, partial: 'tasks/task', locals: { task: @task })]
+    end
+
+    [
+      turbo_stream.remove(@task),
+      turbo_stream.append("column-#{@task.column_id}-tasks", partial: 'tasks/task', locals: { task: @task })
+    ]
+  end
 
   # Only reassigns `@task.column` (and nils `position` so `Positionable`
   # re-appends it at the end of the target column) when the selected column
