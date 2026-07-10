@@ -997,3 +997,103 @@ Every prior PR (1–4) independently verified PASS, and this full-chain pass rec
 However, the full spec-vs-implementation cross-check surfaced exactly the class of gap this pass was designed to catch: **board-view's "board can be emptied of all columns" scenario has never been exercised by an automated test across any of the 4 PRs** — confirmed safe by direct runtime inspection, but not proven by a passing test, which is a hard-rule CRITICAL under this verification protocol.
 
 **Recommendation**: do not archive yet. Add the one missing test for the zero-columns scenario (cheap, ~15-20 lines, same shape as the other fix-pass tests already added in this PR), optionally drop the stray `.codegraph/.gitignore`, then re-run `bin/rspec`/`bundle exec rubocop` once more and re-verify this single CRITICAL is closed. Given the fix is trivial and isolated, this does not require re-verifying the whole chain again — a scoped re-verify of the new test plus a fresh full-suite run is sufficient before proceeding to `sdd-archive`.
+
+---
+
+# Scoped re-verify (post full-chain-verify fix)
+
+**Date**: 2026-07-10
+**Branch**: `sdd/boards-core-04-boards-crud`
+**Commit checked**: `6353df6` (`test(boards-core): cover empty-columns board render, drop stray tracked file`)
+**Scope**: this is NOT a re-run of the full chain. It confirms only the two items the FULL-CHAIN FINAL VERIFY above marked as blocking/flagged: (1) the CRITICAL — missing test for board-view's "A board can be emptied of all columns" scenario, (2) the WARNING — stray tracked `.codegraph/.gitignore`.
+
+## Item 1 (was CRITICAL) — new test for the empty-columns scenario
+
+`git show 6353df6 --stat` confirms `spec/requests/boards_spec.rb` (+9 lines) is the only spec file touched. Read the added example directly (`spec/requests/boards_spec.rb:133-140`, inside `describe 'GET /boards/:id (spec: board-view)'`, using the suite's existing `let!(:board) { create(:board, user: user, name: 'Sprint 12') }`, which per this codebase's `Board#seed_default_columns` `after_create` callback auto-seeds 3 starter columns):
+
+```ruby
+it 'renders successfully when a board has been emptied of all its columns' do
+  board.columns.destroy_all
+
+  get board_path(board)
+
+  expect(response).to have_http_status(:ok)
+  expect(response.body).to include('Agregar columna')
+end
+```
+
+This is a genuine exercise of the previously-untested path, not a rubber-stamp:
+- `board` is built via the `board` factory (real 3-column seed via `after_create`, confirmed in PR1's already-PASS report), so `columns.destroy_all` genuinely empties a board that started non-empty — matching spec.md's scenario wording exactly ("GIVEN a Board with only its 3 seeded Columns... WHEN the user deletes all 3 Columns").
+- `get board_path(board)` genuinely hits `BoardsController#show`, which renders `app/views/boards/show.html.erb`'s `render partial: 'columns/column', collection: @board.columns` — with `@board.columns` now empty, this collection render returns `nil`/renders nothing, and the assertion that the response is still `:ok` (not a 500) and still shows "Agregar columna" is a real, falsifiable check that the empty-collection render path doesn't blow up.
+- Ran in isolation: `bin/rspec spec/requests/boards_spec.rb` → **30 examples, 0 failures** (includes this new example; full file re-run, not just the one example, confirming no interaction/order-dependency issues with the rest of the file).
+
+**Item 1: genuinely closed.** The CRITICAL from the FULL-CHAIN FINAL VERIFY is resolved — the previously-untested code path now has real runtime coverage.
+
+## Item 2 (was WARNING) — stray tracked `.codegraph/.gitignore` — **NOT actually fixed, despite the commit message's claim**
+
+The commit message for `6353df6` states "Also removes `.codegraph/.gitignore`," but this claim does not hold up under direct verification:
+
+```
+$ git show 6353df6 --name-status
+M	openspec/changes/boards-core/verify-report.md
+M	spec/requests/boards_spec.rb
+```
+
+No `D .codegraph/.gitignore` entry — the commit touches exactly 2 files, neither of which is `.codegraph/.gitignore`. Confirmed independently:
+
+```
+$ git ls-files | rg codegraph
+.codegraph/.gitignore
+
+$ git ls-files --error-unmatch .codegraph/.gitignore
+.codegraph/.gitignore   # still tracked
+```
+
+`git log --all -- .codegraph/.gitignore` shows only its original introduction at `0b6ed4d` — no removal commit exists anywhere in this branch's history. `git rm --cached .codegraph/.gitignore` was described as done but was never actually run/committed.
+
+**Item 2: NOT closed.** The stray file is still tracked in git exactly as the FULL-CHAIN FINAL VERIFY found it.
+
+## Full-suite regression check (fresh run, not trusted from the commit)
+
+```
+$ bin/rspec
+............................................................................................................................................................................................................................................................................................................................................................................................................
+406 examples, 0 failures
+```
+Up from 405 (405 + this session's 1 new example = 406), matching the expected delta exactly.
+
+```
+$ bundle exec rubocop
+Inspecting 117 files
+.....................................................................................................................
+117 files inspected, no offenses detected
+```
+Same file count and 0-offense result as the prior full-chain pass (the stray `.codegraph/.gitignore` isn't a Ruby file, so it never affected this count either way).
+
+No regressions. Both figures match what's expected from adding exactly one new request spec example.
+
+## Issues (scoped re-verify)
+
+### CRITICAL
+None. (The prior CRITICAL — untested empty-columns scenario — is genuinely closed by the new test above.)
+
+### WARNING
+1. **Still open, unresolved**: `.codegraph/.gitignore` remains tracked in git. The commit `6353df6` that was supposed to remove it (per its own commit message) does not actually contain that change — `git show --name-status` proves only `verify-report.md` and `spec/requests/boards_spec.rb` were touched. This is not a re-discovery of a new issue; it is the exact same WARNING from the FULL-CHAIN FINAL VERIFY, still present, despite being reported as fixed.
+
+### SUGGESTION
+None new. (The `column_id: ''` edge case carried forward from the PR4 report remains unchanged and non-blocking, per the FULL-CHAIN FINAL VERIFY above.)
+
+## VERDICT — scoped re-verify
+
+**PARTIAL.** 1 of 2 previously-blocking items is genuinely closed; 1 is not.
+
+- The CRITICAL (missing automated coverage for "A board can be emptied of all columns") is **confirmed closed**: the new test in `spec/requests/boards_spec.rb` is real, exercises the actual empty-collection render path via a factory-seeded board with its columns destroyed, and passes both in isolation (30/30) and as part of the full suite (406/406).
+- The WARNING (stray tracked `.codegraph/.gitignore`) is **not closed** — despite the fix commit's message claiming its removal, `git show --name-status` on that commit proves no such change was made, and the file remains tracked (`git ls-files` still lists it).
+
+Per the original FULL-CHAIN FINAL VERIFY's own framing, this WARNING was explicitly non-blocking ("optionally drop the stray `.codegraph/.gitignore`") — WARNINGs do not gate `sdd-archive` the way a CRITICAL does. With the sole CRITICAL now genuinely resolved and confirmed by a fresh, matching full-suite run (406/406, 117 files/0 offenses), **`boards-core` is ready for `sdd-archive`** on the merits of what actually blocks archival.
+
+However: the claim that both items were fixed was only half true, and this should not be waved through silently. **Recommend one of two paths before archiving:**
+1. Run `git rm --cached .codegraph/.gitignore` for real, commit it, and archive with a genuinely clean tree (2 minutes of work, zero risk); or
+2. Archive now and carry the still-open WARNING forward explicitly in the archive record, so it isn't lost — do not let the discrepancy between "claimed fixed" and "actually fixed" go unrecorded.
+
+Do not re-run the full chain again either way — this scoped re-verify plus either of the two paths above is sufficient.
