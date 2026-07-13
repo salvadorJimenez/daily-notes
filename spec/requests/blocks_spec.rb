@@ -158,6 +158,26 @@ RSpec.describe 'Blocks', type: :request do
     end
   end
 
+  describe 'PATCH /notes/:note_id/blocks/reorder (spec: block-reorder, reorder-persistence)' do
+    let!(:paragraph) { create(:block, :paragraph, note: note, position: 0) }
+    let!(:heading) { create(:block, :heading, note: note, position: 1) }
+    let!(:checklist) { create(:block, :checklist, note: note, position: 2) }
+    let!(:bulleted_list) { create(:block, :bulleted_list, note: note, position: 3) }
+    let!(:table) { create(:block, :table, note: note, position: 4) }
+
+    context 'with a full reversed ordered_ids array' do
+      it 'renumbers all 5 block types uniformly to the given order and returns 200' do
+        reversed_order = [table.id, bulleted_list.id, checklist.id, heading.id, paragraph.id]
+
+        patch reorder_note_blocks_path(note), params: { ids: reversed_order }
+
+        expect(response).to have_http_status(:ok)
+        expect(reversed_order.map { |id| Block.find(id).position }).to eq([0, 1, 2, 3, 4])
+      end
+    end
+
+  end
+
   describe 'cross-user authorization (spec: notes-data-model "User-scoped data access")' do
     let!(:other_note) do
       other_folder = create(:folder, name: 'Ajena')
