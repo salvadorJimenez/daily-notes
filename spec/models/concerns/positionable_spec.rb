@@ -185,6 +185,30 @@ RSpec.describe Positionable, type: :model do
           .to eq(original_positions)
       end
 
+      it 'raises RecordNotFound (not a raw NoMethodError) when ordered_ids is nil, leaving ALL positions unchanged' do
+        original_positions = PositionableSpecChild.where(id: children.map(&:id)).order(:id).pluck(:id, :position)
+
+        expect { children.first.reposition_scope!(nil) }.to raise_error(ActiveRecord::RecordNotFound)
+
+        expect(PositionableSpecChild.where(id: children.map(&:id)).order(:id).pluck(:id, :position))
+          .to eq(original_positions)
+      end
+
+      it 'logs a warning when rejecting a nil ordered_ids' do
+        allow(Log).to receive(:warn)
+
+        begin
+          children.first.reposition_scope!(nil)
+        rescue ActiveRecord::RecordNotFound
+          nil
+        end
+
+        expect(Log).to have_received(:warn).with(
+          a_string_matching(/reposition_scope! rejected/),
+          hash_including(model: 'PositionableSpecChild')
+        )
+      end
+
       it 'logs a warning when rejecting a mismatched ordered_ids set' do
         allow(Log).to receive(:warn)
         partial_ids = children.first(3).map(&:id)

@@ -87,6 +87,8 @@ module Positionable
   private
 
   def validate_reposition_membership!(ordered_ids, locked)
+    reject_blank_reposition_ids!(ordered_ids)
+
     requested_ids = ordered_ids.map(&:to_i).sort
     actual_ids = locked.map(&:id).sort
     return if requested_ids == actual_ids
@@ -94,6 +96,14 @@ module Positionable
     Log.warn('reposition_scope! rejected: ordered_ids does not match the current sibling scope',
              model: self.class.name, requested_ids: requested_ids, actual_ids: actual_ids)
     raise ActiveRecord::RecordNotFound, "#{self.class.name} reposition ordered_ids does not match its sibling scope"
+  end
+
+  def reject_blank_reposition_ids!(ordered_ids)
+    return if ordered_ids.present?
+
+    Log.warn('reposition_scope! rejected: ordered_ids is missing or blank',
+             model: self.class.name, requested_ids: ordered_ids)
+    raise ActiveRecord::RecordNotFound, "#{self.class.name} reposition ordered_ids is missing or blank"
   end
 
   # rubocop:disable Rails/SkipsModelValidations -- intentional: the collision-free
