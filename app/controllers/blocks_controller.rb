@@ -10,7 +10,7 @@
 class BlocksController < ApplicationController
   include PositionRetryable
 
-  before_action :set_note, only: [:create]
+  before_action :set_note, only: %i[create reorder]
   before_action :set_block, only: %i[edit update]
 
   # spec: note-editor "Static render vs. click-to-edit form per block type"
@@ -53,6 +53,22 @@ class BlocksController < ApplicationController
     new_content = Blocks::Content.class_for(@block.block_type).from_params(content_params, @block.content)
 
     save_block(new_content)
+  end
+
+  # spec: block-reorder "Reorder shifts sibling positions contiguously",
+  # reorder-persistence "A drop persists via a server request"/"Reorder is
+  # atomic across the affected sibling scope". `@note.blocks.first` is any
+  # member of the scope `reposition_scope!` (Positionable) needs to resolve
+  # `positionable_parent`/the sibling collection — it does not matter which
+  # sibling the call is made on. A cross-note/foreign/partial `ids[]`
+  # (crafted request) is rejected by `reposition_scope!`'s own membership
+  # guard, which raises `ActiveRecord::RecordNotFound` — already handled as
+  # a non-redirecting 404 by `ApplicationController#render_not_found`
+  # (WriteFailureHandling-consistent: never a redirect that a `fetch()`
+  # would silently follow and misreport as success).
+  def reorder
+    @note.blocks.first&.reposition_scope!(params[:ids])
+    head :ok
   end
 
   private

@@ -33,8 +33,15 @@ Rails.application.routes.draw do
     member { get :confirm_delete }
   end
 
+  # block reorder (drag-and-drop-reorder WU2, spec: block-reorder,
+  # reorder-persistence): `PATCH /notes/:note_id/blocks/reorder` is a
+  # collection route (no single :id target — it renumbers the whole
+  # sibling scope from a synthetic `ids[]` order), nested alongside
+  # `create` under its Note.
   resources :notes, only: %i[show update destroy] do
-    resources :blocks, only: [:create]
+    resources :blocks, only: [:create] do
+      collection { patch :reorder }
+    end
     member { get :confirm_delete }
   end
   resources :blocks, only: %i[edit update]
