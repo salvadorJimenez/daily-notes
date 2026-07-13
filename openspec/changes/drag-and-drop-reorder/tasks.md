@@ -8,12 +8,12 @@
 | 400-line budget risk | High |
 | Chained PRs recommended | Yes |
 | Suggested split | PR1 WU1 → PR2 WU2 → {PR3 WU3, PR4 WU4} |
-| Delivery strategy | ask-on-risk (no explicit override received this session) |
-| Chain strategy | pending — recommend feature-branch-chain for consistency with notes-core/boards-core precedent |
+| Delivery strategy | ask-on-risk (resolved: feature-branch-chain, confirmed by branch `sdd/drag-and-drop-reorder-01-infra` off tracker `sdd/drag-and-drop-reorder`) |
+| Chain strategy | feature-branch-chain — PR1 (WU1) targets the tracker branch |
 
-Decision needed before apply: Yes
+Decision needed before apply: No — resolved to feature-branch-chain
 Chained PRs recommended: Yes
-Chain strategy: pending
+Chain strategy: feature-branch-chain
 400-line budget risk: High
 
 ### Suggested Work Units
@@ -63,18 +63,18 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 1 — WU1 reorder-infra (spec: reorder-persistence, block-reorder/column-reorder/task-reorder shared primitive)
 
-- [ ] 1.1 [RED] `spec/models/concerns/positionable_spec.rb` — `reposition_scope!(ordered_ids)` renumbers a 4-sibling scope to a given (reversed) order; method doesn't exist yet
-- [ ] 1.2 [GREEN] `app/models/concerns/positionable.rb` — implement `reposition_scope!`: two-phase renumber (`update_all("position = -position - 1")` bulk park, then per-id `0..n-1` assign) inside a transaction with `scope.lock.to_a` (`SELECT … FOR UPDATE`)
-- [ ] 1.3 [RED] `spec/models/concerns/positionable_spec.rb` — collision-avoidance: ascending→move-to-front, ascending→move-to-back, and full-reverse orders all land on contiguous `0..n-1` with no transient `RecordNotUnique`
-- [ ] 1.4 [GREEN] confirm phase-1 park lands in a disjoint negative range before phase-2 positive assignment; fix ordering if a collision surfaces
-- [ ] 1.5 [RED] `spec/models/concerns/positionable_spec.rb` — membership guard: a partial-scope `ordered_ids` (missing one sibling) or one containing a foreign id raises `ActiveRecord::RecordNotFound`, leaving ALL rows' positions unchanged
-- [ ] 1.6 [GREEN] `app/models/concerns/positionable.rb` — add `raise ActiveRecord::RecordNotFound unless ordered_ids.map(&:to_i).sort == locked.map(&:id).sort` before any write, inside the same transaction
-- [ ] 1.7 [RED] `spec/models/concerns/positionable_spec.rb` — `reposition_scope!` acquires `FOR UPDATE` on the sibling scope and is idempotent (calling it twice with the same order produces no further diff)
-- [ ] 1.8 [GREEN] confirm `scope.lock.to_a` presence and idempotency; no production change expected beyond 1.2/1.6
-- [ ] 1.9 [RED] `spec/models/{block,board,column,task}_spec.rb` — one new example each: creating a new row via the existing append-only `before_validation` after a `reposition_scope!` call still assigns `max position + 1` with no gaps
-- [ ] 1.10 [GREEN] confirm `Positionable#positioned_within`'s append-only `before_validation` is untouched (zero production diff expected); run the full pre-existing Block/Board/Column/Task suites **unmodified** as the regression guard — must stay green
-- [ ] 1.11 [REFACTOR] full WU1 suite green (Positionable reorder + Block/Board/Column/Task regression); `git diff` on the append-only `before_validation` block is empty
-- [ ] 1.12 [GREEN] `openspec/changes/drag-and-drop-reorder/specs/{notes-data-model,boards-data-model,note-editor,board-view}/spec.md` — write MODIFICATION delta specs (matching boards-core's `app-shell` delta pattern: `## MODIFIED Requirements` + `(Previously: …)` note) correcting each file's stale "no reordering mechanism is in scope" / "append-only" language now that `Positionable` supports reorder; merged into `openspec/specs/` at archive time
+- [x] 1.1 [RED] `spec/models/concerns/positionable_spec.rb` — `reposition_scope!(ordered_ids)` renumbers a 4-sibling scope to a given (reversed) order; method doesn't exist yet
+- [x] 1.2 [GREEN] `app/models/concerns/positionable.rb` — implement `reposition_scope!`: two-phase renumber (`update_all("position = -position - 1")` bulk park, then per-id `0..n-1` assign) inside a transaction with `scope.lock.to_a` (`SELECT … FOR UPDATE`)
+- [x] 1.3 [RED] `spec/models/concerns/positionable_spec.rb` — collision-avoidance: ascending→move-to-front, ascending→move-to-back, and full-reverse orders all land on contiguous `0..n-1` with no transient `RecordNotUnique`
+- [x] 1.4 [GREEN] confirm phase-1 park lands in a disjoint negative range before phase-2 positive assignment; fix ordering if a collision surfaces
+- [x] 1.5 [RED] `spec/models/concerns/positionable_spec.rb` — membership guard: a partial-scope `ordered_ids` (missing one sibling) or one containing a foreign id raises `ActiveRecord::RecordNotFound`, leaving ALL rows' positions unchanged
+- [x] 1.6 [GREEN] `app/models/concerns/positionable.rb` — add `raise ActiveRecord::RecordNotFound unless ordered_ids.map(&:to_i).sort == locked.map(&:id).sort` before any write, inside the same transaction
+- [x] 1.7 [RED] `spec/models/concerns/positionable_spec.rb` — `reposition_scope!` acquires `FOR UPDATE` on the sibling scope and is idempotent (calling it twice with the same order produces no further diff)
+- [x] 1.8 [GREEN] confirm `scope.lock.to_a` presence and idempotency; no production change expected beyond 1.2/1.6
+- [x] 1.9 [RED] `spec/models/{block,board,column,task}_spec.rb` — one new example each: creating a new row via the existing append-only `before_validation` after a `reposition_scope!` call still assigns `max position + 1` with no gaps
+- [x] 1.10 [GREEN] confirm `Positionable#positioned_within`'s append-only `before_validation` is untouched (zero production diff expected); run the full pre-existing Block/Board/Column/Task suites **unmodified** as the regression guard — must stay green
+- [x] 1.11 [REFACTOR] full WU1 suite green (Positionable reorder + Block/Board/Column/Task regression); `git diff` on the append-only `before_validation` block is empty
+- [x] 1.12 [GREEN] `openspec/changes/drag-and-drop-reorder/specs/{notes-data-model,boards-data-model,note-editor,board-view}/spec.md` — write MODIFICATION delta specs (matching boards-core's `app-shell` delta pattern: `## MODIFIED Requirements` + `(Previously: …)` note) correcting each file's stale "no reordering mechanism is in scope" / "append-only" language now that `Positionable` supports reorder; merged into `openspec/specs/` at archive time
 
 ## Phase 2 — WU2 block-reorder UI (spec: block-reorder, reorder-persistence)
 
