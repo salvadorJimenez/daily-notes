@@ -73,7 +73,12 @@ module Positionable
     scope = public_send(self.class.positionable_parent).public_send(self.class.model_name.plural)
 
     self.class.transaction do
-      locked = scope.lock.to_a # SELECT ... FOR UPDATE on the whole sibling scope
+      # `.order(:position)` here (not relying on the including model's
+      # `has_many` association order) makes the lock deterministic
+      # regardless of whether that association declares its own order —
+      # `Board`'s parent association (`User#has_many :boards`) does NOT,
+      # unlike Column/Task/Block's parents.
+      locked = scope.order(:position).lock.to_a # SELECT ... FOR UPDATE on the whole sibling scope
       validate_reposition_membership!(ordered_ids, locked)
       renumber_scope_in_two_phases!(scope, ordered_ids)
     end

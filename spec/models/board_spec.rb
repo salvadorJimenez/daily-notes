@@ -103,6 +103,29 @@ RSpec.describe Board, type: :model do
 
       expect(third.position).to eq(2)
     end
+
+    # Resilience gap closed post-review (drag-and-drop-reorder WU1): unlike
+    # Column/Task/Block, `User#has_many :boards` declares NO
+    # `-> { order(:position) }` — Board is the one real case in this codebase
+    # where `reposition_scope!`'s row lock (`scope.lock.to_a`) would inherit
+    # a non-deterministic sibling order if the primitive didn't add its own
+    # explicit `ORDER BY`. Board never calls `reposition_scope!` in product
+    # code (design.md decision #5), but the primitive must still be
+    # self-sufficient for any future caller.
+    it 'locks the sibling scope with a deterministic ORDER BY position, even though User#boards has no order' do
+      first = described_class.create!(user: user, name: 'First')
+      second = described_class.create!(user: user, name: 'Second')
+      select_statements = []
+      subscriber = lambda do |_name, _start, _finish, _id, payload|
+        select_statements << payload[:sql] if payload[:sql]&.match?(/\ASELECT "boards"/)
+      end
+
+      ActiveSupport::Notifications.subscribed(subscriber, 'sql.active_record') do
+        first.reposition_scope!([second.id, first.id])
+      end
+
+      expect(select_statements).to include(a_string_matching(/ORDER BY "boards"\."position".*FOR UPDATE/))
+    end
   end
 
   describe 'default columns seed (spec: boards-data-model "Board ownership and column collection")' do
