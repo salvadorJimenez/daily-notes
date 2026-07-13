@@ -127,5 +127,20 @@ RSpec.describe Task, type: :model do
 
       expect(other_task).to be_valid
     end
+
+    # WU1 regression proof (drag-and-drop-reorder tasks.md 1.9): `Positionable`
+    # gained `reposition_scope!` alongside its existing append-only
+    # `before_validation` — this proves the append-only path is
+    # byte-for-byte unchanged even after a `reposition_scope!` call has run
+    # on the scope.
+    it 'assigns a new task max position + 1 with no gaps after a reorder' do
+      first = described_class.create!(column: column, name: 'First')
+      second = described_class.create!(column: column, name: 'Second')
+      first.reposition_scope!([second.id, first.id])
+
+      third = described_class.create!(column: column, name: 'Third')
+
+      expect(third.position).to eq(2)
+    end
   end
 end

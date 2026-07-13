@@ -105,4 +105,20 @@ RSpec.describe Block, type: :model do
       expect(block.position).to eq(0)
     end
   end
+
+  # WU1 regression proof (drag-and-drop-reorder tasks.md 1.9): `Positionable`
+  # gained `reposition_scope!` alongside its existing append-only
+  # `before_validation` — this proves the append-only path is byte-for-byte
+  # unchanged even after a `reposition_scope!` call has run on the scope.
+  describe 'append-only creation still works after a reposition_scope! call (WU1 regression)' do
+    it 'assigns a new block max position + 1 with no gaps after a reorder' do
+      first = described_class.create!(note: note, block_type: :paragraph, content: { 'text' => 'zero' })
+      second = described_class.create!(note: note, block_type: :paragraph, content: { 'text' => 'one' })
+      first.reposition_scope!([second.id, first.id])
+
+      third = described_class.create!(note: note, block_type: :paragraph, content: { 'text' => 'two' })
+
+      expect(third.position).to eq(2)
+    end
+  end
 end
