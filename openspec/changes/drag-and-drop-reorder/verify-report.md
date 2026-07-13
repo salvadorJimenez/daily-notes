@@ -117,3 +117,96 @@ $ bundle exec rubocop
 WU1 "reorder-infra" is genuinely collision-free by construction, backed by real SQL-notification-based test evidence (not just green tests that happen to pass), the membership guard is airtight against foreign/missing/duplicate ids, `PositionRetryable` and the append-only path are provably untouched, the 4 regression specs are real coexistence proofs, and the 4 delta specs accurately describe the change's current and forecasted state without overclaiming UI that doesn't exist yet. Full suite (421/421) and lint (117 files, 0 offenses) both verified live.
 
 **Next recommended**: proceed to PR2 (WU2 "block-reorder-ui") via `sdd-apply`, targeting `sdd/drag-and-drop-reorder-01-infra` per the feature-branch-chain strategy, once PR1 is merged/retargeted per the chain plan.
+
+---
+
+# PR1 post-fix re-verify
+
+**Branch**: `sdd/drag-and-drop-reorder-01-infra`
+**HEAD verified**: `8d31a55` (fix commits `76bf12e`, `547c2fc`, applied on top of the `cbaebcc` state verified above; `8d31a55` is this report's own prior-pass save commit)
+**Trigger**: a parallel resilience review of `Positionable#reposition_scope!` (run alongside the PASS verdict above) found 2 real WARNING-severity gaps not reachable via current product code but real for any future direct caller in PR2–4. User approved fixing them before PR2 starts. This section re-verifies the fix pass independently — not by trusting the fix agent's claims.
+**Verdict**: **PASS**
+
+## Fix 1 — Deterministic `ORDER BY` on the `reposition_scope!` row lock
+
+**Claim**: `scope.lock.to_a` → `scope.order(:position).lock.to_a`, so the `SELECT ... FOR UPDATE` lock is deterministically ordered regardless of whether the including model's `has_many` association declares `order(:position)` — closing a gap specifically reachable for `Board` (`User#has_many :boards` has no order), unlike Column/Task/Block whose parent associations already order by position.
+
+**Verified independently, not by trusting the new spec's assertion string alone**:
+
+1. Read `app/models/concerns/positionable.rb` — confirmed the diff is exactly `scope.lock.to_a` → `scope.order(:position).lock.to_a`, with an explanatory comment. No other line in `reposition_scope!` changed.
+2. Read the new spec (`spec/models/board_spec.rb`, `'locks the sibling scope with a deterministic ORDER BY position, even though User#boards has no order'`): it subscribes to `sql.active_record`, calls `first.reposition_scope!([second.id, first.id])` on a real `Board`, and asserts a captured `SELECT "boards"` statement matches `/ORDER BY "boards"\."position".*FOR UPDATE/`.
+3. **Did not stop at "the test passes."** Wrote and ran a throwaway `bin/rails runner` script against the test database (not RSpec) that opens a transaction, subscribes to `sql.active_record` directly, calls `scope.order(:position).lock.to_a` on a real `user.boards` scope with 2 boards, and prints the raw captured SQL string, then rolls back and destroys the fixtures. The **actual generated SQL** was:
+   ```
+   SELECT "boards".* FROM "boards" WHERE "boards"."user_id" = $1 ORDER BY "boards"."position" ASC FOR UPDATE
+   ```
+   This confirms `ORDER BY` genuinely precedes `FOR UPDATE` in the real Postgres query text emitted by Rails/Arel — not just that a regex happened to match a mocked or coincidentally-shaped string. Postgres accepts `ORDER BY ... FOR UPDATE` and locks/returns rows in that order, which is exactly the primitive's stated contract.
+4. Verified no test-database residue was left behind by the throwaway script (users/boards matching the temp fixtures = 0 after cleanup).
+
+**Confirmed no behavior change for Column/Task/Block**: their parent associations (`Board#has_many :columns`, `Column#has_many :tasks`, `Note#has_many :blocks`) already declare `order(:position)`, so adding an explicit `.order(:position)` to the lock query is redundant/idempotent for them — same SQL as before, since `.order(:position).lock` and the association's own declared order resolve to the same `ORDER BY` clause. The pre-existing generic lock test (`positionable_spec.rb:232`, `'acquires a row lock (SELECT ... FOR UPDATE) on the sibling scope'`, run against the `PositionableSpecChild` test double) only asserts `FOR UPDATE` presence, not its absence of `ORDER BY`, and is unaffected either way. Column/Block/Task never had their own model-specific lock-order tests before this fix (matches the original PR1 verify pass, which noted their regression specs only cover append-only coexistence, not lock SQL). Ran the full suite live (below) — all pre-existing Column/Task/Block specs pass unchanged.
+
+**Assessment**: genuine fix, correctly scoped, proven against real generated SQL rather than trusted from the automated assertion alone. ✅
+
+## Fix 2 — `reject_blank_reposition_ids!` guard for `nil`/blank `ordered_ids`
+
+**Claim**: `nil`/blank `ordered_ids` now routes through the same `Log.warn` + `ActiveRecord::RecordNotFound` rejection path as the existing missing/foreign/duplicate-id cases, instead of crashing with a raw `NoMethodError` on `ordered_ids.map(&:to_i)`.
+
+**Verified independently, not by trusting the new automated spec alone**:
+
+1. Read `app/models/concerns/positionable.rb`: `validate_reposition_membership!` now calls `reject_blank_reposition_ids!(ordered_ids)` as its **first line**, before `requested_ids = ordered_ids.map(&:to_i).sort` — the exact line that used to raise `NoMethodError` on `nil`. Guard ordering is correct: it runs strictly before the crash point, not after.
+2. `reject_blank_reposition_ids!` mirrors the existing rejection shape exactly: `return if ordered_ids.present?` (so `nil`, `[]`, and other blank values all short-circuit here, not just `nil`), then `Log.warn(...)` followed by `raise ActiveRecord::RecordNotFound, ...` — the identical pattern already used by the pre-existing mismatch guard, just extracted to its own method (needed to satisfy Rubocop `Metrics/AbcSize`/`MethodLength` on the caller).
+3. **Ran the scenario myself**, not just the new spec: a throwaway `bin/rails runner` script against the test database created a real `User` → `Board` → 2 `Column`s, monkey-patched `Log.warn` to capture calls while still delegating to the original implementation, then called `col1.reposition_scope!(nil)` inside a `begin/rescue`. Live output:
+   ```
+   OK: raised ActiveRecord::RecordNotFound -- Column reposition ordered_ids is missing or blank
+   Log.warn calls captured: 1
+     warn(["reposition_scope! rejected: ordered_ids is missing or blank"], {model: "Column", requested_ids: nil})
+   ```
+   Confirms genuinely `ActiveRecord::RecordNotFound` (not `NoMethodError`), and exactly one `Log.warn` call with the expected message and `model:`/`requested_ids:` payload — matching the same warning shape already proven for the missing/foreign/duplicate-id cases in the original PR1 pass. Fixtures cleaned up after (users/boards/columns matching the temp fixtures = 0 after cleanup, confirmed by a follow-up count query).
+4. Read the 2 new specs in `spec/models/concerns/positionable_spec.rb` (`'raises RecordNotFound (not a raw NoMethodError) when ordered_ids is nil, leaving ALL positions unchanged'`, `'logs a warning when rejecting a nil ordered_ids'`): both call the real `reposition_scope!(nil)` on `PositionableSpecChild` and assert against real captured state/mock calls — not tautological.
+
+**Assessment**: genuine fix, guard ordering is correct (runs before the crash point), independently reproduced live against the real database rather than trusted from the spec alone. ✅
+
+## Scope Discipline
+
+```
+$ git diff --stat cbaebcc..547c2fc
+ app/models/concerns/positionable.rb       | 17 ++++++++++++++++-
+ spec/models/board_spec.rb                 | 23 +++++++++++++++++++++++
+ spec/models/concerns/positionable_spec.rb | 24 ++++++++++++++++++++++++
+ 3 files changed, 63 insertions(+), 1 deletion(-)
+```
+
+Only 3 files touched across both fix commits, all narrow and additive:
+
+- `renumber_scope_in_two_phases!` (the two-phase collision-free renumber algorithm) does **not appear in either diff hunk at all** — byte-for-byte unchanged.
+- The pre-existing membership-mismatch comparison block (`requested_ids = ordered_ids.map(&:to_i).sort` ... `raise ActiveRecord::RecordNotFound, "... does not match its sibling scope"`) is **unchanged**; only one new line (`reject_blank_reposition_ids!(ordered_ids)`) was inserted immediately before it.
+- `app/controllers/concerns/position_retryable.rb`: confirmed empty diff against both `main` and `cbaebcc` (`git diff cbaebcc..547c2fc -- app/controllers/concerns/position_retryable.rb` and `git diff main -- app/controllers/concerns/position_retryable.rb` both produced zero output) — genuinely untouched.
+
+**Confirmed: neither fix touched the core two-phase renumber algorithm or the pre-existing membership-mismatch rejection logic that already passed exhaustive review in the first verify pass.**
+
+## Runtime Evidence (executed live)
+
+```
+$ bin/rspec
+424 examples, 0 failures
+(matches apply-progress's claim: 421 baseline + 3 new = 424)
+
+$ bundle exec rubocop
+117 files inspected, no offenses detected
+(matches apply-progress's claim exactly)
+```
+
+Note on methodology: the first live `bin/rspec` run in this pass showed 1 unrelated failure (`user_spec.rb`, `User.count` expected 2 got 3) caused by a stray `User` record left in the test database by this verifier's own first throwaway `bin/rails runner` script (which used `User.first || User.create!` and the test DB had no `User` at that point). This was verifier tooling contamination, not a defect in either fix — it was identified, the residual record was deleted, and the suite was re-run clean (424/424) before drawing any conclusion. All subsequent throwaway scripts in this pass explicitly created and destroyed their own fixtures and were confirmed to leave zero residue.
+
+## Issues
+
+**CRITICAL**: None.
+
+**WARNING**: None — both previously-flagged resilience gaps are genuinely closed, correctly scoped, and independently reproduced against live behavior (not just trusted from claims or from the new specs' assertion strings).
+
+**SUGGESTION**: None new. The 2 non-blocking suggestions from the original PR1 pass (SimpleCov changed-file coverage not explicitly invoked; a live concurrent-append-during-reorder test would be nice-to-have) still stand as future polish and remain non-blocking.
+
+## Final Verdict for PR1 as a whole: **PASS**
+
+PR1 ("reorder-infra") passed its original exhaustive verification pass (0 CRITICAL, 0 blocking WARNING) and has now also closed both WARNING-severity resilience gaps found by the parallel review, with each fix independently re-verified against real generated SQL and real live runtime behavior — not merely trusted from the fix agent's or the new specs' claims. Scope stayed narrow and additive: the core two-phase renumber algorithm and the pre-existing membership-mismatch logic are untouched, and `PositionRetryable` remains untouched. Full suite (424/424) and lint (117 files, 0 offenses) both verified live in this pass.
+
+**Next recommended**: proceed to PR2 (WU2 "block-reorder-ui") via `sdd-apply`, targeting `sdd/drag-and-drop-reorder-01-infra` per the feature-branch-chain strategy. `Positionable#reposition_scope!`'s safety contract now holds unconditionally for any caller, including the direct calls PR2–4 will add.
