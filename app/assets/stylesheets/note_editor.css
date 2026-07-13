@@ -47,6 +47,41 @@
   gap: 8px;
 }
 
+/* Drag-reorder (WU2 block-reorder-ui, spec: block-reorder). `.block-row` is
+   the shared wrapper every Block renders inside (blocks/_row.html.erb),
+   regardless of block_type — the drag handle and `sortable_controller.js`
+   DOM contract live here, not in any per-type partial. */
+.block-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.block-row__handle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 4px 0;
+  color: var(--color-tertiary);
+  cursor: grab;
+}
+
+.block-row__handle-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.block-row__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.sortable-error {
+  margin: 8px 0 0;
+  color: var(--color-error);
+  font-size: 0.8125rem;
+}
+
 .block {
   display: block;
   padding: 4px 0;
