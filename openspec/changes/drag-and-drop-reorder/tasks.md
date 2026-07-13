@@ -78,17 +78,17 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 2 — WU2 block-reorder UI (spec: block-reorder, reorder-persistence)
 
-- [ ] 2.1 [RED] `spec/requests/blocks_spec.rb` — `PATCH /notes/:note_id/blocks/reorder` with synthetic `ids[]` renumbers all 5 block types (paragraph/heading/checklist/bulleted_list/table) uniformly; route/action don't exist yet
-- [ ] 2.2 [GREEN] `config/routes.rb` — `patch 'blocks/reorder', to: 'blocks#reorder'` nested under notes; `app/controllers/blocks_controller.rb#reorder` — scoped `current_user.notes.find(note_id).blocks`, `any_block.reposition_scope!(params[:ids])`, `head :ok`
-- [ ] 2.3 [RED] `spec/requests/blocks_spec.rb` — cross-user 404 (foreign note's blocks); membership-guard failure returns non-2xx, never redirects
-- [ ] 2.4 [GREEN] confirm `WriteFailureHandling`-consistent response (`:unprocessable_content`/404, no `redirect_to`)
-- [ ] 2.5 [GREEN] `config/importmap.rb` — `pin "sortablejs"`
-- [ ] 2.6 [RED] `spec/system/note_editor_reorder_spec.rb` — dragging a block via SortableJS `onEnd` fires `PATCH .../blocks/reorder`; new order persists on reload
-- [ ] 2.7 [GREEN] `app/javascript/controllers/sortable_controller.js` — new Stimulus controller (`static targets = ["list"]`, `static values = { url: String }`); `onStart` captures pre-drag order; `onEnd` builds `ids[]` from DOM and `fetch(url, { method: 'PATCH' })`; on non-2xx, reverts DOM to captured order and reveals an error banner (mirrors `dialog_controller.js`'s `event.detail.success` check)
-- [ ] 2.8 [GREEN] `app/views/notes/**` — mount `sortable_controller.js` on the note-editor blocks list (`data-controller="sortable"`, drag handle on the shared block-row wrapper, not per block-type)
-- [ ] 2.9 [RED] `spec/system/note_editor_reorder_spec.rb` — stubbed reorder failure (non-2xx) reverts the dragged block to its pre-drag DOM position and shows the error banner
-- [ ] 2.10 [GREEN] confirm `sortable_controller.js`'s revert-on-failure path (2.7); fix any gap the failure scenario surfaces
-- [ ] 2.11 [REFACTOR] confirm `sortable_controller.js` has zero block-type-specific branching (uniform across all 5 types via a shared DOM contract); full WU2 suite green
+- [x] 2.1 [RED] `spec/requests/blocks_spec.rb` — `PATCH /notes/:note_id/blocks/reorder` with synthetic `ids[]` renumbers all 5 block types (paragraph/heading/checklist/bulleted_list/table) uniformly; route/action don't exist yet
+- [x] 2.2 [GREEN] `config/routes.rb` — `patch 'blocks/reorder', to: 'blocks#reorder'` nested under notes; `app/controllers/blocks_controller.rb#reorder` — scoped `current_user.notes.find(note_id).blocks`, `any_block.reposition_scope!(params[:ids])`, `head :ok`
+- [x] 2.3 [RED] `spec/requests/blocks_spec.rb` — cross-user 404 (foreign note's blocks); membership-guard failure returns non-2xx, never redirects
+- [x] 2.4 [GREEN] confirm `WriteFailureHandling`-consistent response (`:unprocessable_content`/404, no `redirect_to`)
+- [x] 2.5 [GREEN] `config/importmap.rb` — `pin "sortablejs"`
+- [x] 2.6 [RED] `spec/system/note_editor_reorder_spec.rb` — dragging a block via SortableJS `onEnd` fires `PATCH .../blocks/reorder`; new order persists on reload
+- [x] 2.7 [GREEN] `app/javascript/controllers/sortable_controller.js` — new Stimulus controller (`static targets = ["list"]`, `static values = { url: String }`); `onStart` captures pre-drag order; `onEnd` builds `ids[]` from DOM and `fetch(url, { method: 'PATCH' })`; on non-2xx, reverts DOM to captured order and reveals an error banner (mirrors `dialog_controller.js`'s `event.detail.success` check)
+- [x] 2.8 [GREEN] `app/views/notes/**` — mount `sortable_controller.js` on the note-editor blocks list (`data-controller="sortable"`, drag handle on the shared block-row wrapper, not per block-type)
+- [x] 2.9 [RED] `spec/system/note_editor_reorder_spec.rb` — stubbed reorder failure (non-2xx) reverts the dragged block to its pre-drag DOM position and shows the error banner
+- [x] 2.10 [GREEN] confirm `sortable_controller.js`'s revert-on-failure path (2.7); fix any gap the failure scenario surfaces
+- [x] 2.11 [REFACTOR] confirm `sortable_controller.js` has zero block-type-specific branching (uniform across all 5 types via a shared DOM contract); full WU2 suite green
 
 ## Phase 3 — WU3 column-reorder UI (spec: column-reorder, reorder-persistence)
 
