@@ -47,6 +47,38 @@ RSpec.describe 'Note Editor block reorder (drag-and-drop)', type: :system do
     expect(page.all('.block-row').map { |el| el['data-id'].to_i }).to eq([first_block.id, second_block.id])
   end
 
+  # Regression: `BlocksController#create`'s `turbo_stream.append` used to
+  # render the raw per-type `_show` partial (a bare `turbo_frame_tag` with no
+  # `.block-row`/`data-id`) straight into `#note-editor-blocks` — the SAME
+  # element `sortable_controller.js` mounts as its `list` target. SortableJS
+  # then treated that unwrapped append as a sortable item; `currentIds()`
+  # read `undefined` off its missing `data-id`, and the server's
+  # `reposition_scope!` membership guard rejected the WHOLE `ids[]` set (not
+  # just the new block), breaking drag-reorder for every block in the note
+  # until reload. This proves a block created via the picker is immediately
+  # (same session, no reload) both draggable itself AND does not break
+  # reordering of the pre-existing blocks around it.
+  it 'a block created via the picker is immediately draggable and does not break reordering the rest of the note' do
+    visit note_path(note)
+
+    find('.add-block__trigger').click
+    click_button 'Párrafo'
+
+    expect(page).to have_selector('.block-row', count: 3)
+    new_block = note.blocks.order(:position).last
+    expect(page).to have_selector(".block-row[data-id='#{new_block.id}'] .block-row__handle")
+
+    drag_block(second_block, before: first_block)
+
+    expect(page.all('.block-row').map { |el| el['data-id'].to_i })
+      .to eq([second_block.id, first_block.id, new_block.id])
+
+    visit note_path(note)
+
+    expect(page.all('.block-row').map { |el| el['data-id'].to_i })
+      .to eq([second_block.id, first_block.id, new_block.id])
+  end
+
   # A plain `Capybara::Node::Element#drag_to` fires a single instantaneous
   # pointer jump from source to target (Capybara's Selenium base `drag_to`
   # does `click_and_hold` -> `move_to` -> `release` with no intermediate

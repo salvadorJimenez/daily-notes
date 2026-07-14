@@ -31,8 +31,16 @@ class BlocksController < ApplicationController
     # trigger path.
     return head(:unprocessable_content) unless save_with_position_retry(@block)
 
+    # Renders the SAME `blocks/row` wrapper `notes/_editor.html.erb` uses for
+    # every pre-existing block (`.block-row` + `data-id` + drag handle) —
+    # NOT the raw per-type `_show` partial. `#note-editor-blocks` is
+    # `sortable_controller.js`'s `list` target; an unwrapped append there is
+    # an untagged sortable child whose missing `data-id` breaks
+    # `currentIds()`/`reposition_scope!`'s membership guard for the WHOLE
+    # note's reorder, not just the new block (spec: block-reorder,
+    # reorder-persistence).
     render turbo_stream: turbo_stream.append(
-      'note-editor-blocks', partial: "blocks/#{@block.block_type}/show", locals: { block: @block }
+      'note-editor-blocks', partial: 'blocks/row', locals: { block: @block }
     )
   rescue KeyError
     # A tampered/crafted request can send a `block_type` outside
