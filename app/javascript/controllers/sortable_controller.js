@@ -42,19 +42,32 @@ export default class extends Controller {
     this.preDragOrder = this.currentIds()
   }
 
+  // Disabled for the duration of the request (re-enabled in `finally`,
+  // covering both the success and failure paths) so a second drag can't
+  // start while this one is still in flight — without this guard,
+  // `capturePreDragOrder()` would overwrite the shared `preDragOrder` with a
+  // snapshot that already includes this drag's optimistic DOM move, so a
+  // later `revert()` would apply neither the true original order nor the
+  // server's actual persisted order.
   async persist() {
-    const response = await fetch(this.urlValue, {
-      method: "PATCH",
-      headers: { "X-CSRF-Token": this.csrfToken() },
-      body: this.buildBody(this.currentIds())
-    })
+    this.sortable.option("disabled", true)
 
-    // mirrors dialog_controller.js's `event.detail.success` check: a
-    // non-2xx response means the reorder was rejected server-side
-    // (reorder-persistence spec "The UI reflects confirmed order or
-    // reverts on failure") — revert the optimistic DOM move and surface
-    // visible feedback instead of leaving a silently-rejected order shown.
-    if (!response.ok) this.revert()
+    try {
+      const response = await fetch(this.urlValue, {
+        method: "PATCH",
+        headers: { "X-CSRF-Token": this.csrfToken() },
+        body: this.buildBody(this.currentIds())
+      })
+
+      // mirrors dialog_controller.js's `event.detail.success` check: a
+      // non-2xx response means the reorder was rejected server-side
+      // (reorder-persistence spec "The UI reflects confirmed order or
+      // reverts on failure") — revert the optimistic DOM move and surface
+      // visible feedback instead of leaving a silently-rejected order shown.
+      if (!response.ok) this.revert()
+    } finally {
+      this.sortable.option("disabled", false)
+    }
   }
 
   revert() {

@@ -79,6 +79,42 @@ RSpec.describe 'Note Editor block reorder (drag-and-drop)', type: :system do
       .to eq([second_block.id, first_block.id, new_block.id])
   end
 
+  # Guards against the related race condition fixed alongside the bug above:
+  # `sortable_controller.js` had no in-flight guard, so starting a second
+  # drag before the first drag's PATCH resolved could apply a stale
+  # `preDragOrder` snapshot on revert. The list must be non-draggable while a
+  # reorder request is pending, and draggable again once it settles.
+  it 'blocks starting a second drag while a reorder request is still in flight, and re-enables it once settled' do
+    call_count = 0
+    allow_any_instance_of(BlocksController).to receive(:reorder).and_wrap_original do |method|
+      call_count += 1
+      sleep 0.6
+      method.call
+    end
+
+    visit note_path(note)
+
+    drag_block(second_block, before: first_block)
+
+    # The optimistic DOM move already happened; attempt a second drag while
+    # the first request is still pending (server-side sleep above). If
+    # dragging isn't disabled, this would move first_block again and fire a
+    # second PATCH.
+    drag_block(first_block, before: second_block)
+
+    expect(page.all('.block-row').map { |el| el['data-id'].to_i }).to eq([second_block.id, first_block.id])
+
+    sleep 1
+
+    expect(call_count).to eq(1)
+    expect(page.all('.block-row').map { |el| el['data-id'].to_i }).to eq([second_block.id, first_block.id])
+
+    # Dragging works again now that the first request has settled.
+    drag_block(first_block, before: second_block)
+
+    expect(page.all('.block-row').map { |el| el['data-id'].to_i }).to eq([first_block.id, second_block.id])
+  end
+
   # A plain `Capybara::Node::Element#drag_to` fires a single instantaneous
   # pointer jump from source to target (Capybara's Selenium base `drag_to`
   # does `click_and_hold` -> `move_to` -> `release` with no intermediate
