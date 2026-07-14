@@ -37,8 +37,35 @@
     <%= render 'folders/inline_form', url: column_path(column), method: :patch, value: column.name,
           placeholder: 'Sin título', field_name: 'column[name]' %>
   </div>
-  <ul class="column__tasks" id="column-<%= column.id %>-tasks">
-    <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
-  </ul>
+  <%#
+    Task drag-reorder/move (WU4 task-reorder-ui, spec: task-reorder,
+    reorder-persistence). Mounted PER COLUMN (not once per board, unlike
+    columns' own board-wide mount) because SortableJS needs one
+    `Sortable.create` call per list — a SHARED `data-sortable-group-value`
+    across every column's mount is what lets SortableJS treat all of a
+    board's task lists as one drag domain, enabling a card to cross from
+    one column's `<ul>` into another's (see sortable_controller.js). The
+    `<ul>` itself is the `list` target AND carries `data-column-id`, which
+    `sortable_controller.js` reads off the DESTINATION list on a
+    cross-column drop to know which Column to send in the `#move` request
+    — plain data, not a Stimulus value, since it must be readable from a
+    DIFFERENT column's controller instance than the one handling the drag.
+    `.column__tasks-wrapper` is `display: contents` (board_view.css),
+    mirroring `.board-view__columns-list`'s WU3 trick, so this extra
+    nesting level (needed to give each column's own error banner a home
+    next to its list, like every other `sortable_controller.js` mount)
+    doesn't change `.column__tasks`'s existing flex-child layout. The "+
+    Agregar tarjeta" affordance below stays OUTSIDE the list target, exactly
+    like "+ Agregar columna" (WU3) — it already rendered as a sibling AFTER
+    the `<ul>`, never inside it, so it was never at risk of the untagged-
+    child bug WU2/WU3 hit for their own affordances. %>
+  <div class="column__tasks-wrapper" data-controller="sortable"
+       data-sortable-url-value="<%= reorder_column_tasks_path(column) %>" data-sortable-group-value="tasks">
+    <ul class="column__tasks" id="column-<%= column.id %>-tasks" data-sortable-target="list"
+        data-column-id="<%= column.id %>">
+      <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
+    </ul>
+    <p class="sortable-error" hidden>No se pudo mover la tarea. Inténtalo de nuevo.</p>
+  </div>
   <%= render 'columns/add_task', column: column %>
 </div>

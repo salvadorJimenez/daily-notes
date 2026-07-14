@@ -94,6 +94,17 @@
   padding: 0 8px 8px;
 }
 
+/* Drag-reorder/move (WU4 task-reorder-ui, spec: task-reorder). Each
+   column's task list is wrapped in its own `sortable_controller.js` mount
+   (so the shared error banner has somewhere to live next to the list) —
+   `display: contents` removes that wrapper from the box tree entirely, so
+   `.column__tasks` still lays out as a direct flex item of `.column`,
+   identical to the pre-WU4 layout (mirrors `.board-view__columns-list`,
+   WU3). */
+.column__tasks-wrapper {
+  display: contents;
+}
+
 .column__tasks {
   display: flex;
   flex-direction: column;
