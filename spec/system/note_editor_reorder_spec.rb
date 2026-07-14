@@ -94,13 +94,18 @@ RSpec.describe 'Note Editor block reorder (drag-and-drop)', type: :system do
 
     visit note_path(note)
 
-    drag_block(second_block, before: first_block)
+    # `wait_for_persist: false` on both calls below: the first drag's
+    # request is deliberately still in flight (server-side sleep above)
+    # when the second drag is attempted — waiting for either to settle
+    # here would let the first request land before the second drag fires,
+    # defeating the very race this test exercises.
+    drag_block(second_block, before: first_block, wait_for_persist: false)
 
     # The optimistic DOM move already happened; attempt a second drag while
     # the first request is still pending (server-side sleep above). If
     # dragging isn't disabled, this would move first_block again and fire a
     # second PATCH.
-    drag_block(first_block, before: second_block)
+    drag_block(first_block, before: second_block, wait_for_persist: false)
 
     expect(page.all('.block-row').map { |el| el['data-id'].to_i }).to eq([second_block.id, first_block.id])
 
@@ -115,31 +120,16 @@ RSpec.describe 'Note Editor block reorder (drag-and-drop)', type: :system do
     expect(page.all('.block-row').map { |el| el['data-id'].to_i }).to eq([first_block.id, second_block.id])
   end
 
-  # A plain `Capybara::Node::Element#drag_to` fires a single instantaneous
-  # pointer jump from source to target (Capybara's Selenium base `drag_to`
-  # does `click_and_hold` -> `move_to` -> `release` with no intermediate
-  # movement), which is too abrupt for SortableJS's `forceFallback` mouse-
-  # based drag detection to register — it needs a real intermediate
-  # `mousemove` past a small threshold before it starts tracking the drag,
-  # then a further move onto the target row before release. Driving
-  # Selenium's `ActionBuilder` directly with an explicit small offset step
-  # (+ pauses) in between reproduces that reliably in headless Chrome.
-  def drag_block(block, before:)
+  # `sortable_controller.js` mounts SortableJS with `forceFallback: false`
+  # (native HTML5 drag) — see `spec/support/native_drag_helper.rb` for why
+  # this needs synthetic `PointerEvent`/`DragEvent` dispatch rather than
+  # Capybara's Actions API (a plain `#drag_to` or an Actions-API pointer
+  # sequence does not reliably trigger the browser's native drag-session
+  # recognition in headless Chrome, even with trusted synthetic input).
+  def drag_block(block, before:, wait_for_persist: true)
     source = find(".block-row[data-id='#{block.id}'] .block-row__handle")
     target = find(".block-row[data-id='#{before.id}']")
 
-    drag_action(source.native, target.native).perform
-  end
-
-  def drag_action(source, target)
-    page.driver.browser.action
-        .move_to(source)
-        .pointer_down
-        .pause(duration: 0.1)
-        .move_by(0, -10, duration: 0.1)
-        .pause(duration: 0.1)
-        .move_to(target, duration: 0.3)
-        .pause(duration: 0.2)
-        .pointer_up
+    native_drag(source.native, target.native, wait_for_persist: wait_for_persist)
   end
 end

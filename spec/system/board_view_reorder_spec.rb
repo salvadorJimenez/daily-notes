@@ -10,9 +10,13 @@ require 'rails_helper'
 # reused here UNMODIFIED)/SortableJS wiring itself: a real drag fires the
 # PATCH and the new order survives a reload (success case), and a stubbed
 # server-side failure reverts the drag and shows the error banner (failure
-# case) — not re-testing the logic. Drag helpers mirror
-# `spec/system/note_editor_reorder_spec.rb` exactly (same `forceFallback`
-# SortableJS config, same reason a plain `Capybara#drag_to` isn't reliable).
+# case) — not re-testing the logic. Drag helpers use `NativeDragHelper`
+# (spec/support/native_drag_helper.rb), shared with
+# `spec/system/note_editor_reorder_spec.rb` and
+# `spec/system/board_view_task_reorder_spec.rb` — see that file's header
+# comment for why synthetic native-drag events (not Capybara's Actions API)
+# are needed to drive `sortable_controller.js`'s `forceFallback: false`
+# native HTML5 drag mode reliably in headless Chrome.
 RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
   let(:password) { 'correct-horse-1' }
   let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
@@ -84,18 +88,6 @@ RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
     source = find(".column[data-id='#{column.id}'] .block-row__handle")
     target = find(".column[data-id='#{before.id}']")
 
-    drag_action(source.native, target.native).perform
-  end
-
-  def drag_action(source, target)
-    page.driver.browser.action
-        .move_to(source)
-        .pointer_down
-        .pause(duration: 0.1)
-        .move_by(0, -10, duration: 0.1)
-        .pause(duration: 0.1)
-        .move_to(target, duration: 0.3)
-        .pause(duration: 0.2)
-        .pointer_up
+    native_drag(source.native, target.native)
   end
 end
