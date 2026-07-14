@@ -402,3 +402,66 @@ Both fixes are genuine, correct, and narrowly scoped. Fix 1's `blocks/row` local
 **Next recommended**: Proceed to PR3 (WU3 column-reorder-ui) off this branch tip (`12c2261` after this report is recorded). This PR2 branch is now clean and ready to archive/merge.
 
 **Carried-forward flag for the PR3 apply agent**: `sortable_controller.js` is reused unmodified by WU3 and WU4, so fix 2 (the in-flight guard) automatically carries over safely. Fix 1's root cause does NOT automatically carry over — it was a `BlocksController#create`-specific bug (a `turbo_stream.append` rendering a raw/unwrapped partial into the same element `sortable_controller.js` mounts as its `list` target), not a `sortable_controller.js` bug. `ColumnsController#create` (WU3) must be checked for the identical raw-partial-vs-wrapped-row pattern before assuming reuse of the JS controller makes column creation safe — if `ColumnsController#create`'s `turbo_stream.append` renders a raw column partial instead of whatever shared wrapper WU3 defines for its sortable column rows, it will reproduce this exact bug class for columns.
+
+## PR3 verify (WU3 column-reorder-ui)
+
+Verification of PR3 (Phase 3 / WU3 "column-reorder UI") on branch `sdd/drag-and-drop-reorder-03-column-ui`, branched off PR2's verified-PASS tip `675d46d` (tracker `sdd/drag-and-drop-reorder`, off `main`). HEAD confirmed via `git log`: `fe45b87` (4 commits: `eee04f7` RED, `8085621` GREEN endpoint+mount, `e2aab49` system spec, `fe45b87` tasks-complete docs commit) — matches the apply agent's report exactly.
+
+### Tasks 3.1–3.7 — genuinely complete
+
+All 7 Phase 3 checkboxes in `tasks.md` are marked `[x]` and independently confirmed against the diff:
+
+- **3.1/3.2** — `spec/requests/columns_spec.rb` gained the `PATCH /boards/:board_id/columns/reorder` describe block; `config/routes.rb` adds `collection { patch :reorder }` nested under `resources :boards → resources :columns, only: [:create], shallow: true`; `ColumnsController#reorder` reads exactly `@board.columns.first&.reposition_scope!(params[:ids])` then `head :ok`, with `set_board` (`before_action :set_board, only: %i[create reorder]`) scoping via `current_user.boards.find(params.expect(:board_id))` — correct cross-user scoping, mirrors `BlocksController#reorder` exactly as claimed.
+- **3.3/3.4** — cross-user 404 and membership-guard non-2xx/non-redirect both covered by real request-spec examples (`spec/requests/columns_spec.rb:280-300`); `ActiveRecord::RecordNotFound` from `reposition_scope!`'s guard is caught by `ApplicationController`'s existing `rescue_from ActiveRecord::RecordNotFound, with: :render_not_found` (line 29) — no new rescue needed, consistent with 2.4's precedent.
+- **3.5** — `spec/system/board_view_reorder_spec.rb` has 3 real Capybara/Selenium examples: successful drag+reload-persistence, stubbed-failure revert+banner, and the create-then-drag regression (see below). All 3 use the same `forceFallback`-compatible pointer `action` sequence established in WU2's `note_editor_reorder_spec.rb`.
+- **3.6** — `sortable_controller.js` is mounted unmodified on `boards/show.html.erb` (`data-controller="sortable"`, `data-sortable-target="list"` on the new `board-view__columns-list` wrapper, `.block-row__handle` reused verbatim on `columns/_column.html.erb` as the drag handle, `data-id="<%= column.id %>"` added).
+- **3.7** — confirmed live: `git diff --stat 675d46d..fe45b87 -- app/javascript/controllers/` is empty (zero output, exit 0). Full diff-stat between the two tips touches exactly 8 files, none under `app/javascript/`: `board_view.css`, `columns_controller.rb`, `boards/show.html.erb`, `columns/_column.html.erb`, `routes.rb`, `tasks.md`, `columns_spec.rb`, `board_view_reorder_spec.rb`. Task 3.7's "zero new JS" claim is genuine.
+
+### Spec compliance — `column-reorder` and `reorder-persistence`
+
+Both spec files' requirements map to real, non-vacuous coverage:
+
+- "Columns are drag-reorderable" / "shifts sibling positions contiguously" — request spec's reversed-order example (`[done, in_progress, todo]` → positions `[0,1,2]`) and system spec's real drag both exercise this against `Positionable#reposition_scope!` (unchanged since PR1, already verified).
+- "Column reorder is scoped to its own board" — cross-board 404 request-spec example, and `set_board` scoping the lookup through `current_user.boards` before any column is touched.
+- "Desktop pointer-only" — `forceFallback: true` inherited unmodified from WU2, already verified as a correct, honest deviation (not touched this PR).
+- "No keyboard reorder alternative" — confirmed by absence: no `keydown`/ARIA reorder handler anywhere in `columns/_column.html.erb` or `sortable_controller.js`.
+- `reorder-persistence`'s atomicity/revert/visible-feedback requirements are inherited unmodified from WU2's shared `sortable_controller.js` (`persist()`/`revert()`/`showError()`), reused verbatim here — no new logic to re-verify, confirmed by the empty JS diff (3.7).
+
+### Deep-dive: the "+ Agregar columna" / `data-id` fix (verified rigorously)
+
+**1. Was the bug real pre-PR3?** Read `675d46d:app/views/boards/show.html.erb` directly: pre-PR3, `board-view__columns` was a *flat* `display: flex` div containing the rendered Column partials directly followed by `boards/_add_column`'s `#add-column-affordance` sibling — and, critically, **no `data-controller="sortable"` existed anywhere in the pre-PR3 view at all** (WU3 is the first PR to mount it on columns). So the "bug" is not a pre-existing runtime bug in production — it's a bug that the *naive, most-obvious* implementation of WU3 would have shipped: had the apply agent simply added `data-controller="sortable"` / `data-sortable-target="list"` directly onto the existing flat `board-view__columns` div (the shortest-path implementation, since that div already held both the columns AND the affordance as direct children), `sortable_controller.js#currentIds()`'s `Array.from(this.listTarget.children).map(row => row.dataset.id)` would have included the affordance's `undefined` `dataset.id` on every single drag, breaking `reposition_scope!`'s membership guard for the whole row unconditionally. Confirmed via `git show 675d46d:app/views/boards/_add_column.html.erb`: the affordance genuinely had no `data-id` attribute pre-PR3 (and still has none post-PR3 — it isn't meant to). This is the same failure class WU2 actually shipped and had to fix post-hoc (block-create); WU3's apply agent avoided shipping it in the first place rather than fixing it after the fact — a legitimate, verifiable claim, correctly caveated as "what became" rather than overclaiming a literal pre-PR3 production bug.
+**2. Is the fix genuine?** `git diff 675d46d..fe45b87` confirms `board-view__columns-list` (`data-sortable-target="list"`) is a new wrapper div containing ONLY the rendered `columns/column` partials; `boards/_add_column` renders as the next flex sibling of that wrapper, outside it, exactly as documented. `board_view.css` adds `.board-view__columns-list { display: contents; }` with a comment explaining the box-tree removal. This is a real, correct, standard CSS technique — `display: contents` causes an element to generate no box of its own, promoting its children to be direct children of their grandparent's formatting context (here, direct flex items of `.board-view__columns`, which retains `display: flex; gap: 24px; align-items: flex-start`) — independently confirmed correct, not merely asserted. `currentIds()` only reads `this.listTarget.children` (direct children), so with the affordance now a sibling of `listTarget` rather than a child, it is structurally excluded from every drag's `ids[]` — verified by reading `sortable_controller.js` directly, unmodified since WU2.
+**3. Is there a real regression test?** Yes, and it is non-trivial: `board_view_reorder_spec.rb`'s very first example (`'dragging a column via its handle fires the reorder PATCH...'`) calls `visit board_path(board)` — which always renders the "+ Agregar columna" affordance in the DOM — then immediately drags a real column via Capybara/Selenium. This is exactly the scenario that would have failed against the naive pre-fix structure (affordance as a sortable child): the drag's `ids[]` would have included `"undefined"`, `reposition_scope!`'s membership guard would 404, `revert()` would fire, and the test's post-drag/post-reload order assertions would fail. Every other drag in the same file (failure-revert test, create-then-drag test) shares this same DOM shape, so the affordance's presence-during-drag is exercised in all 3 system examples, not an isolated case.
+**4. Same bug class, different surface — does column-create also land correctly?** Yes, and this was checked specifically, not assumed. `ColumnsController#create` was changed from `turbo_stream.before('add-column-affordance', ...)` to `turbo_stream.append("board-#{@board.id}-columns-list", ...)` — appending straight into the sortable `list` target, using the SAME `columns/column` partial (with `data-id` + `.block-row__handle`) as the initial board render. The dedicated system spec (`'a column created via the affordance is immediately draggable and does not break reordering the rest'`, lines 60-81) proves this end-to-end: creates a column via the inline affordance, asserts the new column has `.block-row__handle` inside `.column[data-id='#{new_column.id}']` with no reload, then drags a pre-existing column and asserts the new column is correctly included and positioned in the resulting order (both immediately and after a reload). This is exactly the WU2 block-create bug class (a freshly-created sibling missing `data-id`, appended into the sortable list) re-checked for the create surface here — and it passes because `create` targets the list wrapper directly with the fully-wired partial, not a raw/unwrapped fragment.
+
+This closes the loop the task explicitly asked to re-check: the fix is real, correctly implemented, independently verified (not merely trusted), and has genuine regression coverage on both the "affordance present during drag" and "new column created then reordered" axes — no gap found.
+
+### Runtime Evidence (executed live)
+
+```
+$ bin/rspec
+439 examples, 0 failures
+Finished in 1 minute 2.34 seconds
+
+$ bundle exec rubocop
+Inspecting 119 files
+.......................................................................................................................
+119 files inspected, no offenses detected
+```
+
+Both match the apply agent's claims exactly (439/439, up from PR2's 432/432; 119 files/0 offenses, up from 118).
+
+### Issues
+
+**CRITICAL**: None.
+
+**WARNING**: None.
+
+**SUGGESTION**:
+- None. PR3's scope is narrow (1 endpoint + 1 view mount, reusing WU2's controller/CSS pattern verbatim) and its regression coverage is already thorough for the bug class this PR set out to avoid.
+
+### Final Verdict for PR3: **PASS**
+
+All 7 Phase 3 tasks are genuinely complete and match the code. `ColumnsController#reorder` scopes correctly (`current_user.boards.find(board_id).columns`), delegates to the unmodified `Positionable#reposition_scope!`, and returns `head :ok`/relies on the existing `ActiveRecord::RecordNotFound` rescue for non-2xx, non-redirect failure responses. `sortable_controller.js` is confirmed byte-for-byte unmodified (`git diff --stat` empty). The self-reported "+ Agregar columna" `data-id`/list-target-separation fix was independently verified as: (1) a real risk of the naive implementation, correctly caveated rather than overclaimed as a literal pre-PR3 bug; (2) a genuinely correct fix using a real, standard CSS technique (`display: contents`) that provably preserves the pre-existing flex layout; (3) backed by a real regression test that drags with the affordance present in the DOM — the exact scenario that would have caught the naive-implementation bug; and (4) checked for the sibling bug-class variant (newly-created column via the affordance) with its own dedicated system spec, closing the gap the verification explicitly asked to check for. Full suite (439/439) and lint (119 files, 0 offenses) both re-run live and match claims.
+
+**Next recommended**: Proceed to PR4 (WU4 task-reorder-ui), branching from WU2's tip per the tasks.md "Merge-order note" (WU3 and WU4 are siblings off WU2, not a linear chain — retarget/rebase onto the tracker once one of them merges). **Flag for the PR4 apply agent**: this exact bug class (a sortable-list child with no `data-id`, breaking `currentIds()`'s membership guard for the whole scope) has now recurred across TWO surfaces — WU2 caught it post-hoc for `BlocksController#create`, WU3 avoided it up front for `ColumnsController#create`. `TasksController#create`'s turbo_stream append (mounting task cards into each column's `column-<id>-tasks` sortable list) MUST be checked against the same pattern before WU4 is verified: the appended partial must carry `data-id` + a drag handle and target the sortable `list` element directly, not a wrapper/sibling that would land the affordance (or any other non-task child) inside the list, and not a raw/unwrapped fragment missing the drag-handle contract.
