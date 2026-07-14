@@ -19,16 +19,27 @@ import Sortable from "sortablejs"
 // (block/column mounts), `group` stays `undefined`, and a list can never
 // receive drops from elsewhere — identical to the pre-WU4 behavior.
 //
-// `forceFallback: true` makes SortableJS drive the drag with its own
-// mouse/touch listeners instead of the browser's native HTML5
-// Drag-and-Drop API. Chosen deliberately for headless-Selenium
-// testability: native HTML5 DnD is not reliably automatable through
-// WebDriver (the OS-level DnD semantics browsers expect are not fully
-// replicated by synthetic mouse/pointer events), while the fallback mode
-// responds correctly to the SAME real mouse events either way —
-// functionally identical for the desktop pointer-only interaction this
-// change guarantees (block-reorder spec "Block drag reorder is desktop
-// pointer-only for this change").
+// `forceFallback: false` (native HTML5 Drag-and-Drop, the SortableJS
+// default) — NOT `true`. WU2/WU3 originally chose `forceFallback: true`
+// deliberately for headless-Selenium testability, on the assumption that
+// native HTML5 DnD isn't reliably automatable through WebDriver while
+// fallback mode's own mouse/touch-driven dragging responds correctly to
+// the same real mouse events either way. That testability tradeoff was
+// real (see `spec/support/native_drag_helper.rb` for how system specs
+// now drive native mode instead — the Actions API genuinely cannot
+// trigger it), but `forceFallback: true` turned out to have a genuine
+// PRODUCTION correctness cost WU4 (task-reorder-ui) exposed: mounting a
+// per-column task-level Sortable NESTED inside the board's column-level
+// Sortable made a real column drag's `end` event never fire whenever
+// forceFallback's fallback code path was active (its floating "ghost"
+// clone + shared `_emulateDragOver` polling interact badly across nested
+// Sortable instances — confirmed via direct instrumentation: `start`
+// fired, `end` never did, leaving a stray un-cleaned-up ghost element).
+// Native HTML5 drag mode does not share that fallback code path at all
+// and does not reproduce the bug (verified: no `sortable-fallback` clone
+// is ever created, `end` fires reliably on the correct instance every
+// time, even with a nested Sortable present) — so this is the
+// production-correct default, not merely a test-automation choice.
 export default class extends Controller {
   static targets = ["list"]
   static values = { url: String, group: String }
@@ -36,7 +47,7 @@ export default class extends Controller {
   connect() {
     this.sortable = Sortable.create(this.listTarget, {
       handle: ".block-row__handle",
-      forceFallback: true,
+      forceFallback: false,
       group: this.hasGroupValue ? this.groupValue : undefined,
       onStart: () => this.capturePreDragOrder(),
       onEnd: (event) => this.persist(event)
@@ -128,24 +139,17 @@ export default class extends Controller {
     this.showError()
   }
 
-  // `forceFallback` mode (every mount here) always appends its own
-  // floating "fallback" ghost — a `cloneNode(true)` of the dragged row
-  // that visually follows the cursor — as a REAL DOM child of the list it
-  // started in (`fallbackOnBody` defaults `false`), carrying the SAME
-  // `data-id` as the row it clones. Left unfiltered, `currentIds()` reads
-  // a phantom duplicate `data-id` into `preDragOrder`/a same-list
-  // `ids[]`. This was already true for block/column (WU2/WU3): it went
-  // unnoticed there only because their own revert-test fixtures happened
-  // to drag the LAST-positioned sibling, which makes the duplicate a
-  // harmless no-op by coincidence (the redundant re-append lands the
-  // dragged row exactly where it already was) — task-reorder's own
-  // revert scenario exposed the same latent bug for real by dragging the
-  // FIRST-positioned sibling instead, where the redundant re-append
-  // wrongly bumps it back to the end. `sortable-fallback` is SortableJS's
-  // own marker class for exactly this floating clone (`fallbackClass`,
-  // never customized here) — filtering it out fixes the root cause for
-  // all three mounts, not just tasks, without touching the append-only
-  // membership guard's own request contract.
+  // `forceFallback: true` mode (used until this file switched to native
+  // HTML5 drag, see the class-level comment) always appended its own
+  // floating "fallback" ghost — a `cloneNode(true)` of the dragged row —
+  // as a REAL DOM child carrying the SAME `data-id` as the row it cloned,
+  // which corrupted `currentIds()`/`preDragOrder` with a phantom
+  // duplicate unless filtered out (originally fixed here as a genuine
+  // WU4 bugfix, see git history for the full investigation). Native HTML5
+  // drag mode does NOT append this ghost element at all (the browser
+  // renders its own native drag image instead, never inserted into the
+  // DOM) — this filter is a defensive no-op under the current
+  // `forceFallback: false` config, kept in case that ever changes again.
   currentIds() {
     return Array.from(this.listTarget.children)
       .filter((row) => !row.classList.contains("sortable-fallback"))
@@ -164,8 +168,21 @@ export default class extends Controller {
     return document.querySelector('meta[name="csrf-token"]')?.content
   }
 
+  // `:scope > .sortable-error` (a DIRECT child only), not a deep
+  // `querySelector(".sortable-error")` — every mount renders its own
+  // banner as a direct child of its `data-controller="sortable"` element
+  // (see block/column/task views), but WU4 (task-reorder-ui) nested a
+  // COLUMN's own controller subtree around a per-column task-level mount
+  // that carries ITS OWN `.sortable-error` banner deeper inside the same
+  // subtree. An unscoped deep query matches whichever banner comes FIRST
+  // in document order among ALL descendants — silently showing an
+  // unrelated nested banner (e.g. a task's "No se pudo mover la tarea")
+  // instead of the column's own "No se pudo reordenar" on a genuine
+  // column-reorder failure. Scoping to a direct child fixes this for
+  // every mount, including the pre-WU4 block/column ones (where the
+  // banner was already a direct child, so this is a no-op there).
   showError() {
-    const banner = this.element.querySelector(".sortable-error")
+    const banner = this.element.querySelector(":scope > .sortable-error")
     if (banner) banner.hidden = false
   }
 }
