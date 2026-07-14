@@ -29,12 +29,20 @@ RSpec.describe 'Columns', type: :request do
       expect(board.columns.order(:position).last.name).to eq('Sin título')
     end
 
-    it 'appends via turbo_stream, ahead of the "+ Agregar columna" affordance' do
+    # target changed from `turbo_stream.before('add-column-affordance', ...)`
+    # to `turbo_stream.append` into the sortable list target (drag-and-drop-
+    # reorder WU3, spec: reorder-persistence). `add-column-affordance` moved
+    # OUTSIDE `sortable_controller.js`'s `list` target (see
+    # app/views/boards/show.html.erb) so it's never enumerated by
+    # `currentIds()` — appending into the list keeps new columns visually
+    # ahead of the affordance (still the last flex item in the row) without
+    # ever making the affordance itself a sortable child.
+    it 'appends via turbo_stream into the sortable list target, ahead of the "+ Agregar columna" affordance' do
       post board_columns_path(board), params: { column: { name: 'Review' } }
 
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
-      expect(response.body).to include('action="before"')
-      expect(response.body).to include('target="add-column-affordance"')
+      expect(response.body).to include('action="append"')
+      expect(response.body).to include(%(target="board-#{board.id}-columns-list"))
       expect(response.body).to include('Review')
     end
   end
@@ -240,6 +248,56 @@ RSpec.describe 'Columns', type: :request do
       expect(Column.exists?(column.id)).to be(true)
     ensure
       Bullet.raise = true
+    end
+  end
+
+  # WU3 column-reorder-ui (spec: column-reorder, reorder-persistence). Covers
+  # tasks 3.1/3.3 — mirrors `spec/requests/blocks_spec.rb`'s
+  # `PATCH /notes/:note_id/blocks/reorder` describe block exactly (same
+  # `Positionable#reposition_scope!` primitive, same `WriteFailureHandling`-
+  # consistent non-redirect failure contract).
+  describe 'PATCH /boards/:board_id/columns/reorder (spec: column-reorder, reorder-persistence)' do
+    let!(:todo) { board.columns.find_by(name: 'To Do') }
+    let!(:in_progress) { board.columns.find_by(name: 'In Progress') }
+    let!(:done) { board.columns.find_by(name: 'Done') }
+
+    context 'with a full reversed ordered_ids array' do
+      it 'renumbers all columns to the given order and returns 200' do
+        reversed_order = [done.id, in_progress.id, todo.id]
+
+        patch reorder_board_columns_path(board), params: { ids: reversed_order }
+
+        expect(response).to have_http_status(:ok)
+        expect(reversed_order.map { |id| Column.find(id).position }).to eq([0, 1, 2])
+      end
+    end
+
+    context 'cross-user and membership-guard failures (spec: reorder-persistence "A failed reorder gives ' \
+            'visible user feedback, never silent")' do
+      let!(:other_board) { create(:board, name: 'Ajeno') }
+      let!(:other_column) { other_board.columns.first }
+
+      it "returns 404 for another user's board, without redirecting" do
+        patch reorder_board_columns_path(other_board), params: { ids: [other_column.id] }
+
+        expect(response).to have_http_status(:not_found)
+        expect(response).not_to be_redirect
+      end
+
+      it 'returns non-2xx for a crafted ids array missing siblings, without redirecting or changing positions' do
+        patch reorder_board_columns_path(board), params: { ids: [todo.id, in_progress.id] } # missing 'done'
+
+        expect(response).not_to be_successful
+        expect(response).not_to be_redirect
+        expect([todo, in_progress, done].map { |c| c.reload.position }).to eq([0, 1, 2])
+      end
+
+      it 'returns non-2xx for an ids array containing a foreign column id, without redirecting' do
+        patch reorder_board_columns_path(board), params: { ids: [other_column.id, in_progress.id, done.id] }
+
+        expect(response).not_to be_successful
+        expect(response).not_to be_redirect
+      end
     end
   end
 
