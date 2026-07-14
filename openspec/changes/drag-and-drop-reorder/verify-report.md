@@ -348,3 +348,57 @@ $ bundle exec rubocop
 All 11 Phase 2 tasks are genuinely complete and match their source; both spec files (`block-reorder`, `reorder-persistence`) are behaviorally compliant per real, non-vacuous test evidence; the revert-on-failure DOM logic was independently traced and confirmed to genuinely restore pre-drag order (not merely display an error over a stale optimistic state); `forceFallback: true` and task 2.3's non-failing RED are both confirmed as honest, low-risk, spec-compliant deviations. Full suite (430/430) and lint (118 files, 0 offenses) verified live. However, independent tracing of the self-reported "known UX gap" (Item 2) found it to be broader and more severe than described — it disables block-reorder for the entire note, not just the new block, immediately after the most common real-world usage sequence — which is a CRITICAL functional regression against this PR's core purpose, not an acceptable-to-defer polish item.
 
 **Next recommended**: `sdd-apply` — fix Item 2 (`blocks_controller.rb#create` → render `blocks/row`) as a small scoped follow-up commit on this same branch before merging/chaining PR3 (WU3 column-reorder-ui) or PR4 (WU4 task-reorder-ui) off this tip. Re-run `sdd-verify` on the fix before archiving.
+
+## PR2 post-fix re-verify
+
+Re-verification of PR2 (Phase 2 / WU2 "block-reorder UI") on branch `sdd/drag-and-drop-reorder-02-block-ui` after a targeted fix pass addressing the single CRITICAL and related WARNING found by the prior verify pass + an independent parallel resilience review (both found the same root-cause bug). HEAD at re-verify time: `12c2261` (2 new fix commits `3220da8`, `57f4e70` on top of the prior PR2 tip `aef6541`, plus a docs commit recording the original verify report).
+
+## Fix 1 — `BlocksController#create` renders `blocks/row` instead of the raw per-type partial
+
+Read `app/views/blocks/_row.html.erb`'s locals contract directly: it expects a single local `block:` and renders `.block-row` + `data-id="<%= block.id %>"` + `.block-row__handle` + `render "blocks/#{block.block_type}/show", block: block` inside. `BlocksController#create`'s new `turbo_stream.append('note-editor-blocks', partial: 'blocks/row', locals: { block: @block })` passes exactly that local — this is the SAME call signature `app/views/notes/_editor.html.erb` already uses for every pre-existing block (`render 'blocks/row', block: block`), not a guessed or invented contract. No mismatch risk, no template-error risk — confirmed genuine, not a superficial partial-name swap.
+
+Traced the new system spec (`'a block created via the picker is immediately draggable and does not break reordering the rest of the note'`, `spec/system/note_editor_reorder_spec.rb`): it visits the note, opens the picker (`.add-block__trigger` → `click_button 'Párrafo'`), waits for `.block-row` count to reach 3 (avoiding the async-create race noted in apply-progress), reads the new block's id from the DB, asserts it has `.block-row[data-id]` + `.block-row__handle`, then immediately (same session, no reload) drags two of the pre-existing blocks and asserts the reorder succeeds and survives a reload. This is the EXACT sequence the original bug required to manifest (create → immediately drag, no intervening reload) — genuinely non-vacuous. Confirmed it would fail against the pre-fix code: with the raw per-type partial, the new child has no `data-id`, so `currentIds()` includes `undefined` in the dragged blocks' PATCH `ids[]`, `reposition_scope!`'s membership guard rejects the whole set with `ActiveRecord::RecordNotFound`, the request 404s, `revert()` fires, and the post-drag DOM order assertion (`[second_block.id, first_block.id, new_block.id]`) would not match the reverted (pre-drag) order — a real, falsifiable RED.
+
+Checked the existing (pre-seeded-via-factory) create/reorder specs for breakage risk: `spec/requests/blocks_spec.rb`'s 5 `%w[paragraph heading checklist bulleted_list table]` create-and-turbo_stream specs only assert `response.media_type`, `'turbo-stream'`, `action="append"`, and `target="note-editor-blocks"` — all of these are emitted by the `turbo_stream.append` helper itself regardless of which partial is rendered inside it, so the partial swap cannot break them (confirmed no test in that file asserts on the raw partial's specific markup). The two pre-existing system specs (drag success, drag-and-revert-on-failure) both pre-seed blocks via `create(:block, ...)` factories, never call `POST .../blocks`, so they don't exercise `#create`'s render path at all and are structurally unaffected. Full suite run (below) confirms zero regressions.
+
+## Fix 2 — `sortable_controller.js#persist()` in-flight guard
+
+Read `persist()` directly (`app/javascript/controllers/sortable_controller.js:52-71`): `this.sortable.option("disabled", true)` is the first statement inside the `async` function body, executed synchronously (JS semantics: code before an async function's first `await` runs synchronously on the calling turn) — so the guard is active before the `fetch()` call is even issued, not after some async delay. The `fetch`/`if (!response.ok) this.revert()` logic is now wrapped in a `try`, and `this.sortable.option("disabled", false)` sits in a `finally` block, so re-enabling happens on both the success path (`response.ok`) and the failure path (non-2xx → `revert()` still runs inside `try`, then `finally` re-enables) — confirmed NOT a success-path-only guard, and confirmed it cannot get stuck disabled forever, since `finally` runs even if `revert()` itself threw (it does not, but the structural guarantee holds regardless).
+
+Traced the new system spec (`'blocks starting a second drag while a reorder request is still in flight, and re-enables it once settled'`): stubs `BlocksController#reorder` with `and_wrap_original` + `sleep 0.6` to hold the request open server-side, performs a first real drag (optimistic DOM move fires, `persist()` starts and disables the sortable), attempts a second real drag during the 0.6s window, and asserts both that the DOM did not move again AND that `call_count` stayed at `1` — this is a meaningful assertion of the disabled state actually blocking SortableJS's own drag-start detection (not just "the second request never got a chance to run" — if the guard were missing, the second `drag_block` would fire a real second PATCH and move the DOM again, both of which the assertions would catch). After `sleep 1` (past the 0.6s response delay), it re-confirms `call_count == 1` and the DOM is still settled, then performs a third real drag and asserts it succeeds — proving re-enablement genuinely happened, not just that disabling worked. Not a trivial/tautological test.
+
+## Scope Discipline
+
+`git diff aef6541..57f4e70 --stat` (both fix commits combined, from the pre-fix PR2 tip) touches exactly 3 files: `app/controllers/blocks_controller.rb` (+10/-1), `app/javascript/controllers/sortable_controller.js` (+35/-11 including comments), `spec/system/note_editor_reorder_spec.rb` (+68 across both commits' new specs). Confirmed via `rg` that `app/models/concerns/positionable.rb` and `app/controllers/concerns/position_retryable.rb` do not appear in either commit's diff — `reposition_scope!` references inside `blocks_controller.rb` are pre-existing call sites/comments in the untouched `#reorder` action and in fix 1's new inline comment explaining the bug, not new logic. This is a narrow, additive UI-layer fix as scoped — the PR1 primitive is untouched.
+
+## Runtime Evidence (executed live)
+
+```
+$ bin/rspec
+432 examples, 0 failures
+Finished in 40.4 seconds
+
+$ bundle exec rubocop
+Inspecting 118 files
+......................................................................................................................
+118 files inspected, no offenses detected
+```
+
+Both match the fix agent's claims exactly (432/432, up from the pre-fix baseline of 430/430; 118 files/0 offenses).
+
+## Issues
+
+**CRITICAL**: None.
+
+**WARNING**: None.
+
+**SUGGESTION**:
+- None new. The prior report's suggestion (add a create-then-reorder regression test) is now satisfied by fix 1's new system spec.
+
+## Final Verdict for PR2 as a whole: **PASS**
+
+Both fixes are genuine, correct, and narrowly scoped. Fix 1's `blocks/row` locals contract matches exactly what `notes/_editor.html.erb` already uses — no invented contract, no template-error risk — and its regression spec exercises the precise create-then-immediately-drag-no-reload sequence that caused the original bug, confirmed as a real RED against pre-fix code without actually reverting the code to check. Fix 2's `finally`-based re-enable covers both the success and failure paths and is synchronously active before the fetch is issued, closing the race window described in the resilience review; its spec meaningfully asserts the disabled state blocks a real second drag attempt, not just that a duplicate request didn't matter. Neither fix touched `Positionable#reposition_scope!`, `PositionRetryable`, or any other PR1 shared-infra file. Full suite 432/432 and rubocop 118/0 both re-run live and match claims.
+
+**Next recommended**: Proceed to PR3 (WU3 column-reorder-ui) off this branch tip (`12c2261` after this report is recorded). This PR2 branch is now clean and ready to archive/merge.
+
+**Carried-forward flag for the PR3 apply agent**: `sortable_controller.js` is reused unmodified by WU3 and WU4, so fix 2 (the in-flight guard) automatically carries over safely. Fix 1's root cause does NOT automatically carry over — it was a `BlocksController#create`-specific bug (a `turbo_stream.append` rendering a raw/unwrapped partial into the same element `sortable_controller.js` mounts as its `list` target), not a `sortable_controller.js` bug. `ColumnsController#create` (WU3) must be checked for the identical raw-partial-vs-wrapped-row pattern before assuming reuse of the JS controller makes column creation safe — if `ColumnsController#create`'s `turbo_stream.append` renders a raw column partial instead of whatever shared wrapper WU3 defines for its sortable column rows, it will reproduce this exact bug class for columns.
