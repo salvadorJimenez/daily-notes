@@ -384,6 +384,167 @@ RSpec.describe 'Tasks', type: :request do
   # payload shape (no `column_id` key at all) is what tells `#update` this
   # is the card's inline rename, not a modal Save, so it must not also try
   # to close the (not open) `task-detail-dialog` frame.
+  # WU4 task-reorder-ui (spec: task-reorder, reorder-persistence). Covers
+  # tasks 4.1/4.3/4.5/4.6/4.9 — mirrors `spec/requests/columns_spec.rb`'s
+  # `PATCH /boards/:board_id/columns/reorder` describe block for the
+  # within-column case, and proves the drag-based cross-column `#move`
+  # reuses the IDENTICAL `@task.board.columns.find` guard already proven
+  # above for the modal move ("PATCH /tasks/:id cross-board move guard").
+  describe 'PATCH /columns/:column_id/tasks/reorder (spec: task-reorder, reorder-persistence)' do
+    let!(:task_a) { create(:task, column: column, name: 'A', position: 0) }
+    let!(:task_b) { create(:task, column: column, name: 'B', position: 1) }
+    let!(:task_c) { create(:task, column: column, name: 'C', position: 2) }
+
+    context 'with a full reversed ordered_ids array' do
+      it 'renumbers all tasks within the column to the given order and returns 200' do
+        reversed_order = [task_c.id, task_b.id, task_a.id]
+
+        patch reorder_column_tasks_path(column), params: { ids: reversed_order }
+
+        expect(response).to have_http_status(:ok)
+        expect(reversed_order.map { |id| Task.find(id).position }).to eq([0, 1, 2])
+      end
+    end
+
+    context 'cross-user and membership-guard failures (spec: reorder-persistence "A failed reorder gives ' \
+            'visible user feedback, never silent")' do
+      let!(:other_board) { create(:board, name: 'Ajeno') }
+      let!(:other_column) { other_board.columns.first }
+      let!(:other_task) { create(:task, column: other_column) }
+
+      it "returns 404 for another user's column, without redirecting" do
+        patch reorder_column_tasks_path(other_column), params: { ids: [other_task.id] }
+
+        expect(response).to have_http_status(:not_found)
+        expect(response).not_to be_redirect
+      end
+
+      it 'returns non-2xx for a crafted ids array missing siblings, without redirecting or changing positions' do
+        patch reorder_column_tasks_path(column), params: { ids: [task_a.id, task_b.id] } # missing 'C'
+
+        expect(response).not_to be_successful
+        expect(response).not_to be_redirect
+        expect([task_a, task_b, task_c].map { |t| t.reload.position }).to eq([0, 1, 2])
+      end
+
+      it 'returns non-2xx for an ids array containing a foreign task id, without redirecting' do
+        patch reorder_column_tasks_path(column), params: { ids: [other_task.id, task_b.id, task_c.id] }
+
+        expect(response).not_to be_successful
+        expect(response).not_to be_redirect
+      end
+    end
+  end
+
+  describe 'PATCH /tasks/:id/move (spec: task-reorder "Tasks are drag-movable across columns of the same board")' do
+    let!(:in_progress) { board.columns.find_by(name: 'In Progress') }
+    let!(:task_x) { create(:task, column: column, name: 'X', position: 0) }
+    let!(:task_y) { create(:task, column: column, name: 'Y', position: 1) }
+    let!(:task_z) { create(:task, column: in_progress, name: 'Z', position: 0) }
+
+    it 'moves the task to the destination column and renumbers the destination to the given order' do
+      patch move_task_path(task_x), params: { column_id: in_progress.id, ids: [task_x.id, task_z.id] }
+
+      expect(response).to have_http_status(:ok)
+      task_x.reload
+      expect(task_x.column_id).to eq(in_progress.id)
+      expect(task_x.position).to eq(0)
+      expect(task_z.reload.position).to eq(1)
+    end
+
+    # design.md Data Flow: "Source column keeps its now-gapped positions —
+    # harmless (UNIQUE holds, append uses max+1)." The source column is
+    # NOT renumbered by `#move` (only the destination scope is) — Y simply
+    # keeps its pre-move position, leaving a harmless gap where X used to
+    # be; the unique `(column_id, position)` index still holds because no
+    # two tasks in "To Do" ever collide, and a future append there still
+    # resolves via `Positionable`'s `MAX(position) + 1`.
+    it 'leaves the source column with a harmless gap instead of renumbering it' do
+      patch move_task_path(task_x), params: { column_id: in_progress.id, ids: [task_x.id, task_z.id] }
+
+      expect(task_y.reload.position).to eq(1)
+      expect(column.tasks.reload.pluck(:position).uniq.length).to eq(column.tasks.count)
+    end
+
+    context 'cross-board rejection (spec: "Cross-board task drag move is rejected identically to the modal ' \
+            'guard")' do
+      let!(:other_board) { create(:board, user: user, name: 'Otro tablero propio') }
+      let!(:foreign_column) { other_board.columns.first }
+
+      it 'returns 404 for a column_id belonging to a DIFFERENT board, via the identical guard proven for the ' \
+         'modal move' do
+        patch move_task_path(task_x), params: { column_id: foreign_column.id, ids: [task_x.id] }
+
+        expect(response).to have_http_status(:not_found)
+        expect(response).not_to be_redirect
+      end
+
+      it 'does not move the task — column_id and position remain unchanged' do
+        patch move_task_path(task_x), params: { column_id: foreign_column.id, ids: [task_x.id] }
+
+        task_x.reload
+        expect(task_x.column_id).to eq(column.id)
+        expect(task_x.position).to eq(0)
+      end
+    end
+
+    describe 'transaction atomicity on a mid-move failure (spec: reorder-persistence "Reorder is atomic across ' \
+             'the affected sibling scope")' do
+      it 'leaves BOTH the source and target columns fully unchanged when the target renumber fails mid-move' do
+        allow_any_instance_of(Task).to receive(:reposition_scope!)
+          .and_raise(ActiveRecord::RecordNotFound, 'stub: reorder rejected mid-move')
+
+        patch move_task_path(task_x), params: { column_id: in_progress.id, ids: [task_x.id, task_z.id] }
+
+        expect(response).to have_http_status(:not_found)
+        task_x.reload
+        expect(task_x.column_id).to eq(column.id) # the column reassignment was rolled back too
+        expect(task_x.position).to eq(0)
+        expect(task_z.reload.column_id).to eq(in_progress.id)
+        expect(task_z.reload.position).to eq(0) # target column left exactly as it was
+      end
+    end
+  end
+
+  # spec: task-reorder "Drag move and modal Column-select move produce
+  # consistent results" — proves the two independent move mechanisms
+  # (drag-based `#move` and the modal's `#update` Column-select) can be
+  # freely interleaved without ever leaving either column in a
+  # non-contiguous or duplicate-position state.
+  describe 'interleaving drag-move and modal Column-select move (spec: task-reorder)' do
+    let!(:in_progress) { board.columns.find_by(name: 'In Progress') }
+    let!(:done) { board.columns.find_by(name: 'Done') }
+    let!(:task) { create(:task, column: column, name: 'Revisar PR') }
+
+    it 'a task moved via drag is subsequently movable via the modal, leaving both columns contiguous' do
+      patch move_task_path(task), params: { column_id: in_progress.id, ids: [task.id] }
+      expect(task.reload.column_id).to eq(in_progress.id)
+
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: done.id } }
+
+      task.reload
+      expect(task.column_id).to eq(done.id)
+      expect(in_progress.tasks.reload.map(&:position)).to eq((0...in_progress.tasks.count).to_a)
+      expect(done.tasks.reload.map(&:position)).to eq((0...done.tasks.count).to_a)
+    end
+
+    it 'a task moved via the modal is subsequently reorderable via drag' do
+      other_task = create(:task, column: done, name: 'Ya en Done')
+
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: done.id } }
+      task.reload
+      expect(task.column_id).to eq(done.id)
+
+      patch reorder_column_tasks_path(done), params: { ids: [task.id, other_task.id] }
+
+      expect(response).to have_http_status(:ok)
+      expect(task.reload.position).to eq(0)
+      expect(other_task.reload.position).to eq(1)
+    end
+  end
+
   describe 'PATCH /tasks/:id via context-menu Renombrar (name-only, distinct from the modal Save)' do
     let!(:task) { create(:task, column: column, name: 'Revisar PR', description: 'Ver comentarios') }
 
