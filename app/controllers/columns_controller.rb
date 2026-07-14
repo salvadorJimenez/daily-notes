@@ -21,23 +21,32 @@ class ColumnsController < ApplicationController
   include PositionRetryable
   include DeleteConfirmable
 
-  before_action :set_board, only: [:create]
+  before_action :set_board, only: %i[create reorder]
   before_action :set_column, only: %i[update confirm_delete]
   before_action :set_column_with_tasks, only: [:destroy]
 
+  # `turbo_stream.append` (not `.before`) targets `sortable_controller.js`'s
+  # `list` target directly (drag-and-drop-reorder WU3, spec:
+  # reorder-persistence) — see app/views/boards/show.html.erb. The "+
+  # Agregar columna" affordance lives OUTSIDE that list target on purpose:
+  # appending straight into it, rendering the SAME `columns/column` partial
+  # used for every pre-existing column (data-id + drag handle included),
+  # keeps a newly created column immediately draggable without ever making
+  # the affordance itself a sortable child (an untagged child there would
+  # read `undefined` off its missing `data-id` and break `currentIds()`'s
+  # membership guard for the WHOLE row on every drag — the same failure
+  # class `BlocksController#create` hit and fixed in WU2). The affordance
+  # itself is then replaced with a fresh, blank copy so its inline input
+  # resets for the next use (mirrors FoldersController#create's
+  # `new-folder-form` replace); it still renders visually last because it's
+  # the next flex sibling after the list target (`.board-view__columns-list`
+  # is `display: contents`, see board_view.css).
   def create
     @column = @board.columns.build(column_params)
     save_with_position_retry!(@column)
 
-    # `turbo_stream.before` (not `.append`) keeps the "+ Agregar columna"
-    # affordance pinned at the end of the row (spec: board-view "Adding a
-    # column appends it after existing columns") — see
-    # app/views/boards/_add_column.html.erb's stable id. The affordance
-    # itself is then replaced with a fresh, blank copy so its inline input
-    # resets for the next use (mirrors FoldersController#create's
-    # `new-folder-form` replace).
     render turbo_stream: [
-      turbo_stream.before('add-column-affordance', partial: 'columns/column', locals: { column: @column }),
+      turbo_stream.append("board-#{@board.id}-columns-list", partial: 'columns/column', locals: { column: @column }),
       turbo_stream.replace('add-column-affordance', partial: 'boards/add_column', locals: { board: @board })
     ]
   end
@@ -71,10 +80,24 @@ class ColumnsController < ApplicationController
     ]
   end
 
+  # spec: column-reorder "Reorder shifts sibling positions contiguously",
+  # reorder-persistence "A drop persists via a server request"/"Reorder is
+  # atomic across the affected sibling scope". `@board.columns.first` is any
+  # member of the scope `reposition_scope!` (Positionable) needs to resolve
+  # the sibling collection — mirrors `BlocksController#reorder` exactly. A
+  # cross-board/foreign/partial `ids[]` (crafted request) is rejected by
+  # `reposition_scope!`'s own membership guard (`ActiveRecord::RecordNotFound`),
+  # already handled as a non-redirecting 404 by
+  # `ApplicationController#render_not_found`.
+  def reorder
+    @board.columns.first&.reposition_scope!(params[:ids])
+    head :ok
+  end
+
   private
 
-  # Scoped to `current_user.boards` so appending a column to another user's
-  # board raises `ActiveRecord::RecordNotFound` (404).
+  # Scoped to `current_user.boards` so appending/reordering a column on
+  # another user's board raises `ActiveRecord::RecordNotFound` (404).
   def set_board
     @board = current_user.boards.find(params.expect(:board_id))
   end

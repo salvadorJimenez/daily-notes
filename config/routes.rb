@@ -55,8 +55,16 @@ Rails.application.routes.draw do
   # `update`/`destroy`/`confirm_delete` for boards/columns (boards-core WU4,
   # spec: boards-crud "Rename via Context Menu", "Contents-aware delete
   # confirmation copy") mirror the folder/note member routes above.
+  #
+  # column reorder (drag-and-drop-reorder WU3, spec: column-reorder,
+  # reorder-persistence): `PATCH /boards/:board_id/columns/reorder` is a
+  # collection route (renumbers the whole sibling scope from a synthetic
+  # `ids[]` order, same shape as blocks#reorder above), nested alongside
+  # `create` under its Board.
   resources :boards, only: %i[show create update destroy] do
-    resources :columns, only: [:create], shallow: true
+    resources :columns, only: [:create], shallow: true do
+      collection { patch :reorder }
+    end
     member { get :confirm_delete }
   end
   resources :columns, only: %i[update destroy] do

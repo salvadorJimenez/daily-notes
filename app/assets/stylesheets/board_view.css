@@ -25,6 +25,17 @@
   min-height: 100%;
 }
 
+/* Drag-reorder (WU3 column-reorder-ui, spec: column-reorder). The
+   `sortable_controller.js` `list` target (`.board-view__columns-list`) must
+   contain ONLY Column elements so `currentIds()` never enumerates the "+
+   Agregar columna" affordance (see boards/show.html.erb) — `display:
+   contents` removes this wrapper from the box tree entirely, so its
+   children still lay out as direct flex items of `.board-view__columns`
+   above, identical to the pre-WU3 layout. */
+.board-view__columns-list {
+  display: contents;
+}
+
 .column {
   display: flex;
   flex-direction: column;

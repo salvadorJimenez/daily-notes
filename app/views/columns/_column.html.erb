@@ -2,20 +2,31 @@
   Column card (spec: board-view "Columns render left-to-right in position
   order", "Column header shows name, task count, and overflow menu", "Task
   cards render in position order within their column"; boards-crud "Rename
-  via Context Menu", "Contents-aware delete confirmation copy"). `inline-edit`
-  toggles the header between its display state and the rename form, reused
-  from `folders/_inline_form` exactly like Folder/Note/Board rename. The
-  Context Menu icon is revealed on hover (spec: boards-crud "Board, Column,
-  and Task rows/cards MUST expose a context-menu icon on hover"), reusing the
-  same `.context-menu` markup/CSS as Folder/Note/Board (no new styling for
-  the menu itself, only the reveal-on-hover wrapper).
+  via Context Menu", "Contents-aware delete confirmation copy"; column-reorder
+  "Columns are drag-reorderable within their board"). `inline-edit` toggles
+  the header between its display state and the rename form, reused from
+  `folders/_inline_form` exactly like Folder/Note/Board rename. The Context
+  Menu icon is revealed on hover (spec: boards-crud "Board, Column, and Task
+  rows/cards MUST expose a context-menu icon on hover"), reusing the same
+  `.context-menu` markup/CSS as Folder/Note/Board (no new styling for the
+  menu itself, only the reveal-on-hover wrapper).
 
   `column.tasks.size` (not `.count`) reads the eager-loaded in-memory array
   from `boards#show`'s `.includes(columns: :tasks)` instead of issuing a
   fresh COUNT query per column (the N+1 this render is guarded against).
-%>
-<div id="<%= dom_id(column) %>" class="column" data-controller="inline-edit">
+
+  `data-id` + `.block-row__handle` (WU3 column-reorder-ui) are the SAME DOM
+  contract `blocks/_row.html.erb` established for `sortable_controller.js`
+  in WU2 — reused verbatim (including the class name) so the controller
+  needs zero per-surface branching; this is the ONE shared partial both
+  `boards/show.html.erb`'s initial render and `columns_controller#create`'s
+  `turbo_stream.append` use, so a newly created column gets the same wiring
+  for free. %>
+<div id="<%= dom_id(column) %>" class="column" data-id="<%= column.id %>" data-controller="inline-edit">
   <div class="column__header" data-inline-edit-target="display">
+    <span class="block-row__handle" aria-hidden="true">
+      <%= icon('grip-vertical', class: 'block-row__handle-icon') %>
+    </span>
     <span class="column__name"><%= column.name %></span>
     <span class="column__count"><%= column.tasks.size %></span>
     <div class="column__actions">
