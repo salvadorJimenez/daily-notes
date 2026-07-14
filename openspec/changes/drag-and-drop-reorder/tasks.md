@@ -92,13 +92,13 @@ Ask user: chain strategy (stacked-to-main vs feature-branch-chain vs size-except
 
 ## Phase 3 — WU3 column-reorder UI (spec: column-reorder, reorder-persistence)
 
-- [ ] 3.1 [RED] `spec/requests/columns_spec.rb` — `PATCH /boards/:board_id/columns/reorder` with synthetic `ids[]` renumbers columns; route/action don't exist yet
-- [ ] 3.2 [GREEN] `config/routes.rb` — `patch 'columns/reorder', to: 'columns#reorder'` nested under boards; `app/controllers/columns_controller.rb#reorder` — scoped `current_user.boards.find(board_id).columns`, `any_column.reposition_scope!(params[:ids])`, `head :ok`
-- [ ] 3.3 [RED] `spec/requests/columns_spec.rb` — cross-user 404; guard failure returns non-2xx, never redirects
-- [ ] 3.4 [GREEN] confirm `WriteFailureHandling`-consistent response, mirroring 2.4
-- [ ] 3.5 [RED] `spec/system/board_view_reorder_spec.rb` — dragging a column fires `PATCH .../columns/reorder`, order persists on reload, stubbed failure reverts + shows the banner
-- [ ] 3.6 [GREEN] `app/views/boards/show.html.erb` / `columns/_column.html.erb` — mount the EXISTING `sortable_controller.js` (unmodified, zero new JS) on the board's columns row with a drag handle
-- [ ] 3.7 [REFACTOR] confirm `sortable_controller.js` needed zero per-surface changes (`git diff --stat app/javascript/controllers/` between WU2 tip and this PR's tip is empty); full WU3 suite green
+- [x] 3.1 [RED] `spec/requests/columns_spec.rb` — `PATCH /boards/:board_id/columns/reorder` with synthetic `ids[]` renumbers columns; route/action don't exist yet
+- [x] 3.2 [GREEN] `config/routes.rb` — `patch 'columns/reorder', to: 'columns#reorder'` nested under boards; `app/controllers/columns_controller.rb#reorder` — scoped `current_user.boards.find(board_id).columns`, `any_column.reposition_scope!(params[:ids])`, `head :ok`
+- [x] 3.3 [RED] `spec/requests/columns_spec.rb` — cross-user 404; guard failure returns non-2xx, never redirects
+- [x] 3.4 [GREEN] confirm `WriteFailureHandling`-consistent response, mirroring 2.4
+- [x] 3.5 [RED] `spec/system/board_view_reorder_spec.rb` — dragging a column fires `PATCH .../columns/reorder`, order persists on reload, stubbed failure reverts + shows the banner
+- [x] 3.6 [GREEN] `app/views/boards/show.html.erb` / `columns/_column.html.erb` — mount the EXISTING `sortable_controller.js` (unmodified, zero new JS) on the board's columns row with a drag handle
+- [x] 3.7 [REFACTOR] confirm `sortable_controller.js` needed zero per-surface changes (`git diff --stat app/javascript/controllers/` between WU2 tip and this PR's tip is empty); full WU3 suite green
 
 ## Phase 4 — WU4 task-reorder UI (spec: task-reorder, reorder-persistence)
 
