@@ -32,8 +32,9 @@
 
 .sidebar-header {
   padding: 20px 16px;
-  font-weight: 600;
   color: var(--color-text);
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 /* Flexible middle region: NOTAS + TABLEROS, 50/50 by default (design.md decision #4). */
@@ -127,9 +128,9 @@
 }
 
 .sidebar-section__label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
   color: var(--color-tertiary);
 }
@@ -161,7 +162,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 8px;
   background: none;
   border: none;
   border-radius: 6px;
@@ -183,6 +184,7 @@
 .folder__name {
   overflow: hidden;
   font-size: 0.875rem;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -231,7 +233,15 @@
 }
 
 .folder__body {
-  padding-left: 20px;
+  padding-left: 0;
+}
+
+/* Deeper left indent for Note rows nested under their Folder (28px total),
+   scoped to `.folder__body` so Board rows — which reuse `.note__link` as a
+   flat, non-nested list (boards/_board.html.erb) — keep the shallower 8px
+   baseline instead of picking up folder-nesting indent they don't have. */
+.folder__body .note__link {
+  padding-left: 28px;
 }
 
 .folder.collapsed .folder__body {
@@ -254,7 +264,8 @@
   padding: 6px 8px;
   overflow: hidden;
   color: var(--color-secondary);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-decoration: none;
@@ -301,6 +312,7 @@
   min-width: 0;
   overflow: hidden;
   font-size: 0.875rem;
+  font-weight: 600;
   color: var(--color-text);
   text-overflow: ellipsis;
   white-space: nowrap;
