@@ -298,6 +298,7 @@
 
 .sidebar-user-row__name {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-size: 0.875rem;
   color: var(--color-text);
