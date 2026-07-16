@@ -41,6 +41,7 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
   let!(:board) { create(:board, user: user, name: 'Sprint 12') } # seeds To Do/In Progress/Done at 0/1/2
   let!(:todo) { board.columns.find_by(name: 'To Do') }
   let!(:in_progress) { board.columns.find_by(name: 'In Progress') }
+  let!(:done) { board.columns.find_by(name: 'Done') }
   let!(:task_a) { create(:task, column: todo, name: 'A') }
   let!(:task_b) { create(:task, column: todo, name: 'B') }
   let!(:task_z) { create(:task, column: in_progress, name: 'Z') }
@@ -135,6 +136,42 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
     expect(task_ids_in(todo)).to eq([task_a.id, task_b.id])
   end
 
+  # Regression: this whole PR's original blocker was a Stimulus
+  # disconnect/reconnect interaction bug between a column's own Sortable
+  # instance and its NESTED per-column task-level Sortable instance,
+  # surfacing only when the column (and everything nested inside it,
+  # including that task Sortable) gets physically repositioned in the DOM by
+  # a column drag (see `sortable_controller.js`'s class-level comment and
+  # `spec/support/native_drag_helper.rb`'s header comment for the full
+  # investigation). No other spec proves the nested task Sortable instance
+  # survives that column-level disconnect/reconnect cycle and still works
+  # afterwards, in the SAME browser session (no reload) — this is exactly
+  # the regression this PR spent significant effort fixing, so it needs its
+  # own coverage here.
+  it 'a task within a column that was just drag-reordered is still draggable, without a reload' do
+    visit board_path(board)
+
+    # Dragging FORWARD (an earlier-index source onto a later-index target,
+    # `todo` at index 0 onto `in_progress` at index 1) deterministically
+    # inserts the dragged column AFTER the target in this driver/gesture
+    # combination — mirrors `drag_task_across_columns`'s own asymmetry, see
+    # this file's header comment. Relocating `todo` (the column that holds
+    # `task_a`/`task_b`) is the point: the task drag below must still work
+    # on ITS nested Sortable instance after this physical DOM move.
+    drag_column(todo, before: in_progress)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([in_progress.id, todo.id, done.id])
+
+    drag_task(task_b, before: task_a)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+
+    visit board_path(board)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+  end
+
   # Regression, mirrors the block/column-create fixes
   # `note_editor_reorder_spec.rb`/`board_view_reorder_spec.rb` prove:
   # `TasksController#create` already renders the SAME `tasks/task` partial
@@ -184,6 +221,21 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
   def drag_task_across_columns(task, before:)
     source = find(".task-card[data-id='#{task.id}'] .block-row__handle")
     target = find(".task-card[data-id='#{before.id}']")
+
+    native_drag(source.native, target.native)
+  end
+
+  # Mirrors `board_view_reorder_spec.rb`'s own `drag_column` — column drags
+  # are otherwise out of scope for this file, but the regression spec above
+  # needs one to relocate a column before task-dragging within it. Scoped to
+  # `.column__header .block-row__handle` (NOT a bare `.column .block-row__handle`,
+  # which `board_view_reorder_spec.rb` can use since its columns hold no
+  # tasks) because this file's columns DO contain Task cards, which carry
+  # their OWN `.block-row__handle` nested inside the same `.column` — an
+  # unscoped selector would match both and raise an ambiguous-match error.
+  def drag_column(column, before:)
+    source = find(".column[data-id='#{column.id}'] .column__header .block-row__handle")
+    target = find(".column[data-id='#{before.id}']")
 
     native_drag(source.native, target.native)
   end
