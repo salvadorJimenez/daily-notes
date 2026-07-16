@@ -28,7 +28,7 @@
         attribute/JS toggle still matters for a genuine network-level
         failure (fetch itself rejects, no response, no re-render at all) —
         that's the scenario `handleSubmitEnd` still covers. %>
-    <p class="delete-dialog__error" data-dialog-target="error"
+    <p class="delete-dialog__error" data-dialog-target="error" aria-live="polite"
        <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo eliminar. Inténtalo de nuevo.</p>
     <div class="delete-dialog__actions">
       <button type="button" class="delete-dialog__cancel" data-action="click->dialog#close">Cancelar</button>

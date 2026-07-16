@@ -65,7 +65,7 @@
         data-column-id="<%= column.id %>">
       <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
     </ul>
-    <p class="sortable-error" hidden>No se pudo mover la tarea. Inténtalo de nuevo.</p>
+    <p class="sortable-error" hidden aria-live="polite">No se pudo mover la tarea. Inténtalo de nuevo.</p>
   </div>
   <%= render 'columns/add_task', column: column %>
 </div>

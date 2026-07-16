@@ -18,7 +18,7 @@
         <%= render 'blocks/row', block: block %>
       <% end %>
     </div>
-    <p class="sortable-error" hidden>No se pudo reordenar. Inténtalo de nuevo.</p>
+    <p class="sortable-error" hidden aria-live="polite">No se pudo reordenar. Inténtalo de nuevo.</p>
   </div>
   <%= render 'notes/add_block', note: note %>
 </article>

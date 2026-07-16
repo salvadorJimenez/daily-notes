@@ -47,7 +47,7 @@
           attribute/JS toggle still matters for a genuine network-level
           failure (fetch itself rejects, no response, no re-render at all)
           — that's the scenario `handleSubmitEnd` still covers. %>
-      <p class="task-detail-dialog__error" data-dialog-target="error"
+      <p class="task-detail-dialog__error" data-dialog-target="error" aria-live="polite"
          <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
 
       <div class="task-detail-dialog__footer">
