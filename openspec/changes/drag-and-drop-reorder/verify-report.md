@@ -465,3 +465,134 @@ Both match the apply agent's claims exactly (439/439, up from PR2's 432/432; 119
 All 7 Phase 3 tasks are genuinely complete and match the code. `ColumnsController#reorder` scopes correctly (`current_user.boards.find(board_id).columns`), delegates to the unmodified `Positionable#reposition_scope!`, and returns `head :ok`/relies on the existing `ActiveRecord::RecordNotFound` rescue for non-2xx, non-redirect failure responses. `sortable_controller.js` is confirmed byte-for-byte unmodified (`git diff --stat` empty). The self-reported "+ Agregar columna" `data-id`/list-target-separation fix was independently verified as: (1) a real risk of the naive implementation, correctly caveated rather than overclaimed as a literal pre-PR3 bug; (2) a genuinely correct fix using a real, standard CSS technique (`display: contents`) that provably preserves the pre-existing flex layout; (3) backed by a real regression test that drags with the affordance present in the DOM — the exact scenario that would have caught the naive-implementation bug; and (4) checked for the sibling bug-class variant (newly-created column via the affordance) with its own dedicated system spec, closing the gap the verification explicitly asked to check for. Full suite (439/439) and lint (119 files, 0 offenses) both re-run live and match claims.
 
 **Next recommended**: Proceed to PR4 (WU4 task-reorder-ui), branching from WU2's tip per the tasks.md "Merge-order note" (WU3 and WU4 are siblings off WU2, not a linear chain — retarget/rebase onto the tracker once one of them merges). **Flag for the PR4 apply agent**: this exact bug class (a sortable-list child with no `data-id`, breaking `currentIds()`'s membership guard for the whole scope) has now recurred across TWO surfaces — WU2 caught it post-hoc for `BlocksController#create`, WU3 avoided it up front for `ColumnsController#create`. `TasksController#create`'s turbo_stream append (mounting task cards into each column's `column-<id>-tasks` sortable list) MUST be checked against the same pattern before WU4 is verified: the appended partial must carry `data-id` + a drag handle and target the sortable `list` element directly, not a wrapper/sibling that would land the affordance (or any other non-task child) inside the list, and not a raw/unwrapped fragment missing the drag-handle contract.
+
+---
+
+## PR4 verify (WU4 task-reorder-ui)
+
+**Change**: drag-and-drop-reorder
+**Branch**: `sdd/drag-and-drop-reorder-04-task-ui` (off PR3-verified tip `6f8fcd1`, off tracker `sdd/drag-and-drop-reorder`, off `main`)
+**HEAD confirmed**: `a64d721` (6 commits: `621d3d0` RED, `173ff97` GREEN, `e607091` WIP-with-known-regression, `358637c` fix-native-drag, `7a5d379` test-native-drag-helper, `a64d721` chore-complete)
+**Diffstat vs PR3 tip**: 12 files changed, 838 insertions(+), 96 deletions(-)
+
+### Completeness
+
+| Metric | Value |
+|--------|-------|
+| Phase 4 tasks total | 11 |
+| Phase 4 tasks complete | 11 |
+| Phase 4 tasks incomplete | 0 |
+
+All 11 tasks (4.1–4.11) are marked `[x]` in `tasks.md` and genuinely match the shipped code. Task 4.11's note explicitly documents the deviation that contradicts PR3's task 3.7 zero-diff claim (`forceFallback: false` + `showError()` scoping fix touched `sortable_controller.js`) — correctly self-disclosed rather than silently invalidating the PR3 record, and independently confirmed below.
+
+### Spec Compliance Matrix
+
+| Requirement (task-reorder) | Scenario | Test | Result |
+|---|---|---|---|
+| Tasks are drag-reorderable within their column | Dragging a task within its column | `board_view_task_reorder_spec.rb` "dragging a task within its column..." + `tasks_spec.rb` "renumbers all tasks within the column..." | ✅ COMPLIANT |
+| Reorder shifts sibling positions contiguously | Moving a task shifts intervening tasks | `tasks_spec.rb` "PATCH .../tasks/reorder" (reversed-order case) | ✅ COMPLIANT |
+| Tasks are drag-movable across columns of the same board | Dragging a task into another column | `board_view_task_reorder_spec.rb` "dragging a task into an adjacent column..." + `tasks_spec.rb` "moves the task to the destination column..." | ✅ COMPLIANT |
+| Cross-board task drag move is rejected identically to the modal guard | Drag move to a foreign board's column is rejected | `tasks_spec.rb` "PATCH /tasks/:id/move cross-board rejection" (404, `column_id`/`position` unchanged) | ✅ COMPLIANT |
+| Drag move and modal Column-select move produce consistent results | Drag-then-modal / modal-then-drag interleaving | `tasks_spec.rb` "interleaving drag-move and modal Column-select move" (2 examples) | ✅ COMPLIANT |
+| Task drag reorder/move is desktop pointer-only | Desktop mouse drag moves a task across columns | `board_view_task_reorder_spec.rb` (Selenium headless Chrome, mouse/pointer-based `native_drag`) | ✅ COMPLIANT |
+
+| Requirement (reorder-persistence, task surface) | Scenario | Test | Result |
+|---|---|---|---|
+| A drop persists via a server request | Dropping a task issues a persistence request | `board_view_task_reorder_spec.rb` (asserts PATCH fired via resulting DB state + reload) | ✅ COMPLIANT |
+| Reorder is atomic across the affected sibling scope | Mid-renumber / mid-move failure leaves siblings unchanged | `tasks_spec.rb` "transaction atomicity on a mid-move failure" — both source and target columns proven unchanged, including the rolled-back `column_id` reassignment | ✅ COMPLIANT |
+| UI reflects confirmed order or reverts on failure | Failed reorder/move reverts the dragged item | `board_view_task_reorder_spec.rb` "reverts a within-column drag..." / "reverts a cross-column drag..." | ✅ COMPLIANT |
+| A failed reorder gives visible user feedback, never silent | Visible error banner on failure | Same 2 examples above, assert `.sortable-error` becomes visible with the correct Spanish copy | ✅ COMPLIANT |
+
+**Compliance summary**: 10/10 scenarios checked are COMPLIANT (task-reorder + task-surface reorder-persistence). Concurrency (two concurrent reorders end in one valid state) is covered generically at the `Positionable` layer (PR1, row-lock via `SELECT ... FOR UPDATE`) — not re-tested per-surface, consistent with PR1–PR3's same treatment.
+
+### Build & Tests Execution (run live, this session)
+
+**Rubocop**: ✅ Passed
+```text
+$ bundle exec rubocop
+Inspecting 121 files
+.........................................................................................................................
+121 files inspected, no offenses detected
+```
+
+**Full suite, run 1**: ✅ 455 examples, 0 failures (44.41s)
+**Full suite, run 2**: ✅ 455 examples, 0 failures (43.14s)
+**Drag system specs isolated, run 1/2/3**: ✅ 12 examples, 0 failures each (8.85s / 8.71s / 10.26s)
+
+All 5 live runs are clean and match the apply agent's claim (455/455, non-flaky across repeats). No flakiness observed in this session for the drag-simulation system specs, despite this project's documented flakiness history with drag simulation.
+
+### The native-drag switch (`forceFallback: true` → `false`) — verified
+
+Read `app/javascript/controllers/sortable_controller.js`'s current source directly (not just the diff):
+
+- `Sortable.create(this.listTarget, { handle: ..., forceFallback: false, group: ..., onStart, onEnd })` — confirmed applied to the SAME single `connect()` method the controller uses for all 3 mount points (block/column/task). Since all 3 surfaces reuse one unmodified controller class, there is exactly one `forceFallback` config site — no risk of one surface being switched and another left on the old fallback mode.
+- Cross-checked against `vendor/javascript/sortablejs.js` directly: `this.nativeDraggable = !e.forceFallback && Gt` — `forceFallback: false` makes `nativeDraggable` true (assuming `Gt`, the native-DnD capability check, is true in headless Chrome, which the apply agent's investigation independently confirmed and this verification did not need to re-derive).
+- **In-flight-drag-disable guard under native drag**: read the vendored `_onTapStart` implementation directly. The `options.disabled` check (`!(/mousedown|pointerdown/.test(r) && t.button!==0 || o.disabled)`) is evaluated at the very top of `_onTapStart`, the single shared entry point bound to `pointerdown` (or `mousedown`/`touchstart`) *before* any branching into native vs. fallback drag-start logic. This means `this.sortable.option("disabled", true)` (in `persist()`) blocks a new drag from ever starting at the same point in the event lifecycle regardless of `forceFallback` — the guard's mechanism is structurally native-drag-agnostic, not a `forceFallback`-mode-specific behavior that could have silently broken. This was independently confirmed by reading the minified vendor source, not merely trusted from the apply agent's comments. `note_editor_reorder_spec.rb`'s in-flight-guard regression test (drag-while-first-request-still-pending) still passes with the exact same assertions as before the native-drag switch — only the low-level event-dispatch mechanism (`native_drag` vs. the old Actions-API `drag_action`) changed, confirmed by diffing the spec file directly.
+- The `sortable-fallback` ghost-filtering code in `currentIds()`/`applyOrder()` is genuinely dead under `forceFallback: false` (native mode never creates that element) but is left in as a documented, harmless no-op — verified correct as a defensive-but-inert measure, not a functional risk.
+
+**Conclusion**: the native-drag switch is genuinely and uniformly applied to all 3 mount points, and the PR2-built in-flight guard's correctness under native drag is verified via source-level reasoning (not just repeated test-passing), because the guard's checkpoint (`_onTapStart`'s `disabled` check) sits upstream of any native-vs-fallback branching in SortableJS's own source.
+
+### The synthetic native-drag test helper — verified as testing real code paths, not a test-only branch
+
+Read `spec/support/native_drag_helper.rb` in full and cross-checked its claims against the vendored SortableJS source directly (not merely trusted from comments):
+
+- **`event.isTrusted` bypass claim**: grepped `vendor/javascript/sortablejs.js` for `isTrusted` — zero matches, confirming SortableJS's listeners are plain `addEventListener` handlers with no trust check. This means dispatching non-trusted synthetic events genuinely exercises the SAME `_onTapStart`/`_onDragStart`/`_onDragOver`/`_onDrop` code paths a trusted OS-level drag would — not a parallel/special test-only branch.
+- **`pointerdown`-first requirement**: confirmed in the vendored source — `if(e.supportPointer)_(t,"pointerdown",this._onTapStart)`, and `supportPointer` defaults to `"PointerEvent" in window && (!w||D)`, true in headless Chrome. A synthetic `MouseEvent('mousedown')` would never reach `_onTapStart` in this environment; the helper's use of `PointerEvent('pointerdown', ...)` is the only event type that engages the real listener, which is itself evidence the helper drives production code, not a test-only shim.
+- **Multi-`dragover` burst for cross-list moves**: `_onDragOver`'s cross-list branch (`a.parentNode===r`) is the same code both same-list and cross-list drags flow through; the helper's burst of `dragover` events is a client-side testing accommodation for headless-browser event timing, not a divergence from what SortableJS itself processes on each call — each dispatched `dragover` is handled identically to how a real cursor-move-triggered `dragover` would be.
+- **No test-only application code branch exists**: grepped `app/javascript/controllers/sortable_controller.js` and confirmed it contains zero test/environment conditionals (no `Rails.env`, no `NODE_ENV`, no test-only branch of any kind) — the controller code the helper drives is byte-identical between test and production.
+- **Risk acknowledged and assessed**: this helper's correctness is a shared dependency for ALL drag system specs (WU2/WU3/WU4) since this PR converted every mount to native mode. Because the helper drives real listener entry points with events lacking only `isTrusted` (a property SortableJS never inspects) and because the dispatched event *types*, *targets*, and *sequence* are what a real drag naturally produces (pointerdown → dragstart → dragenter/dragover → drop), a system spec passing via this helper is genuine evidence the underlying SortableJS + `sortable_controller.js` wiring is correct for a real user — not an artifact of the helper reimplementing/mocking any part of the drag logic itself. The helper contains zero assertions of its own and never stubs `sortable_controller.js` or SortableJS; it is purely an event-dispatch mechanism.
+
+**Conclusion**: no evidence found of the helper exercising a special/parallel code path. It drives the real production controller and the real vendored SortableJS library through their genuine public event-listener surface.
+
+### The banner-scoping bugfix (`:scope > .sortable-error`) — verified as a real fix for a real cross-contamination risk
+
+- Read the DOM nesting directly: `boards/show.html.erb`'s column-level `data-controller="sortable"` wrapper contains `.board-view__columns-list` → (per column) `.column` → `.column__tasks-wrapper` (task-level `data-controller="sortable"`, own `.sortable-error` banner) — nested three-plus levels inside the column-level controller's own `this.element` subtree, with the column-level banner rendered as the LAST child of the outer wrapper (`app/views/boards/show.html.erb` line 31, after `.board-view__columns-list` and the add-column affordance).
+- With the OLD unscoped `this.element.querySelector(".sortable-error")`, a column-level reorder failure on a board with at least one column containing at least one task would match the FIRST `.sortable-error` in document order — which, given the nesting above, is a nested TASK-level banner inside the first column, not the column-level banner itself. This is a genuine cross-contamination risk: the column's own error would silently fail to display (its banner never gets `hidden = false`) while an unrelated, differently-worded task banner (`"No se pudo mover la tarea"` vs. the column's own `"No se pudo reordenar"`) would incorrectly toggle visible, deep inside a column's task list, not at the column-reorder-failure location a user would expect.
+- **Verified as a real fix, not just plausible**: `board_view_reorder_spec.rb`'s failure-banner test explicitly asserts the CORRECT, column-specific text — `have_selector('.sortable-error', text: 'No se pudo reordenar', visible: true)`. This is genuinely non-vacuous regression coverage: had the unscoped-query bug still been present, this assertion would fail (the column banner never becomes visible, and no `.sortable-error` with that exact text becomes visible), not merely produce a wrong-but-passing result. Read this test's exact assertion text directly to confirm the specificity, rather than assuming coverage from the test's mere existence.
+- **Does not break existing block/column banner specs**: confirmed by reading `notes/_editor.html.erb` and `boards/show.html.erb` directly — in both, `.sortable-error` is already a DIRECT child of the `data-controller="sortable"` element (no nested sortable mount inside either), so `:scope > .sortable-error` and the old unscoped `querySelector` resolve to the exact same element for those two mounts — the fix is a genuine no-op for blocks/columns and only changes behavior for the newly-nested column↔task case WU4 introduced.
+
+**Conclusion**: the banner-scoping fix is a real, correctly-targeted fix for a genuine (if narrow) cross-contamination risk introduced by WU4's necessary column-inside-task DOM nesting, verified via direct DOM-structure inspection plus a test assertion specific enough to have caught the bug.
+
+### Cross-column task move (`TasksController#move`) — re-confirmed
+
+Read `app/controllers/tasks_controller.rb#move` directly:
+- Reuses the IDENTICAL `@task.board.columns.find(params.expect(:column_id))` guard expression `move_to_selected_column` (the modal path) uses — confirmed by direct source comparison, not just the comment's claim. A foreign-board `column_id` raises `ActiveRecord::RecordNotFound`, caught by `ApplicationController`'s blanket `rescue_from` → 404, non-redirecting. `tasks_spec.rb`'s "cross-board rejection" describe block proves this at the request layer (404 + unchanged `column_id`/`position`).
+- Transaction atomicity: `Task.transaction do target_column.lock!; @task.column = target_column; @task.position = nil; @task.save!; @task.reposition_scope!(params[:ids]) end` — `reposition_scope!`'s own `self.class.transaction do ... end` joins the outer transaction (confirmed: `ActiveRecord::Base.transaction` blocks nest by joining the same DB transaction by default, not opening a separate one). `tasks_spec.rb`'s "leaves BOTH the source and target columns fully unchanged when the target renumber fails mid-move" example stubs `reposition_scope!` to raise mid-transaction and asserts the EARLIER `@task.column = target_column` / `@task.save!` write was rolled back too (`task_x.column_id` reverts to the original column) — genuine proof of atomicity across both the column reassignment and the renumber, not just the renumber alone.
+- `target_column.lock!` (`SELECT ... FOR UPDATE` on the destination Column row) serializes concurrent drags into the same destination — consistent with PR1's row-lock strategy for `reposition_scope!` itself.
+- The final native-drag-based system spec (`board_view_task_reorder_spec.rb`) passes on top of this unchanged request-layer logic, confirming the drag UI correctly triggers this same code path end-to-end (not just at the request-spec synthetic-params level).
+
+**Conclusion**: the transaction-atomicity and cross-board guard-reuse claims from the request-layer review hold, now additionally confirmed passing through the real drag UI via the native-drag system spec.
+
+### Full regression — modified pre-existing specs checked for weakened assertions
+
+Diffed `note_editor_reorder_spec.rb` and `board_view_reorder_spec.rb` directly against their PR3-tip (`6f8fcd1`) versions:
+
+- **Only the drag-invocation mechanism changed** (the old `page.driver.browser.action...pointer_down...pointer_up` Selenium Actions-API `drag_action` helper replaced by `native_drag(source.native, target.native, ...)` from the shared `NativeDragHelper`). Every `expect(...)` assertion in both files is byte-identical before and after — same DOM state assertions, same reload-persistence checks, same error-banner text/visibility checks, same in-flight-guard race-condition setup (server-side `sleep`, second-drag-while-pending).
+- The one behavioral addition is `wait_for_persist: false` on both calls in the in-flight-guard test (`note_editor_reorder_spec.rb`) — a NECESSARY accommodation for a genuinely faster synthetic-event dispatch (vs. the old scripted Actions-API gesture) that could otherwise let the helper's own "wait for fetch to settle" logic race the deliberately-slow stubbed first request; this is documented in-line and does not weaken the test's actual assertions (still the same 2 expectations proving the second drag was blocked and only one PATCH landed).
+- No scenario, `expect` count, or assertion strength was reduced in either file. Both continue to assert the SAME behavioral contracts (revert-on-failure with exact banner text, in-flight second-drag blocked, create-then-drag non-regression) as their PR2/PR3-verified versions.
+
+**Conclusion**: the two modified pre-existing system spec files were NOT weakened or simplified to pass under the new test mechanism — they assert identical behavioral contracts to their previously-verified PR2/PR3 versions, with only the low-level drag-simulation plumbing swapped.
+
+### PR3 task 3.7 claim now superseded — explicitly noted, not a defect
+
+PR3's task 3.7 asserted `git diff --stat app/javascript/controllers/` was empty between the WU2 tip and PR3's tip. PR4 genuinely modifies `sortable_controller.js` (153 lines changed) — this is expected and does not retroactively invalidate PR3's verification, which was correct as of its own tip. Task 4.11 explicitly discloses this deviation in `tasks.md` rather than leaving it implicit, and the change itself is a real, generic, production-correctness bugfix (native drag mode fixing a nested-Sortable footgun) plus a real bugfix (banner scoping) — not a task-specific hack bolted onto a file that was supposed to stay untouched. No CRITICAL or WARNING raised for this; it is the expected, correctly-documented cost of discovering and fixing a genuine cross-cutting defect mid-chain.
+
+### Issues Found
+
+**CRITICAL**: None.
+
+**WARNING**: None.
+
+**SUGGESTION**:
+- The `sortable-fallback`-class filtering left in `currentIds()`/`applyOrder()` is confirmed dead code under the current `forceFallback: false` config (verified: native mode never creates that DOM class). It is harmless and explicitly documented as intentional defensive code, but could be removed in a future cleanup pass if `forceFallback` is never expected to be reverted; leaving it is a reasonable, low-cost choice and not a blocker.
+- `native_drag_helper.rb`'s fixed `dragover_repeats: 6` and the 0.05s/0.1s `sleep` calls around `pointerdown`/`dragstart` are empirically-tuned constants with no assertion of *why* 6 specifically (vs. 3 or 10) beyond "verified directly". This is acceptable given the extensive investigation already documented, but if this test infrastructure becomes flaky again in the future, these specific constants are the first place to re-tune, not a sign the underlying approach is unsound.
+
+### Final Verdict for PR4: **PASS**
+
+All 11 Phase 4 tasks are genuinely complete and match the shipped code. The native HTML5 drag switch (`forceFallback: true` → `false`) is uniformly applied across all 3 mount points through one shared, unmodified-in-shape controller class, and the PR2-built in-flight-drag-disable guard is verified — via direct inspection of the vendored SortableJS source, not just repeated test-passing — to remain correct under native drag because its checkpoint sits upstream of any native-vs-fallback branching. The synthetic native-drag test helper was independently confirmed (via source-level cross-checking against the vendored library, not just trusting its own comments) to exercise real production code paths through SortableJS's genuine event-listener surface, with no `isTrusted` check anywhere in the vendored bundle and no test-only branch anywhere in the application controller — meaning specs passing through this helper are genuine evidence of real-user drag correctness. The `showError()` banner-scoping fix (`:scope > .sortable-error`) is a real, correctly-targeted fix for a genuine (if narrow) cross-contamination risk from WU4's necessary column-inside-task DOM nesting, backed by a test assertion specific enough (exact banner text) to have actually caught the bug, and confirmed to be a no-op for the pre-existing block/column mounts. `TasksController#move`'s transaction atomicity and cross-board guard reuse hold, now additionally proven through the real drag UI via the native-drag system spec. The two modified pre-existing system spec files (`note_editor_reorder_spec.rb`, `board_view_reorder_spec.rb`) assert byte-identical behavioral contracts to their PR2/PR3-verified versions — only the low-level drag-event-dispatch mechanism changed, not the assertions.
+
+`bin/rspec` run live 2x full-suite (455/455, 0 failures both times, ~44s each) plus a further 3x isolated run of the 3 drag system specs (12/12, 0 failures each time) — no flakiness observed in this session despite the project's documented history of drag-simulation flakiness. `bundle exec rubocop` run live (121 files, 0 offenses). All match the apply agent's claims exactly.
+
+**This is PR4, the final PR in the drag-and-drop-reorder chain.** All 4 PRs (WU1 reorder-infra, WU2 block-reorder-ui, WU3 column-reorder-ui, WU4 task-reorder-ui) are now independently verified PASS.
+
+**Next recommended**: `sdd-archive` — merge PR4 into the tracker branch `sdd/drag-and-drop-reorder`, then proceed with the full chain's archive (merging the tracker into `main`, and per task 1.12, merging the 4 MODIFICATION delta specs into `openspec/specs/` to correct the stale "no reordering mechanism is in scope"/"append-only" language in `notes-data-model`/`boards-data-model`/`note-editor`/`board-view`).
