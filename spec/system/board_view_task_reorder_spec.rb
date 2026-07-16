@@ -47,10 +47,11 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
 
   before do
     driven_by(:selenium_chrome_headless)
-    # CDP `Input.dispatchMouseEvent` (cdp_drag, below) uses viewport-relative
-    # coordinates with no auto-scroll, unlike the higher-level Actions API —
-    # the window must be wide enough that every column in these specs is
-    # already on-screen without needing a `.board-view` horizontal scroll.
+    # `native_drag` (spec/support/native_drag_helper.rb) computes drop
+    # coordinates from `getBoundingClientRect()`, which is viewport-relative
+    # with no auto-scroll — the window must be wide enough that every column
+    # in these specs is already on-screen without needing a `.board-view`
+    # horizontal scroll.
     page.driver.browser.manage.window.resize_to(1400, 900)
     login_as(user, password)
   end
