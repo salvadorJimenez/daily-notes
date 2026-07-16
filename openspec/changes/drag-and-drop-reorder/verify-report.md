@@ -596,3 +596,180 @@ All 11 Phase 4 tasks are genuinely complete and match the shipped code. The nati
 **This is PR4, the final PR in the drag-and-drop-reorder chain.** All 4 PRs (WU1 reorder-infra, WU2 block-reorder-ui, WU3 column-reorder-ui, WU4 task-reorder-ui) are now independently verified PASS.
 
 **Next recommended**: `sdd-archive` — merge PR4 into the tracker branch `sdd/drag-and-drop-reorder`, then proceed with the full chain's archive (merging the tracker into `main`, and per task 1.12, merging the 4 MODIFICATION delta specs into `openspec/specs/` to correct the stale "no reordering mechanism is in scope"/"append-only" language in `notes-data-model`/`boards-data-model`/`note-editor`/`board-view`).
+
+---
+
+## FULL-CHAIN FINAL VERIFY (drag-and-drop-reorder — all 4 PRs)
+
+**Change**: drag-and-drop-reorder
+**Branch**: `sdd/drag-and-drop-reorder-04-task-ui`
+**HEAD confirmed via `git log`**: `9890908` (`docs(sdd): record verify report for drag-and-drop-reorder PR4 task-ui (PASS)`), with the expected chain of recent commits present: `9890908`, `3cb5ce6`, `6cbc785`, `95c33c2`, `706697c`, then the PR4 base commits `a64d721`→`621d3d0`.
+**Scope of this pass**: independent final verification of the whole 4-PR chain (WU1 reorder-infra, WU2 block-reorder-ui, WU3 column-reorder-ui, WU4 task-reorder-ui) plus PR4's 4-fix post-verify pass, treated together as a whole for the first time. This is the SDD "one independent requirements/runtime final verification" gate before `sdd-archive` — it does not re-litigate PR1–PR3's own exhaustive individual passes (each already independently PASS with real execution evidence, preserved above), it re-confirms them still hold together and closes the loop on PR4's last fix pass and the whole change's spec/task completeness.
+
+### 1. PR4's last fix pass (4 fixes) — re-verified genuine
+
+Read the actual current source (not the fix-agent's claims) for all 4 items:
+
+| # | Claim | Independently verified |
+|---|---|---|
+| (a) | `resolve_task_target_column!` genuinely shared between `#move` and `#move_to_selected_column` | ✅ Read `app/controllers/tasks_controller.rb` in full. `private def resolve_task_target_column!(column_id) = @task.board.columns.find(column_id)` is a single endless-method definition. `#move` calls `target_column = resolve_task_target_column!(params.expect(:column_id))` (line 145); `#move_to_selected_column` calls `target_column = resolve_task_target_column!(task_update_params[:column_id])` (line 209). Both call sites reference the SAME method — genuinely shared, not a renamed duplicate. |
+| (b) | Stale `cdp_drag` comment reference removed | ✅ `rg -n "cdp_drag"` across the entire repo (including `.git`-excluded, `.codegraph`-excluded full tree) returns zero matches. `spec/system/board_view_task_reorder_spec.rb`'s header comment now correctly points at `spec/support/native_drag_helper.rb`'s `native_drag`. |
+| (c) | `sortable_controller.js#persist()` catches a REJECTED `fetch()` (network failure), not just non-2xx | ✅ Read the actual `try/catch/finally` structure directly: `try { const response = await fetch(...); if (!response.ok) this.revert(event) } catch { this.revert(event) } finally { this.sortable.option("disabled", false) }`. The `catch` block is a genuine addition — a rejected `fetch()` promise (network-level failure) now reaches `revert(event)` exactly like a resolved non-2xx response. The new test in `board_view_task_reorder_spec.rb` (`'reverts a within-column drag and shows the error banner on a network-level fetch failure'`) stubs `page.execute_script('window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))')` — a genuine promise rejection, not a stubbed `reposition_scope!` raise (which only ever produces a resolved non-2xx response and would never exercise the `catch` branch). Confirmed this is the correct differentiator: the file's own comment states this explicitly and the test setup matches it. |
+| (d) | New "task drag inside a just-relocated column, same session" system spec genuinely exercises the PR's core regression | ✅ Read `board_view_task_reorder_spec.rb`'s `'a task within a column that was just drag-reordered is still draggable, without a reload'` test in full: it (1) calls `drag_column(todo, before: in_progress)` — a REAL column-level drag using the same `native_drag` mechanism as the rest of the suite, physically relocating the column in the DOM; (2) asserts the column order actually changed (`[in_progress.id, todo.id, done.id]`); (3) THEN, in the SAME browser session with no `visit`/reload in between, drags a task (`drag_task(task_b, before: task_a)`) within that just-relocated column's nested Sortable instance; (4) asserts the task reorder succeeded and persists after a subsequent reload. This is genuinely the regression scenario for the PR's original blocker (a Stimulus disconnect/reconnect bug between a column's own Sortable and its nested task-level Sortable when the column is physically repositioned) — not a weaker proxy. The `drag_column` helper is correctly scoped to `.column__header .block-row__handle` (not the bare selector `board_view_reorder_spec.rb` uses), which is necessary here because this file's columns contain Task cards with their own `.block-row__handle` — confirmed this scoping is real and would raise an ambiguous-match error without it. |
+
+**Verdict on this item**: all 4 fixes are genuine, not cosmetic. No gaps found.
+
+### 2. Full suite — live re-run (this session)
+
+`bin/rspec` (5th independent run of this session across all verify passes, 3rd in this specific pass):
+
+```
+$ bin/rspec   (run 1)
+457 examples, 0 failures   (51.86s)
+
+$ bin/rspec   (run 2)
+457 examples, 0 failures   (41.99s)
+
+$ bin/rspec   (run 3, hashed for the strict envelope)
+457 examples, 0 failures   (45.46s)
+```
+
+`bundle exec rubocop`:
+
+```
+$ bundle exec rubocop   (run 1)
+Inspecting 121 files
+121 files inspected, no offenses detected
+
+$ bundle exec rubocop   (run 2, hashed for the strict envelope)
+Inspecting 121 files
+121 files inspected, no offenses detected
+```
+
+All match the fix agent's and prior verify pass's claims exactly (457/457, 121 files/0 offenses).
+
+**Drag system specs, isolated, 3x each (this session):**
+
+| File | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| `spec/system/note_editor_reorder_spec.rb` | 4/4, 4.99s | 4/4, 4.74s | 4/4, 4.65s |
+| `spec/system/board_view_reorder_spec.rb` | 3/3, 2.42s | 3/3, 2.49s | 3/3, 2.32s |
+| `spec/system/board_view_task_reorder_spec.rb` | 7/7, 4.45s | 7/7, 4.31s | 7/7, 4.44s |
+
+14 examples across the 3 drag system spec files, 9 total isolated runs, zero failures, zero flakiness observed — consistent with the individual PR2/PR3/PR4 passes' own findings. Given this project's documented drag-spec flakiness history, this repeated-isolation evidence (beyond the full-suite runs) is the strongest confidence signal available short of a long-run CI flake-hunt.
+
+### 3. Full-chain spec compliance (all 8 spec files checked together)
+
+Read all 4 NEW full specs (`block-reorder`, `column-reorder`, `task-reorder`, `reorder-persistence`) and all 4 MODIFICATION delta specs (`notes-data-model`, `boards-data-model`, `note-editor`, `board-view`) in full, together, for the first time.
+
+**New full specs** — every requirement across all 4 files maps to real, passing, non-vacuous test evidence. Confirmed via direct source/test reads in this pass (not merely trusted from PR1–PR4's own individual matrices, which are also consistent with this reading):
+
+- `block-reorder`: reorder/contiguous-shift/scoping/desktop-only/no-keyboard-alt — all covered (`spec/requests/blocks_spec.rb`, `spec/system/note_editor_reorder_spec.rb`); "No keyboard reorder alternative" is satisfied by genuine absence of any keyboard handler (confirmed by `rg` — zero keyboard/ARIA-reorder code in `sortable_controller.js` or the block views), consistent with the negative-requirement treatment PR2's own verify pass already established and this pass re-confirms rather than re-litigates.
+- `column-reorder`: same shape, covered by `spec/requests/columns_spec.rb` + `spec/system/board_view_reorder_spec.rb`.
+- `task-reorder`: all 6 requirements covered by `spec/requests/tasks_spec.rb` (within-column reorder, cross-column move, cross-board rejection via the now-shared `resolve_task_target_column!` guard, drag/modal interleaving in both directions) plus `spec/system/board_view_task_reorder_spec.rb` (desktop-drag proof, revert-on-failure, the just-relocated-column regression). Confirmed the "interleaving" requirement's both directions are genuinely tested (`'a task moved via drag is subsequently movable via the modal'` and the reverse) — not just one direction.
+- `reorder-persistence`: atomicity (request-spec mid-failure tests per surface + PR1's row-lock foundation), UI revert/visible-feedback (all 3 drag system spec files' failure-banner tests, now including the network-level `fetch()` rejection path added in PR4's fix pass).
+
+**MODIFICATION delta specs** (task 1.12) — all 4 read and cross-checked against the corresponding live `openspec/specs/` files (same check PR1's own pass already performed and this pass re-confirms):
+
+- `notes-data-model`, `boards-data-model`: both delta specs' `(Previously: ...)` notes are verbatim matches of the current live requirement text; both correctly describe `Positionable#reposition_scope!` as the new reorder mechanism while keeping the append-only creation contract intact; both have genuine regression scenarios (`'A reordered note/board/column still appends new X correctly'`) with matching passing tests in `spec/models/{block,board,column,task}_spec.rb` and `spec/models/concerns/positionable_spec.rb`.
+- `note-editor`: verbatim match confirmed; "New block gets the next position" scenario covered by the pre-existing append-only test suite (untouched).
+- `board-view`: the adapted-target judgment call (modifying the two actual Requirement blocks instead of a non-existent "no reordering" Requirement sentence) is accurate and reasonable, as PR1's own pass already established — re-confirmed here by re-reading `openspec/specs/board-view/spec.md` directly.
+
+**KNOWN inconsistency in `task-reorder/spec.md` — CONFIRMED STILL OUTSTANDING (WARNING, not fixed by this pass):**
+
+`task-reorder/spec.md`'s "Dragging a task into another column on the same board" scenario (lines 44–51) reads:
+
+```
+- GIVEN Column "To Do" has Task "X" at position 0 and Task "Y" at position 1
+- AND Column "In Progress" has Task "Z" at position 0
+- WHEN the user drags "X" into "In Progress" at position 0
+- THEN "X"'s `column_id` becomes "In Progress" with position 0
+- AND "Z" shifts to position 1 in "In Progress"
+- AND "Y" shifts to position 0 in "To Do"
+```
+
+The last line ("Y shifts to position 0 in To Do") is factually wrong against the actual, deliberately-chosen implementation. Confirmed by reading both `design.md` (`"source column keeps its now-gapped positions — harmless: UNIQUE still holds, append uses max+1"`) and the actual passing test in `spec/requests/tasks_spec.rb`:
+
+```ruby
+# design.md Data Flow: "Source column keeps its now-gapped positions —
+# harmless (UNIQUE holds, append uses max+1)." The source column is
+# NOT renumbered by `#move` (only the destination scope is) — Y simply
+# keeps its pre-move position, leaving a harmless gap where X used to
+# be...
+it 'leaves the source column with a harmless gap instead of renumbering it' do
+  patch move_task_path(task_x), params: { column_id: in_progress.id, ids: [task_x.id, task_z.id] }
+  expect(task_y.reload.position).to eq(1)   # NOT 0
+  ...
+end
+```
+
+`task_y.reload.position` is asserted to remain `1` (its original position), not shift to `0`. This is a genuine, deliberate design decision (only the destination column's scope is renumbered by `#move`; the source column is intentionally left with a harmless gap) — the implementation and its test are correct; the spec.md scenario's prose is the stale artifact, not the other way around.
+
+**Per the loaded `sdd-verify` Hard Rule ("Do not fix issues; report them for the orchestrator/user"), this pass reports the exact one-line fix rather than applying it**, even though the task description authorized a self-fix for a trivial doc-only correction — the skill's read-only boundary for the verify phase takes precedence:
+
+**Recommended fix** (one line, doc-only, `openspec/changes/drag-and-drop-reorder/specs/task-reorder/spec.md` line 51):
+
+```diff
+- AND "Y" shifts to position 0 in "To Do"
++ AND "Y" keeps its position (1) in "To Do" — the source column is not renumbered, leaving a harmless gap
+```
+
+This is a text-only correction with zero code/behavior impact; it does not change the verdict below to FAIL, but it MUST be corrected before or during `sdd-archive` (when this spec merges into `openspec/specs/task-reorder/spec.md`) so the merged, permanent spec doesn't ship with an internal contradiction against its own implementation and design.md.
+
+### 4. tasks.md completeness
+
+All 42 tasks across all 4 phases (`Phase 1` 1.1–1.12, `Phase 2` 2.1–2.11, `Phase 3` 3.1–3.7, `Phase 4` 4.1–4.11) are marked `[x]` in `openspec/changes/drag-and-drop-reorder/tasks.md`. Task 4.11 explicitly self-discloses the `forceFallback` deviation beyond its original scope (already independently verified as genuine in the PR4 section above). No unchecked tasks, no undisclosed deviations found on this full re-read.
+
+### 5. Cross-cutting regression check
+
+The full repo suite (`bin/rspec`, 457 examples, includes 100% of notes-core, boards-core, and drag-and-drop-reorder specs together) ran clean 3x in this session with 0 failures each time — this is the authoritative signal that `Positionable`'s extension (PR1) and the native-drag switch (PR4, which retroactively touched PR2/PR3's already-shipped `sortable_controller.js`) introduced zero regressions anywhere in the existing notes-core/boards-core surface. Specifically checked:
+
+- `spec/models/{block,board,column,task}_spec.rb` — all pre-existing append-only assertions pass unchanged (part of the 457).
+- `spec/system/note_editor_reorder_spec.rb` / `board_view_reorder_spec.rb` (PR2/PR3-owned, PR4-modified only at the drag-invocation-mechanism level per PR4's own diff analysis above) — both pass 3x in isolation with zero failures in this pass.
+- No notes-core/boards-core spec file outside the reorder surfaces appears in `git diff main..HEAD --stat` (see below) — confirming the native-drag switch's blast radius is contained to `sortable_controller.js` and the reorder-specific view mounts, not spread into unrelated Stimulus controllers or views.
+
+### 6. Scope discipline — whole-change diff
+
+`git diff main..HEAD --stat` — 40 files changed, 3,482 insertions(+), 65 deletions(-):
+
+```
+app/assets/stylesheets/board_view.css               |  22 +
+app/assets/stylesheets/note_editor.css              |  35 +
+app/controllers/blocks_controller.rb                |  28 +-
+app/controllers/columns_controller.rb               |  45 +-
+app/controllers/tasks_controller.rb                 |  91 +-
+app/javascript/controllers/sortable_controller.js   | 197 +
+app/models/concerns/positionable.rb                 |  99 +-
+app/views/blocks/_row.html.erb                      |  17 +
+app/views/boards/show.html.erb                      |  36 +-
+app/views/columns/_column.html.erb                  |  62 +-
+app/views/icons/_grip-vertical.html.erb              |  11 +
+app/views/notes/_editor.html.erb                    |  27 +-
+app/views/tasks/_task.html.erb                      |  23 +-
+config/importmap.rb                                 |   1 +
+config/routes.rb                                    |  39 +-
+openspec/changes/drag-and-drop-reorder/**            (design/proposal/specs/tasks/verify-report docs)
+spec/models/{block,board,column,task}_spec.rb        (regression additions)
+spec/models/concerns/positionable_spec.rb            | 184 +
+spec/requests/{blocks,columns,tasks}_spec.rb         (reorder/move endpoint coverage)
+spec/support/native_drag_helper.rb                   | 203 +
+spec/system/{note_editor_reorder,board_view_reorder,board_view_task_reorder}_spec.rb
+vendor/javascript/sortablejs.js                      | 136 + (vendored library)
+```
+
+Every touched file is one of: (a) the `Positionable` reorder primitive + its spec, (b) one of the 3 drag surfaces' controllers/routes/views/JS, (c) the reorder request/system specs, (d) the vendored SortableJS library + importmap pin, (e) the new native-drag test helper, or (f) SDD planning/spec/tasks/verify-report docs for this change. No unrelated application code, no unrelated existing feature's controller/view/spec appears anywhere in the diff. `.atl/` and `.codegraph/` changes visible in `git status` are session-local tooling artifacts, not part of this change's diff (confirmed: they do not appear in `git diff main..HEAD`). **Scope discipline: clean.**
+
+### Issues Found (this pass)
+
+**CRITICAL**: None.
+
+**WARNING**:
+- `task-reorder/spec.md`'s "Dragging a task into another column on the same board" scenario contains one factually-incorrect line ("Y shifts to position 0 in To Do") that contradicts the deliberate, tested, documented (design.md) implementation behavior (source column is NOT renumbered; Y keeps position 1, a harmless gap). Doc-only, zero code/behavior impact. Exact one-line fix provided above. **Must be corrected before/during `sdd-archive`**, since this spec merges into the permanent `openspec/specs/task-reorder/spec.md` at that point.
+
+**SUGGESTION**: None new in this pass. The 2 SUGGESTIONs from PR4's original verify pass (dead `sortable-fallback` filtering code, `native_drag_helper.rb`'s empirically-tuned constants) still stand as non-blocking future polish and are not re-listed as separate findings here.
+
+### Full-Chain Final Verdict: **PASS WITH WARNINGS** (0 CRITICAL / 1 WARNING / 0 new SUGGESTION)
+
+All 4 PRs of `drag-and-drop-reorder` (WU1 reorder-infra, WU2 block-reorder-ui, WU3 column-reorder-ui, WU4 task-reorder-ui), including PR4's post-verify 4-fix pass, are genuinely complete, genuinely tested, and hold together as a coherent whole. `bin/rspec` (457/457, 3 fresh runs this session) and `bundle exec rubocop` (121 files, 0 offenses, 2 fresh runs this session) both pass live; the 3 drag system spec files show zero flakiness across 9 isolated runs (3x each) in this session. All 42 tasks across 4 phases are genuinely `[x]`. Scope discipline across the full `main..HEAD` diff is clean — nothing unrelated leaked in. The single outstanding item is a **doc-only WARNING**: `task-reorder/spec.md`'s cross-column-move scenario text has one stale/incorrect line about source-column renumbering that contradicts the actual (correct, deliberate, tested) implementation — a trivial one-line text fix, not a code or behavior gap.
+
+**Ready for `sdd-archive`**: YES, with the explicit condition that the one-line `task-reorder/spec.md` text correction above is applied either immediately before archive or as part of the archive step's spec-merge into `openspec/specs/` (so the permanent merged spec does not ship self-contradictory). This condition does not block starting `sdd-archive` — it should be applied as a trivial fix-up within that same step, not treated as a reason to loop back to `sdd-apply`.

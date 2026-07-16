@@ -48,7 +48,7 @@ gaps or duplicates) after the move.
 - WHEN the user drags "X" into "In Progress" at position 0
 - THEN "X"'s `column_id` becomes "In Progress" with position 0
 - AND "Z" shifts to position 1 in "In Progress"
-- AND "Y" shifts to position 0 in "To Do"
+- AND "Y" keeps its position (1) in "To Do" — the source column is not renumbered, leaving a harmless gap
 
 ### Requirement: Cross-board task drag move is rejected identically to the modal guard
 
