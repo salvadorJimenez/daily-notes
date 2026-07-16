@@ -71,24 +71,31 @@
   display: block;
   margin: 0 0 6px;
   color: var(--color-secondary);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .task-detail-form__input,
 .task-detail-form__textarea,
 .task-detail-form__select {
   width: 100%;
-  padding: 8px 10px;
+  padding: 12px 16px;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   background-color: var(--color-inset);
   border: 1px solid var(--color-border);
   border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.task-detail-form__input,
+.task-detail-form__select {
+  height: 48px;
 }
 
 .task-detail-form__textarea {
+  height: 96px;
   resize: vertical;
 }
 
@@ -110,6 +117,7 @@
 .task-detail-dialog__delete {
   color: var(--color-error);
   font-size: 0.875rem;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -125,9 +133,10 @@
 
 .task-detail-dialog__cancel {
   padding: 8px 16px;
-  color: var(--color-text);
+  color: var(--color-secondary);
   font-size: 0.875rem;
-  background: none;
+  font-weight: 600;
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   cursor: pointer;
@@ -141,6 +150,7 @@
   padding: 8px 16px;
   color: var(--color-on-accent);
   font-size: 0.875rem;
+  font-weight: 600;
   background-color: var(--color-accent);
   border: none;
   border-radius: 8px;
