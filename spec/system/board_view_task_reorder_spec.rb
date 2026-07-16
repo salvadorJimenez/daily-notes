@@ -115,6 +115,26 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
     expect(task_ids_in(in_progress)).to eq([task_z.id])
   end
 
+  # spec: reorder-persistence "The UI reflects confirmed order or reverts
+  # on failure" — `sortable_controller.js#persist` must treat a REJECTED
+  # `fetch()` (network-level failure: connection drop, tab losing
+  # connectivity mid-drag) the same way as a resolved non-2xx response
+  # above: revert the optimistic DOM move and show the same error banner.
+  # Stubbing `window.fetch` itself (rather than a server-side model method,
+  # like the two failure specs above) is what actually exercises the
+  # `catch` branch — a stubbed `reposition_scope!` raise still produces a
+  # normally-RESOLVED (just non-2xx) response, which never reaches it.
+  it 'reverts a within-column drag and shows the error banner on a network-level fetch failure' do
+    visit board_path(board)
+
+    page.execute_script('window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))')
+
+    drag_task(task_b, before: task_a)
+
+    expect(page).to have_selector('.sortable-error', text: 'No se pudo mover la tarea', visible: true)
+    expect(task_ids_in(todo)).to eq([task_a.id, task_b.id])
+  end
+
   # Regression, mirrors the block/column-create fixes
   # `note_editor_reorder_spec.rb`/`board_view_reorder_spec.rb` prove:
   # `TasksController#create` already renders the SAME `tasks/task` partial

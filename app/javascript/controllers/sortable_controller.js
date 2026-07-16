@@ -85,6 +85,15 @@ export default class extends Controller {
       // reverts on failure") — revert the optimistic DOM move and surface
       // visible feedback instead of leaving a silently-rejected order shown.
       if (!response.ok) this.revert(event)
+    } catch {
+      // `fetch()` itself REJECTS on a network-level failure (connection
+      // drop, tab losing connectivity mid-drag) — distinct from a resolved
+      // non-2xx response above. Treat it the same way: revert the
+      // optimistic DOM move and show the same error banner, instead of
+      // letting the exception propagate past this method and leaving an
+      // unpersisted reorder on screen with no visible feedback until a
+      // future reload silently discards it.
+      this.revert(event)
     } finally {
       this.sortable.option("disabled", false)
     }
