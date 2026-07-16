@@ -25,7 +25,10 @@
     the dragged row when a drop crosses from one column's task list into
     another, since a cross-column move targets a Task-specific endpoint
     (`PATCH /tasks/:id/move`), not the per-mount `#reorder` URL. %>
-<li id="<%= dom_id(task) %>" class="task-card" data-id="<%= task.id %>"
+<%# Done-column muted styling (design-brief §5 Screen 3) — purely
+    presentational, matched by exact column name only (the 3 seeded starter
+    columns), no new data-model field/enum. %>
+<li id="<%= dom_id(task) %>" class="task-card<%= ' task-card--muted' if task.column.name == 'Done' %>" data-id="<%= task.id %>"
     data-move-url="<%= move_task_path(task) %>" data-controller="inline-edit">
   <div class="task-card__row" data-inline-edit-target="display">
     <span class="block-row__handle" aria-hidden="true">
@@ -36,6 +39,9 @@
       <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_task_path(task) %>
     </div>
   </div>
+  <% if task.description.present? %>
+    <p class="task-card__description"><%= task.description %></p>
+  <% end %>
   <div class="task-card__inline-form" data-inline-edit-target="form" hidden>
     <%= render 'folders/inline_form', url: task_path(task), method: :patch, value: task.name,
           placeholder: 'Sin título', field_name: 'task[name]' %>

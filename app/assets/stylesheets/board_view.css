@@ -63,7 +63,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--color-text);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.9375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -73,14 +73,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
+  padding: 2px 8px;
   color: var(--color-secondary);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   background-color: var(--color-inset);
-  border-radius: 10px;
+  border-radius: 999px;
 }
 
 /* Column header's Context Menu (spec: boards-crud "Rename via Context
@@ -127,7 +125,7 @@
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
 }
 
 .task-card__row {
@@ -146,6 +144,28 @@
   font-size: 0.9375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.task-card__description {
+  margin: 8px 0 0;
+  overflow: hidden;
+  color: var(--color-secondary);
+  font-weight: 400;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Done-column muted styling (design-brief §5 Screen 3: Done-column task
+   cards signal completion via a muted tone) — purely presentational, keyed
+   off the Column's own name in the view (tasks/_task.html.erb), no new
+   data-model field. */
+.task-card--muted .task-card__name {
+  color: var(--color-tertiary);
+}
+
+.task-card--muted .task-card__description {
+  color: var(--color-muted);
 }
 
 /* Task card's Context Menu (spec: boards-crud "Rename via Context Menu")
@@ -212,12 +232,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 40px;
-  padding: 8px;
+  padding: 10px 14px;
   color: var(--color-tertiary);
   font-size: 0.875rem;
   background: none;
-  border: 1px dashed var(--color-border);
+  border: 1px solid var(--color-muted);
   border-radius: 8px;
   cursor: pointer;
 }
