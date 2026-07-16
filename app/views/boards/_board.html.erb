@@ -10,6 +10,7 @@
     from `folders/_inline_form` exactly like Folder/Note/Column rename. %>
 <li id="<%= dom_id(board) %>" class="board" data-controller="inline-edit">
   <div class="note__row" data-inline-edit-target="display">
+    <%= icon('columns', class: 'note__icon') %>
     <%= link_to board.name, board_path(board), class: 'note__link' %>
     <div class="note__actions">
       <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_board_path(board) %>

@@ -181,6 +181,13 @@
   color: var(--color-tertiary);
 }
 
+.folder__icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--color-secondary);
+}
+
 .folder__name {
   overflow: hidden;
   font-size: 0.875rem;
@@ -236,12 +243,16 @@
   padding-left: 0;
 }
 
-/* Deeper left indent for Note rows nested under their Folder (28px total),
-   scoped to `.folder__body` so Board rows — which reuse `.note__link` as a
-   flat, non-nested list (boards/_board.html.erb) — keep the shallower 8px
-   baseline instead of picking up folder-nesting indent they don't have. */
-.folder__body .note__link {
-  padding-left: 28px;
+/* Deeper left indent for Note rows nested under their Folder (~20px extra,
+   landing text at the same ~28px total mockup target once the row's own
+   8px baseline padding is added), scoped to `.folder__body` so Board rows —
+   which reuse `.note__row`/`.note__link` as a flat, non-nested list
+   (boards/_board.html.erb) — keep the shallower baseline instead of
+   picking up folder-nesting indent they don't have. Applied to the row
+   wrapper (not `.note__link`'s own padding) so it shifts the leading
+   `.note__icon` + text together, not just the text past the icon. */
+.folder__body .note__row {
+  margin-left: 20px;
 }
 
 .folder.collapsed .folder__body {
@@ -255,6 +266,21 @@
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.note__icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: 8px;
+  color: var(--color-tertiary);
+}
+
+/* Board rows reuse this same markup/CSS as a flat, non-nested list
+   (boards/_board.html.erb) — their leading icon is `columns`, not `file`,
+   and secondary (not tertiary) to match the mockup's Board row color. */
+.board .note__icon {
+  color: var(--color-secondary);
 }
 
 .note__link {

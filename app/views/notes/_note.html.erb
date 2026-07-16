@@ -4,6 +4,7 @@
     `folders/_inline_form` (spec: notes-crud "Rename via Context Menu"). %>
 <li id="<%= dom_id(note) %>" class="note" data-controller="inline-edit">
   <div class="note__row" data-inline-edit-target="display">
+    <%= icon('file', class: 'note__icon') %>
     <%= link_to note.title, note_path(note), class: 'note__link' %>
     <div class="note__actions">
       <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_note_path(note) %>
