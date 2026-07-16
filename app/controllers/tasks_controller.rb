@@ -105,13 +105,13 @@ class TasksController < ApplicationController
   # affected sibling scope". A SECOND, drag-based way to move a Task
   # between Columns of the same Board — coexists with `#update`'s modal
   # Column-select move (`move_to_selected_column`, below) without touching
-  # it. The lookup is the IDENTICAL `@task.board.columns.find(column_id)`
-  # guard expression `move_to_selected_column` uses (not
-  # `current_user.columns.find`), so a crafted `column_id` belonging to a
-  # DIFFERENT board — even one the current user also owns — raises
-  # `ActiveRecord::RecordNotFound` (404, non-redirecting) exactly like the
-  # modal move; see the shared "cross-board move guard" request-spec
-  # coverage proving both paths reject it the same way.
+  # it. Both paths resolve the target Column through the shared
+  # `resolve_task_target_column!` (not `current_user.columns.find`), so a
+  # crafted `column_id` belonging to a DIFFERENT board — even one the
+  # current user also owns — raises `ActiveRecord::RecordNotFound` (404,
+  # non-redirecting) exactly like the modal move; see the shared
+  # "cross-board move guard" request-spec coverage proving both paths reject
+  # it the same way.
   #
   # `target_column.lock!` (`SELECT ... FOR UPDATE` on the Column row
   # itself) serializes two concurrent drags into the same destination
@@ -142,7 +142,7 @@ class TasksController < ApplicationController
   # where the moved Task used to be; the unique index still holds, and a
   # future append there still resolves via `MAX(position) + 1`).
   def move
-    target_column = @task.board.columns.find(params.expect(:column_id))
+    target_column = resolve_task_target_column!(params.expect(:column_id))
 
     Task.transaction do
       target_column.lock!
@@ -197,21 +197,27 @@ class TasksController < ApplicationController
   # only name/description) must never reshuffle the task's position.
   #
   # spec: task-detail move mechanism, design.md decision #4 "Column move" —
-  # the lookup is scoped through `@task.board.columns` (NOT
-  # `current_user.columns`), so a crafted `column_id` belonging to a
-  # DIFFERENT board — even one the current user also owns — raises
-  # `ActiveRecord::RecordNotFound` (404 via
+  # the lookup goes through `resolve_task_target_column!`, scoped through
+  # `@task.board.columns` (NOT `current_user.columns`), so a crafted
+  # `column_id` belonging to a DIFFERENT board — even one the current user
+  # also owns — raises `ActiveRecord::RecordNotFound` (404 via
   # `ApplicationController#render_not_found`) instead of silently moving
   # the task cross-board.
   def move_to_selected_column
     return if task_update_params[:column_id].blank?
 
-    target_column = @task.board.columns.find(task_update_params[:column_id])
+    target_column = resolve_task_target_column!(task_update_params[:column_id])
     return if target_column.id == @task.column_id
 
     @task.column = target_column
     @task.position = nil
   end
+
+  # Shared cross-board move guard for `#move` (drag) and
+  # `#move_to_selected_column` (modal Save), scoped through
+  # `@task.board.columns` (not `current_user.columns`) — extracted so the
+  # guard can never silently drift between the two call sites.
+  def resolve_task_target_column!(column_id) = @task.board.columns.find(column_id)
 
   # Scoped to `current_user.columns` so appending a task to another user's
   # column raises `ActiveRecord::RecordNotFound` (404).
