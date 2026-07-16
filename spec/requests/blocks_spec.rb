@@ -158,6 +158,55 @@ RSpec.describe 'Blocks', type: :request do
     end
   end
 
+  describe 'PATCH /notes/:note_id/blocks/reorder (spec: block-reorder, reorder-persistence)' do
+    let!(:paragraph) { create(:block, :paragraph, note: note, position: 0) }
+    let!(:heading) { create(:block, :heading, note: note, position: 1) }
+    let!(:checklist) { create(:block, :checklist, note: note, position: 2) }
+    let!(:bulleted_list) { create(:block, :bulleted_list, note: note, position: 3) }
+    let!(:table) { create(:block, :table, note: note, position: 4) }
+
+    context 'with a full reversed ordered_ids array' do
+      it 'renumbers all 5 block types uniformly to the given order and returns 200' do
+        reversed_order = [table.id, bulleted_list.id, checklist.id, heading.id, paragraph.id]
+
+        patch reorder_note_blocks_path(note), params: { ids: reversed_order }
+
+        expect(response).to have_http_status(:ok)
+        expect(reversed_order.map { |id| Block.find(id).position }).to eq([0, 1, 2, 3, 4])
+      end
+    end
+
+    context 'cross-user and membership-guard failures (spec: reorder-persistence "A failed reorder gives ' \
+            'visible user feedback, never silent")' do
+      let!(:other_note) { create(:note, folder: create(:folder, name: 'Ajena'), title: 'Secreto') }
+      let!(:other_block) { create(:block, :paragraph, note: other_note, position: 0) }
+
+      it 'returns 404 for another user\'s note, without redirecting' do
+        patch reorder_note_blocks_path(other_note), params: { ids: [other_block.id] }
+
+        expect(response).to have_http_status(:not_found)
+        expect(response).not_to be_redirect
+      end
+
+      it 'returns non-2xx for a crafted ids array missing siblings, without redirecting or changing positions' do
+        patch reorder_note_blocks_path(note), params: { ids: [paragraph.id, heading.id] } # missing 3 siblings
+
+        expect(response).not_to be_successful
+        expect(response).not_to be_redirect
+        expect([paragraph, heading, checklist, bulleted_list, table].map { |b| b.reload.position })
+          .to eq([0, 1, 2, 3, 4])
+      end
+
+      it 'returns non-2xx for an ids array containing a foreign block id, without redirecting' do
+        patch reorder_note_blocks_path(note),
+              params: { ids: [other_block.id, heading.id, checklist.id, bulleted_list.id, table.id] }
+
+        expect(response).not_to be_successful
+        expect(response).not_to be_redirect
+      end
+    end
+  end
+
   describe 'cross-user authorization (spec: notes-data-model "User-scoped data access")' do
     let!(:other_note) do
       other_folder = create(:folder, name: 'Ajena')

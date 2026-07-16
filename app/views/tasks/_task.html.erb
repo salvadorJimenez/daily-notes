@@ -1,7 +1,9 @@
 <%# Task card (spec: board-view "Task cards render in position order within
     their column"; boards-crud "Rename via Context Menu", "Contents-aware
-    delete confirmation copy"). The name links into `tasks#show` (WU3's Task
-    Detail modal, spec: task-detail "Task Detail modal opens pre-filled") —
+    delete confirmation copy"; task-reorder "Tasks are drag-reorderable
+    within their column", "Tasks are drag-movable across columns of the
+    same board"). The name links into `tasks#show` (WU3's Task Detail
+    modal, spec: task-detail "Task Detail modal opens pre-filled") —
     `data-turbo-frame` targets the always-present `task-detail-dialog` frame
     in the layout, so opening a card never navigates the whole page.
 
@@ -13,9 +15,22 @@
     Column, and Task rows/cards MUST expose a context-menu icon on hover"),
     reusing the same generic `.context-menu` markup/CSS as Folder/Note/
     Board/Column — its "Eliminar" reuses the confirm_delete/destroy actions
-    already built in WU3 for the modal footer's "Eliminar tarea" link. %>
-<li id="<%= dom_id(task) %>" class="task-card" data-controller="inline-edit">
+    already built in WU3 for the modal footer's "Eliminar tarea" link.
+
+    `data-id` + `.block-row__handle` (WU4 task-reorder-ui) are the SAME DOM
+    contract `blocks/_row.html.erb`/`columns/_column.html.erb` established
+    for `sortable_controller.js` — reused verbatim so the controller needs
+    zero per-surface branching. `data-move-url` (`move_task_path`) is
+    task-reorder's addition: `sortable_controller.js` reads it straight off
+    the dragged row when a drop crosses from one column's task list into
+    another, since a cross-column move targets a Task-specific endpoint
+    (`PATCH /tasks/:id/move`), not the per-mount `#reorder` URL. %>
+<li id="<%= dom_id(task) %>" class="task-card" data-id="<%= task.id %>"
+    data-move-url="<%= move_task_path(task) %>" data-controller="inline-edit">
   <div class="task-card__row" data-inline-edit-target="display">
+    <span class="block-row__handle" aria-hidden="true">
+      <%= icon('grip-vertical', class: 'block-row__handle-icon') %>
+    </span>
     <%= link_to task.name, task_path(task), class: 'task-card__name', data: { turbo_frame: 'task-detail-dialog' } %>
     <div class="task-card__actions">
       <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_task_path(task) %>

@@ -1,0 +1,17 @@
+<%# Shared drag-handle wrapper for every Block rendered in the Note
+    Editor's blocks list (WU2 block-reorder-ui, spec: block-reorder
+    "Blocks are drag-reorderable within their note" — MUST work
+    identically across all 5 block_type values). `sortable_controller.js`
+    reads `data-id` off each DIRECT CHILD of its `list` target to build the
+    `ids[]` reorder request, and only starts a drag from
+    `.block-row__handle` — rendering this ONE wrapper the same way
+    regardless of `block_type` is what keeps the controller (and this
+    partial) free of any block-type-specific branching. %>
+<div class="block-row" data-id="<%= block.id %>">
+  <span class="block-row__handle" aria-hidden="true">
+    <%= icon('grip-vertical', class: 'block-row__handle-icon') %>
+  </span>
+  <div class="block-row__content">
+    <%= render "blocks/#{block.block_type}/show", block: block %>
+  </div>
+</div>

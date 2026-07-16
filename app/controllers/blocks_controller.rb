@@ -10,7 +10,7 @@
 class BlocksController < ApplicationController
   include PositionRetryable
 
-  before_action :set_note, only: [:create]
+  before_action :set_note, only: %i[create reorder]
   before_action :set_block, only: %i[edit update]
 
   # spec: note-editor "Static render vs. click-to-edit form per block type"
@@ -31,8 +31,16 @@ class BlocksController < ApplicationController
     # trigger path.
     return head(:unprocessable_content) unless save_with_position_retry(@block)
 
+    # Renders the SAME `blocks/row` wrapper `notes/_editor.html.erb` uses for
+    # every pre-existing block (`.block-row` + `data-id` + drag handle) —
+    # NOT the raw per-type `_show` partial. `#note-editor-blocks` is
+    # `sortable_controller.js`'s `list` target; an unwrapped append there is
+    # an untagged sortable child whose missing `data-id` breaks
+    # `currentIds()`/`reposition_scope!`'s membership guard for the WHOLE
+    # note's reorder, not just the new block (spec: block-reorder,
+    # reorder-persistence).
     render turbo_stream: turbo_stream.append(
-      'note-editor-blocks', partial: "blocks/#{@block.block_type}/show", locals: { block: @block }
+      'note-editor-blocks', partial: 'blocks/row', locals: { block: @block }
     )
   rescue KeyError
     # A tampered/crafted request can send a `block_type` outside
@@ -53,6 +61,22 @@ class BlocksController < ApplicationController
     new_content = Blocks::Content.class_for(@block.block_type).from_params(content_params, @block.content)
 
     save_block(new_content)
+  end
+
+  # spec: block-reorder "Reorder shifts sibling positions contiguously",
+  # reorder-persistence "A drop persists via a server request"/"Reorder is
+  # atomic across the affected sibling scope". `@note.blocks.first` is any
+  # member of the scope `reposition_scope!` (Positionable) needs to resolve
+  # `positionable_parent`/the sibling collection — it does not matter which
+  # sibling the call is made on. A cross-note/foreign/partial `ids[]`
+  # (crafted request) is rejected by `reposition_scope!`'s own membership
+  # guard, which raises `ActiveRecord::RecordNotFound` — already handled as
+  # a non-redirecting 404 by `ApplicationController#render_not_found`
+  # (WriteFailureHandling-consistent: never a redirect that a `fetch()`
+  # would silently follow and misreport as success).
+  def reorder
+    @note.blocks.first&.reposition_scope!(params[:ids])
+    head :ok
   end
 
   private

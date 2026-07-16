@@ -1,15 +1,24 @@
-<%# Note Editor (spec: note-editor). Each block's `_show`/`_form` partial
-    self-wraps in a Turbo Frame (see app/controllers/blocks_controller.rb),
-    so `#note-editor-blocks`'s direct children are `<turbo-frame>` elements,
-    not `.block` divs directly — click-to-edit swaps a single block's frame
-    in place, and `blocks#create` appends a new one here via turbo_stream.
+<%# Note Editor (spec: note-editor, block-reorder). Each block's
+    `_show`/`_form` partial self-wraps in a Turbo Frame (see
+    app/controllers/blocks_controller.rb), and `blocks/_row` wraps THAT in
+    the shared `.block-row` drag-handle wrapper (WU2 block-reorder-ui) — so
+    `#note-editor-blocks`'s direct children are `.block-row` divs, one per
+    Block regardless of type — click-to-edit still swaps a single block's
+    inner Turbo Frame in place, and `blocks#create` appends a new row here
+    via turbo_stream. The outer `data-controller="sortable"` div mounts
+    `sortable_controller.js` against `PATCH /notes/:note_id/blocks/reorder`;
+    `.sortable-error` is the hidden-by-default banner it reveals on a
+    failed reorder (mirrors `dialog_controller.js`'s error-banner pattern).
     Note title inline-editing: `notes/_title` (task 5.11). %>
 <article class="note-editor note-editor--<%= note.font_family %>">
   <%= render 'notes/title', note: note %>
-  <div class="note-editor__blocks" id="note-editor-blocks">
-    <% note.blocks.each do |block| %>
-      <%= render "blocks/#{block.block_type}/show", block: block %>
-    <% end %>
+  <div data-controller="sortable" data-sortable-url-value="<%= reorder_note_blocks_path(note) %>">
+    <div class="note-editor__blocks" id="note-editor-blocks" data-sortable-target="list">
+      <% note.blocks.each do |block| %>
+        <%= render 'blocks/row', block: block %>
+      <% end %>
+    </div>
+    <p class="sortable-error" hidden>No se pudo reordenar. Inténtalo de nuevo.</p>
   </div>
   <%= render 'notes/add_block', note: note %>
 </article>

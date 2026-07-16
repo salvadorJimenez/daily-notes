@@ -2,20 +2,31 @@
   Column card (spec: board-view "Columns render left-to-right in position
   order", "Column header shows name, task count, and overflow menu", "Task
   cards render in position order within their column"; boards-crud "Rename
-  via Context Menu", "Contents-aware delete confirmation copy"). `inline-edit`
-  toggles the header between its display state and the rename form, reused
-  from `folders/_inline_form` exactly like Folder/Note/Board rename. The
-  Context Menu icon is revealed on hover (spec: boards-crud "Board, Column,
-  and Task rows/cards MUST expose a context-menu icon on hover"), reusing the
-  same `.context-menu` markup/CSS as Folder/Note/Board (no new styling for
-  the menu itself, only the reveal-on-hover wrapper).
+  via Context Menu", "Contents-aware delete confirmation copy"; column-reorder
+  "Columns are drag-reorderable within their board"). `inline-edit` toggles
+  the header between its display state and the rename form, reused from
+  `folders/_inline_form` exactly like Folder/Note/Board rename. The Context
+  Menu icon is revealed on hover (spec: boards-crud "Board, Column, and Task
+  rows/cards MUST expose a context-menu icon on hover"), reusing the same
+  `.context-menu` markup/CSS as Folder/Note/Board (no new styling for the
+  menu itself, only the reveal-on-hover wrapper).
 
   `column.tasks.size` (not `.count`) reads the eager-loaded in-memory array
   from `boards#show`'s `.includes(columns: :tasks)` instead of issuing a
   fresh COUNT query per column (the N+1 this render is guarded against).
-%>
-<div id="<%= dom_id(column) %>" class="column" data-controller="inline-edit">
+
+  `data-id` + `.block-row__handle` (WU3 column-reorder-ui) are the SAME DOM
+  contract `blocks/_row.html.erb` established for `sortable_controller.js`
+  in WU2 — reused verbatim (including the class name) so the controller
+  needs zero per-surface branching; this is the ONE shared partial both
+  `boards/show.html.erb`'s initial render and `columns_controller#create`'s
+  `turbo_stream.append` use, so a newly created column gets the same wiring
+  for free. %>
+<div id="<%= dom_id(column) %>" class="column" data-id="<%= column.id %>" data-controller="inline-edit">
   <div class="column__header" data-inline-edit-target="display">
+    <span class="block-row__handle" aria-hidden="true">
+      <%= icon('grip-vertical', class: 'block-row__handle-icon') %>
+    </span>
     <span class="column__name"><%= column.name %></span>
     <span class="column__count"><%= column.tasks.size %></span>
     <div class="column__actions">
@@ -26,8 +37,35 @@
     <%= render 'folders/inline_form', url: column_path(column), method: :patch, value: column.name,
           placeholder: 'Sin título', field_name: 'column[name]' %>
   </div>
-  <ul class="column__tasks" id="column-<%= column.id %>-tasks">
-    <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
-  </ul>
+  <%#
+    Task drag-reorder/move (WU4 task-reorder-ui, spec: task-reorder,
+    reorder-persistence). Mounted PER COLUMN (not once per board, unlike
+    columns' own board-wide mount) because SortableJS needs one
+    `Sortable.create` call per list — a SHARED `data-sortable-group-value`
+    across every column's mount is what lets SortableJS treat all of a
+    board's task lists as one drag domain, enabling a card to cross from
+    one column's `<ul>` into another's (see sortable_controller.js). The
+    `<ul>` itself is the `list` target AND carries `data-column-id`, which
+    `sortable_controller.js` reads off the DESTINATION list on a
+    cross-column drop to know which Column to send in the `#move` request
+    — plain data, not a Stimulus value, since it must be readable from a
+    DIFFERENT column's controller instance than the one handling the drag.
+    `.column__tasks-wrapper` is `display: contents` (board_view.css),
+    mirroring `.board-view__columns-list`'s WU3 trick, so this extra
+    nesting level (needed to give each column's own error banner a home
+    next to its list, like every other `sortable_controller.js` mount)
+    doesn't change `.column__tasks`'s existing flex-child layout. The "+
+    Agregar tarjeta" affordance below stays OUTSIDE the list target, exactly
+    like "+ Agregar columna" (WU3) — it already rendered as a sibling AFTER
+    the `<ul>`, never inside it, so it was never at risk of the untagged-
+    child bug WU2/WU3 hit for their own affordances. %>
+  <div class="column__tasks-wrapper" data-controller="sortable"
+       data-sortable-url-value="<%= reorder_column_tasks_path(column) %>" data-sortable-group-value="tasks">
+    <ul class="column__tasks" id="column-<%= column.id %>-tasks" data-sortable-target="list"
+        data-column-id="<%= column.id %>">
+      <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
+    </ul>
+    <p class="sortable-error" hidden>No se pudo mover la tarea. Inténtalo de nuevo.</p>
+  </div>
   <%= render 'columns/add_task', column: column %>
 </div>

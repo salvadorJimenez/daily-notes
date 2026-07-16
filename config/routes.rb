@@ -33,8 +33,15 @@ Rails.application.routes.draw do
     member { get :confirm_delete }
   end
 
+  # block reorder (drag-and-drop-reorder WU2, spec: block-reorder,
+  # reorder-persistence): `PATCH /notes/:note_id/blocks/reorder` is a
+  # collection route (no single :id target — it renumbers the whole
+  # sibling scope from a synthetic `ids[]` order), nested alongside
+  # `create` under its Note.
   resources :notes, only: %i[show update destroy] do
-    resources :blocks, only: [:create]
+    resources :blocks, only: [:create] do
+      collection { patch :reorder }
+    end
     member { get :confirm_delete }
   end
   resources :blocks, only: %i[edit update]
@@ -48,12 +55,27 @@ Rails.application.routes.draw do
   # `update`/`destroy`/`confirm_delete` for boards/columns (boards-core WU4,
   # spec: boards-crud "Rename via Context Menu", "Contents-aware delete
   # confirmation copy") mirror the folder/note member routes above.
+  #
+  # column reorder (drag-and-drop-reorder WU3, spec: column-reorder,
+  # reorder-persistence): `PATCH /boards/:board_id/columns/reorder` is a
+  # collection route (renumbers the whole sibling scope from a synthetic
+  # `ids[]` order, same shape as blocks#reorder above), nested alongside
+  # `create` under its Board.
   resources :boards, only: %i[show create update destroy] do
-    resources :columns, only: [:create], shallow: true
+    resources :columns, only: [:create], shallow: true do
+      collection { patch :reorder }
+    end
     member { get :confirm_delete }
   end
+  # task reorder (drag-and-drop-reorder WU4, spec: task-reorder,
+  # reorder-persistence): `PATCH /columns/:column_id/tasks/reorder` is a
+  # collection route (renumbers the whole sibling scope from a synthetic
+  # `ids[]` order, same shape as blocks#reorder/columns#reorder above),
+  # nested alongside `create` under its Column.
   resources :columns, only: %i[update destroy] do
-    resources :tasks, only: [:create], shallow: true
+    resources :tasks, only: [:create], shallow: true do
+      collection { patch :reorder }
+    end
     member { get :confirm_delete }
   end
 
@@ -62,7 +84,16 @@ Rails.application.routes.draw do
   # Save (edit fields + Column move, design.md decision #4/#5); `destroy`
   # follows the same member `confirm_delete` -> `DELETE` two-step as
   # Folder/Note (design.md "reuses delete_confirmations/_dialog").
+  #
+  # cross-column drag move (drag-and-drop-reorder WU4, spec: task-reorder
+  # "Tasks are drag-movable across columns of the same board"): `PATCH
+  # /tasks/:id/move` is a member route (targets exactly one Task, carrying
+  # the destination `column_id` + the destination scope's `ids[]` order) —
+  # a second, drag-based path alongside `update`'s modal Column-select move.
   resources :tasks, only: %i[show update destroy] do
-    member { get :confirm_delete }
+    member do
+      get :confirm_delete
+      patch :move
+    end
   end
 end

@@ -24,8 +24,8 @@ class TasksController < ApplicationController
   include PositionRetryable
   include DeleteConfirmable
 
-  before_action :set_column, only: [:create]
-  before_action :set_task, only: %i[show update destroy confirm_delete]
+  before_action :set_column, only: %i[create reorder]
+  before_action :set_task, only: %i[show update destroy confirm_delete move]
 
   # spec: task-detail "Task Detail modal opens pre-filled", "Column field
   # lists the board's own columns" — `@task.board.columns` (already ordered
@@ -84,6 +84,77 @@ class TasksController < ApplicationController
     ]
   end
 
+  # spec: task-reorder "Reorder shifts sibling positions contiguously
+  # within a column", reorder-persistence "A drop persists via a server
+  # request"/"Reorder is atomic across the affected sibling scope".
+  # `@column.tasks.first` is any member of the scope `reposition_scope!`
+  # (Positionable) needs to resolve the sibling collection — mirrors
+  # `ColumnsController#reorder`/`BlocksController#reorder` exactly. A
+  # cross-user/foreign/partial `ids[]` (crafted request) is rejected by
+  # `reposition_scope!`'s own membership guard
+  # (`ActiveRecord::RecordNotFound`), already handled as a non-redirecting
+  # 404 by `ApplicationController#render_not_found`.
+  def reorder
+    @column.tasks.first&.reposition_scope!(params[:ids])
+    head :ok
+  end
+
+  # spec: task-reorder "Tasks are drag-movable across columns of the same
+  # board", "Cross-board task drag move is rejected identically to the
+  # modal guard", reorder-persistence "Reorder is atomic across the
+  # affected sibling scope". A SECOND, drag-based way to move a Task
+  # between Columns of the same Board — coexists with `#update`'s modal
+  # Column-select move (`move_to_selected_column`, below) without touching
+  # it. Both paths resolve the target Column through the shared
+  # `resolve_task_target_column!` (not `current_user.columns.find`), so a
+  # crafted `column_id` belonging to a DIFFERENT board — even one the
+  # current user also owns — raises `ActiveRecord::RecordNotFound` (404,
+  # non-redirecting) exactly like the modal move; see the shared
+  # "cross-board move guard" request-spec coverage proving both paths reject
+  # it the same way.
+  #
+  # `target_column.lock!` (`SELECT ... FOR UPDATE` on the Column row
+  # itself) serializes two concurrent drags into the same destination
+  # column. Reassigning `@task.column` and nilling `@task.position` before
+  # `save!` (rather than leaving its old position in place) guarantees the
+  # save can never collide with the unique `(column_id, position)` index —
+  # `Positionable`'s append-only `before_validation` computes a fresh
+  # `MAX(position) + 1` within the target column, so whatever value it
+  # picks up front is always safe; `reposition_scope!` immediately
+  # overwrites it (and everything else in the target scope) with the exact
+  # `ids[]` order the drop produced, so the temporary append position is
+  # never user-visible. `@task` is already a member of the target scope by
+  # the time `reposition_scope!` runs (its `column_id` was just updated),
+  # so calling it directly on `@task` — instead of re-querying
+  # `target_column.tasks.first` — needs no extra query.
+  #
+  # Both writes run inside ONE transaction (`Positionable#reposition_scope!`
+  # opens its own `Task.transaction do`, which joins this one instead of
+  # opening a separate one) — a mid-failure (e.g. the membership guard
+  # inside `reposition_scope!` rejecting a crafted `ids[]`) rolls back the
+  # column reassignment too, leaving BOTH the source and target columns
+  # exactly as they were before the request.
+  #
+  # design.md's Data Flow ("Source column keeps its now-gapped positions —
+  # harmless") is the deliberate choice here: only the TARGET column's
+  # scope is renumbered — the source column is never touched, so its
+  # remaining Tasks simply keep their pre-move positions (a harmless gap
+  # where the moved Task used to be; the unique index still holds, and a
+  # future append there still resolves via `MAX(position) + 1`).
+  def move
+    target_column = resolve_task_target_column!(params.expect(:column_id))
+
+    Task.transaction do
+      target_column.lock!
+      @task.column = target_column
+      @task.position = nil
+      @task.save!
+      @task.reposition_scope!(params[:ids])
+    end
+
+    head :ok
+  end
+
   private
 
   # `turbo_stream.replace` swaps a DOM node IN PLACE — it never relocates a
@@ -126,21 +197,27 @@ class TasksController < ApplicationController
   # only name/description) must never reshuffle the task's position.
   #
   # spec: task-detail move mechanism, design.md decision #4 "Column move" —
-  # the lookup is scoped through `@task.board.columns` (NOT
-  # `current_user.columns`), so a crafted `column_id` belonging to a
-  # DIFFERENT board — even one the current user also owns — raises
-  # `ActiveRecord::RecordNotFound` (404 via
+  # the lookup goes through `resolve_task_target_column!`, scoped through
+  # `@task.board.columns` (NOT `current_user.columns`), so a crafted
+  # `column_id` belonging to a DIFFERENT board — even one the current user
+  # also owns — raises `ActiveRecord::RecordNotFound` (404 via
   # `ApplicationController#render_not_found`) instead of silently moving
   # the task cross-board.
   def move_to_selected_column
     return if task_update_params[:column_id].blank?
 
-    target_column = @task.board.columns.find(task_update_params[:column_id])
+    target_column = resolve_task_target_column!(task_update_params[:column_id])
     return if target_column.id == @task.column_id
 
     @task.column = target_column
     @task.position = nil
   end
+
+  # Shared cross-board move guard for `#move` (drag) and
+  # `#move_to_selected_column` (modal Save), scoped through
+  # `@task.board.columns` (not `current_user.columns`) — extracted so the
+  # guard can never silently drift between the two call sites.
+  def resolve_task_target_column!(column_id) = @task.board.columns.find(column_id)
 
   # Scoped to `current_user.columns` so appending a task to another user's
   # column raises `ActiveRecord::RecordNotFound` (404).

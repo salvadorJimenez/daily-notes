@@ -1,13 +1,33 @@
 <%# Full-page entry point for the Kanban Board View (spec: board-view
-    "Columns render left-to-right in position order"). Columns render in
-    ascending `position` order (already the default order on `Board#columns`
-    — no explicit `.order` needed here); the "+ Agregar columna" affordance
-    always renders last (see boards/_add_column, columns_controller#create's
-    `turbo_stream.before`). %>
+    "Columns render left-to-right in position order"; column-reorder,
+    reorder-persistence). Columns render in ascending `position` order
+    (already the default order on `Board#columns` — no explicit `.order`
+    needed here); the "+ Agregar columna" affordance always renders last
+    (see boards/_add_column, columns_controller#create's `turbo_stream.append`).
+
+    `sortable_controller.js` (built WU2 block-reorder-ui, reused UNMODIFIED
+    here) mounts on the outer `data-controller="sortable"` wrapper;
+    `board-<id>-columns-list` is its `list` target and MUST contain ONLY
+    Column elements (each carrying `data-id` + a `.block-row__handle` drag
+    handle — see columns/_column.html.erb) — the "+ Agregar columna"
+    affordance is deliberately rendered OUTSIDE that list, as the next flex
+    sibling, so it's never enumerated by `currentIds()`: an untagged child
+    there would read `undefined` off its missing `data-id` and break the
+    server's membership guard for the WHOLE row on every drag (same failure
+    class WU2 hit and fixed for block-create). `.board-view__columns-list`
+    is `display: contents` (board_view.css) so this extra nesting level
+    doesn't change the visual row layout — the columns still lay out as
+    direct flex items of `.board-view__columns`, right where the affordance
+    already sits. %>
 <% content_for :title, @board.name %>
 <div class="board-view">
-  <div class="board-view__columns" id="board-<%= @board.id %>-columns">
-    <%= render partial: 'columns/column', collection: @board.columns, as: :column %>
-    <%= render 'boards/add_column', board: @board %>
+  <div data-controller="sortable" data-sortable-url-value="<%= reorder_board_columns_path(@board) %>">
+    <div class="board-view__columns" id="board-<%= @board.id %>-columns">
+      <div class="board-view__columns-list" id="board-<%= @board.id %>-columns-list" data-sortable-target="list">
+        <%= render partial: 'columns/column', collection: @board.columns, as: :column %>
+      </div>
+      <%= render 'boards/add_column', board: @board %>
+    </div>
+    <p class="sortable-error" hidden>No se pudo reordenar. Inténtalo de nuevo.</p>
   </div>
 </div>

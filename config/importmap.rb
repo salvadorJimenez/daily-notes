@@ -14,3 +14,4 @@ pin_all_from 'app/javascript/controllers', under: 'controllers'
 pin '@hotwired/turbo-rails', to: '@hotwired--turbo-rails.js' # @8.0.23
 pin '@hotwired/turbo', to: '@hotwired--turbo.js' # @8.0.23
 pin '@rails/actioncable/src', to: '@rails--actioncable--src.js' # @8.1.300
+pin 'sortablejs' # @1.15.7
