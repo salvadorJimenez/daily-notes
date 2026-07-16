@@ -3,6 +3,10 @@
   <head>
     <title><%= content_for(:title) || "Daily Todo List" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <%# Static light-mode --color-background (theme.css) — this tag doesn't
+        dynamically follow the in-app theme toggle (would need JS, out of
+        scope here). %>
+    <meta name="theme-color" content="#F5F7FA">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Daily Todo List">
     <meta name="mobile-web-app-capable" content="yes">
@@ -24,6 +28,8 @@
   </head>
 
   <body>
+    <a href="#main-panel" class="skip-link">Saltar al contenido principal</a>
+
     <% flash.each do |type, message| %>
       <p class="flash flash-<%= type %>" aria-live="polite"><%= message %></p>
     <% end %>
