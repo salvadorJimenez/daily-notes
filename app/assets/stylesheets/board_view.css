@@ -18,6 +18,13 @@
   overflow-x: auto;
 }
 
+.board-view__title {
+  margin: 0 0 24px;
+  color: var(--color-text);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
 .board-view__columns {
   display: flex;
   align-items: flex-start;
