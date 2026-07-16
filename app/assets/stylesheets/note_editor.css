@@ -39,6 +39,8 @@
   color: var(--color-text);
   font-size: 2rem;
   font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
 }
 
 .note-editor__blocks {
@@ -98,15 +100,18 @@
 .block__text {
   margin: 0;
   color: var(--color-text);
-  font-size: 0.9375rem;
+  font-size: 1rem;
+  font-weight: 400;
   line-height: 1.6;
 }
 
 .block__heading {
   margin: 0;
   color: var(--color-text);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
+  letter-spacing: -0.25px;
+  line-height: 1.25;
 }
 
 .checklist-list {
@@ -157,11 +162,28 @@
 
 .block-table__cell {
   border: 1px solid var(--color-border);
-  background-color: var(--color-inset);
   padding: 8px 12px;
   color: var(--color-text);
   font-size: 0.875rem;
   text-align: left;
+}
+
+/* Header/first row cells vs. body row cells (design spec: table block) —
+   header uses the inset tint, body rows sit on plain surface. */
+.block-table thead .block-table__cell {
+  background-color: var(--color-inset);
+}
+
+.block-table tbody .block-table__cell {
+  background-color: var(--color-surface);
+}
+
+/* `.block` (shared block wrapper) already carries `border-radius: 6px`;
+   `overflow: hidden` here lets it clip the table's square corners so the
+   rounding is visible despite `border-collapse: collapse` on the table
+   itself (spec: table block container `border-radius: 6px`). */
+.block--table {
+  overflow: hidden;
 }
 
 /* Checklist checkbox toggle (spec: note-editor "toggleable in static
@@ -181,7 +203,8 @@
 }
 
 .checklist-item__text {
-  color: inherit;
+  color: var(--color-text);
+  font-size: 0.9375rem;
   text-decoration: none;
 }
 
@@ -258,7 +281,7 @@
   gap: 6px;
   padding: 6px 8px;
   color: var(--color-tertiary);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   background: none;
   border: none;
   border-radius: 6px;
