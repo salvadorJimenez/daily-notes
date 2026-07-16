@@ -207,8 +207,8 @@
   border-radius: 6px;
 }
 
-.block-form__textarea:focus,
-.block-form__text-input:focus {
+.block-form__textarea:focus-visible,
+.block-form__text-input:focus-visible {
   border-color: var(--color-accent);
   outline: none;
 }

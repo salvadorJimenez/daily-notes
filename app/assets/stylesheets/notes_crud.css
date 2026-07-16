@@ -26,7 +26,7 @@
   border-radius: 6px;
 }
 
-.inline-form__input:focus {
+.inline-form__input:focus-visible {
   border-color: var(--color-accent);
   outline: none;
 }
@@ -211,5 +211,9 @@
   background: none;
   border: none;
   border-bottom: 1px solid var(--color-accent);
+}
+
+.note-editor__title-input:focus-visible {
   outline: none;
+  box-shadow: 0 0 0 2px var(--color-accent);
 }

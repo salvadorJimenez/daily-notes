@@ -98,7 +98,7 @@
   font-size: 1rem;
 }
 
-.form-field__input:focus {
+.form-field__input:focus-visible {
   outline: none;
   border-color: var(--color-accent);
 }
