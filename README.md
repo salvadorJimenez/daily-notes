@@ -48,7 +48,13 @@ PostgreSQL install.
 bin/rails server
 ```
 
-Visit `http://localhost:3000`. Unauthenticated visits to any page redirect
+Visit `http://localhost:3000`.
+
+For local work there is a development-only sample account, created by
+`bin/rails db:seed` (idempotent, never runs outside `development`):
+
+- Email: `dev@example.test`
+- Password: `Test1234` Unauthenticated visits to any page redirect
 to the sign-in form (`before_action :authenticate_user!` in
 `ApplicationController`, with no exemptions — Devise's own controllers,
 such as the sign-in page itself, are naturally exempt).
