@@ -53,7 +53,22 @@
   text-align: center;
 }
 
+.auth-card__heading + .auth-card__body {
+  margin-top: 24px;
+}
+
 .auth-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/*
+ * Devise screens render a single <form> inside the body, so the body's gap
+ * never reached the fields, remember-me row or submit button. Make the form
+ * itself the vertical stack so every screen shares one rhythm.
+ */
+.auth-card__body > form {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -63,7 +78,7 @@
 .form-field {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .form-field__label {
@@ -81,16 +96,30 @@
 .form-field__icon {
   position: absolute;
   left: 14px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   color: var(--color-tertiary);
   pointer-events: none;
+}
+
+/* The icon partials hardcode width/height=24 on the <svg>; size them to
+   their wrapper so they stay centered inside the 46px control. */
+.form-field__icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.form-field__toggle svg {
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 
 .form-field__input {
   width: 100%;
   min-height: 44px;
-  padding: 0 14px 0 40px;
+  padding: 0 14px 0 42px;
   background-color: var(--color-inset);
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -117,8 +146,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   background: none;
   border: none;
   padding: 0;
@@ -147,6 +176,14 @@
   gap: 8px;
   font-size: 0.875rem;
   color: var(--color-text);
+}
+
+.auth-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
 }
 
 .auth-checkbox label {
