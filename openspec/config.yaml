@@ -2,45 +2,48 @@
 schema: spec-driven
 
 context: |
-  STACK IS PLANNED/TARGET, NOT YET SCAFFOLDED — no `rails new` has run, no code exists.
-  Tech stack (target): Ruby on Rails (latest stable), Hotwire (Turbo + Stimulus),
-  SortableJS for drag/reorder, PostgreSQL, Devise (auth from day one), RSpec (idiomatic default).
-  Architecture (target): Folder->Note->Block editor (5 MVP block types incl. JSONB table),
-  Board->Column->Task kanban as a separate domain, dark mode via CSS custom properties
-  driven by prefers-color-scheme + cookie-persisted override.
-  Source docs: docs/design-brief.md (UI/UX), Engram session #36 (architecture decisions).
-  Full architecture rationale referenced at Engram topic_key `architecture/notion-notes-app-rails`
-  — NOTE: that exact topic_key did not resolve on search at init time; decisions were
-  recovered from session summary observation #36 instead. Verify/re-save that topic_key
-  before treating it as a stable source.
+  Rails 8.1 app (Ruby 3.4.9) delivered through SDD changes, all archived under
+  openspec/changes/archive/ (initial-rails-scaffold, auth-views-restyle,
+  notes-core, boards-core, drag-and-drop-reorder). Merged capability specs live
+  in openspec/specs/.
+  Tech stack: Hotwire (Turbo + Stimulus) via importmap, native HTML5
+  drag-and-drop (sortable_controller.js; SortableJS is pinned but forceFallback
+  is incompatible with nested lists), PostgreSQL, Devise, RSpec, FactoryBot,
+  Bullet (raises in test), structured JSON logging via app/lib/log.rb.
+  Architecture: Folder->Note->Block editor (5 block types, JSONB content
+  validated by Blocks::Content::* POROs) and Board->Column->Task kanban as a
+  separate domain; Positionable concern shared by Block/Board/Column/Task;
+  dark mode via CSS custom properties, cookie-persisted override.
+  UI copy is Spanish; code, specs and docs are English.
+  Source docs: docs/design-brief.md (UI/UX), README.md.
 
 strict_tdd: true
 
 testing:
-  status: not_yet_scaffolded
-  planned_framework: RSpec
-  planned_layers:
+  status: available
+  framework: RSpec
+  layers:
     unit: RSpec (models, POROs)
     integration: RSpec request specs
-    system: RSpec system specs (Capybara), for Turbo/Stimulus interactions
+    system: RSpec system specs (Capybara + headless Chrome), for Turbo/Stimulus interactions
   coverage:
-    available: false
-    planned_tool: SimpleCov
+    available: true
+    tool: SimpleCov
+    command: "COVERAGE=true bin/rspec"
   quality:
     linter:
-      available: false
-      planned_tool: RuboCop
+      available: true
+      command: "bundle exec rubocop"
     type_checker:
       available: false
       planned_tool: none (Sorbet/RBS not assumed unless requested)
     formatter:
-      available: false
-      planned_tool: RuboCop (autocorrect)
+      available: true
+      command: "bundle exec rubocop -a"
 
 rules:
   proposal:
     - Include rollback plan for risky changes
-    - Flag any proposal step that requires the initial `rails new` scaffold before proceeding
   specs:
     - Use Given/When/Then for scenarios
     - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
@@ -51,14 +54,12 @@ rules:
   tasks:
     - Group by phase, use hierarchical numbering
     - Keep tasks completable in one session
-    - First change MUST cover project scaffold (rails new, Gemfile, Devise install, DB setup) before feature work
   apply:
-    - Follow existing code patterns once scaffold exists; otherwise establish idiomatic Rails conventions
-    tdd: true
-    test_command: "bin/rspec"
+    - Follow existing code patterns (POROs/concerns for domain logic, FactoryBot in specs, Log.* at decision points)
   verify:
     test_command: "bin/rspec"
     build_command: ""
     coverage_threshold: 0
   archive:
     - Warn before merging destructive deltas
+    - Move the change folder with git mv and verify with diff -rq (do not trust an agent's copy)

@@ -1,7 +1,28 @@
 # Daily Todo List
 
-A Rails 8 application scaffold with authentication (Devise) and a
-cookie-based light/dark theme system.
+A personal workspace built with Rails 8 and Hotwire: a Notion-style notes
+editor and Trello-style kanban boards, with authentication (Devise) and a
+cookie-based light/dark theme system. UI copy is in Spanish by project
+convention; code, specs and docs are in English.
+
+## Features
+
+- **Notes**: Folder → Note → Block hierarchy. Five block types (paragraph,
+  heading, checklist, bulleted list, table), click-to-edit with autosave on
+  blur, inline create/rename, and cascade-delete confirmation.
+- **Boards**: Board → Column → Task kanban with a task detail modal,
+  rename/delete for all three resources, and per-user authorization.
+- **Drag-and-drop reordering**: note blocks, kanban columns, and tasks
+  (within and across columns), using native HTML5 drag-and-drop driven by a
+  single Stimulus controller (`sortable_controller.js`) and persisted via
+  `Positionable#reposition_scope!`.
+- **App shell**: collapsible sidebar (CSS Grid `:has()` reflow) listing
+  folders, notes and boards.
+- **Theming**: light/dark, resolved server-side (see below).
+
+Specs for each capability live in `openspec/specs/`; the history of delivered
+changes is in `openspec/changes/archive/`. The UI design brief is
+`docs/design-brief.md`.
 
 ## Requirements
 
@@ -48,9 +69,14 @@ To also generate a SimpleCov coverage report (written to `coverage/`):
 COVERAGE=true bin/rspec
 ```
 
-System specs that exercise the theme toggle run through headless Chrome
-(`driven_by(:selenium_chrome_headless)`), which requires a local Chrome
-install; Selenium Manager resolves a matching `chromedriver` automatically.
+System specs (Turbo/Stimulus interactions, drag-and-drop, theme toggle) run
+through headless Chrome (`driven_by(:selenium_chrome_headless)`), which
+requires a local Chrome install; Selenium Manager resolves a matching
+`chromedriver` automatically. Chromedriver is occasionally flaky: retry a
+failing system spec once before investigating it as a bug.
+
+The test environment enforces N+1 detection (Bullet raises), so an N+1 query
+fails the spec that triggers it.
 
 Lint with:
 
@@ -112,3 +138,8 @@ config.x.registration_open = false
 To open registration, set this to `true` (and restart the server). No
 other code changes are required — the route, controller, and views are
 already in place.
+
+In **development**, `config/environments/development.rb` already sets
+`config.x.registration_open = true`, so you can create a local user at
+`http://localhost:3000/users/sign_up`. There is no seed user
+(`db/seeds.rb` is empty). Production keeps the closed default.

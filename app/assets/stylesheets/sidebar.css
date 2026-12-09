@@ -6,7 +6,7 @@
  * include (Propshaft bundles every file in app/assets/stylesheets), same
  * as auth.css — no manifest edit needed.
  *
- * See openspec/changes/notes-core/design.md "Sidebar grid CSS (real rules)"
+ * See openspec/changes/archive/2026-07-08-notes-core/design.md "Sidebar grid CSS (real rules)"
  * for the exact reflow rules below — CSS Grid `:has()` template swap, NOT
  * flex-grow or a static `max-height: 50%` (both explicitly rejected: they
  * cannot let a collapsed section free its space for its sibling).
