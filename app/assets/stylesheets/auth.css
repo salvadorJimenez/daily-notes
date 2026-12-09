@@ -231,28 +231,38 @@
 }
 
 /*
- * Flash messages (design-brief spec "Flash Message Styling"): styled with
- * the same Auth Card visual language — behavior/content is unchanged,
- * only presentation. Global (not scoped under .auth-screen) since the
- * layout renders flash for every page, not just the 5 auth screens.
+ * Flash messages (design-brief spec "Flash Message Styling", ui-ux-polish
+ * T2/S4): fixed overlay so the message never pushes the app shell down;
+ * 0.875rem text needs >= 4.5:1, so both variants use the *-strong token
+ * backgrounds (fixed dark values, white text in every theme):
+ *   notice  #15803D on #FFFFFF = 5.02:1   (was #22C55E/white 2.28:1 light,
+ *                                          #4ADE80/white 1.74:1 dark)
+ *   alert   #B91C1C on #FFFFFF = 6.47:1   (was #EF4444/white 3.76:1 light)
+ * Global (not scoped under .auth-screen) since the layout renders flash
+ * for every page, not just the 5 auth screens.
  */
 .flash {
-  max-width: 420px;
-  margin: 24px auto 0;
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 20;
+  width: min(420px, calc(100% - 32px));
+  margin: 0;
   padding: 12px 16px;
   border-radius: 8px;
   font-size: 0.875rem;
   text-align: center;
+  transform: translateX(-50%);
 }
 
 .flash-notice {
-  background-color: var(--color-success);
-  color: var(--color-on-accent);
+  background-color: var(--color-success-strong);
+  color: var(--color-on-danger);
 }
 
 .flash-alert {
-  background-color: var(--color-error);
-  color: var(--color-on-accent);
+  background-color: var(--color-error-strong);
+  color: var(--color-on-danger);
 }
 
 /*

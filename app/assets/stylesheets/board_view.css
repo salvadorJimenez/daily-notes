@@ -160,13 +160,21 @@
 /* Done-column muted styling (design-brief §5 Screen 3: Done-column task
    cards signal completion via a muted tone) — purely presentational, keyed
    off the Column's own name in the view (tasks/_task.html.erb), no new
-   data-model field. */
-.task-card--muted .task-card__name {
-  color: var(--color-tertiary);
+   data-model field.
+
+   Contrast choice (ui-ux-polish T2/S5): the old tertiary/muted text colors
+   were 2.56:1 / 1.48:1 — unreadable. Muting now comes from whole-card
+   opacity instead of low-contrast text: the name keeps its full-strength
+   --color-text and the description --color-secondary, so even after the
+   15% fade (card blended over the page background) effective contrast is
+   name 9.16:1 / desc 5.20:1 light and 10.18:1 / 7.58:1 dark — every value
+   clears 4.5:1 while the card still visibly reads as done/quiet. */
+.task-card--muted {
+  opacity: 0.85;
 }
 
 .task-card--muted .task-card__description {
-  color: var(--color-muted);
+  color: var(--color-secondary);
 }
 
 /* Task card's Context Menu (spec: boards-crud "Rename via Context Menu")
@@ -199,7 +207,9 @@
   gap: 6px;
   width: 100%;
   padding: 6px 8px;
-  color: var(--color-tertiary);
+  /* Readable text (ui-ux-polish T2/S5): tertiary was 2.56:1 on the light
+     surface; secondary clears 4.5:1 in both themes. */
+  color: var(--color-secondary);
   font-size: 0.875rem;
   background: none;
   border: none;
@@ -234,10 +244,14 @@
   justify-content: center;
   gap: 6px;
   padding: 10px 14px;
-  color: var(--color-tertiary);
+  /* Text + border are affordances a user must see (ui-ux-polish T2/S5):
+     tertiary text was 2.56:1 and the muted border 1.48:1 (effectively
+     invisible); secondary text clears AA and tertiary keeps the border
+     visible while staying quiet. Icons keep tertiary elsewhere. */
+  color: var(--color-secondary);
   font-size: 0.875rem;
   background: none;
-  border: 1px solid var(--color-muted);
+  border: 1px solid var(--color-tertiary);
   border-radius: 8px;
   cursor: pointer;
 }

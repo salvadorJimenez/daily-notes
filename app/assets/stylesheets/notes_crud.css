@@ -3,8 +3,10 @@
  * forms, the row Context Menu popover, the Delete Confirmation Dialog, and
  * the Note Editor's inline title edit (task 5.11).
  *
- * Existing --color-* tokens only (theme.css) — no new tokens introduced.
- * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * Pre-existing --color-* tokens only (theme.css) — except the two
+ * ui-ux-polish T2 contrast tokens (--color-error-strong/--color-on-danger)
+ * used by the delete confirmation button; see theme.css. Picked up
+ * automatically by the layout's `stylesheet_link_tag :app` bulk
  * include (Propshaft bundles every file in app/assets/stylesheets), same
  * as sidebar.css/note_editor.css — no manifest edit needed.
  */
@@ -172,11 +174,14 @@
   background-color: var(--color-inset);
 }
 
+/* AA contrast (ui-ux-polish T2/S4): #EF4444 + white was 3.76:1 (light);
+   --color-error-strong (#B91C1C) + --color-on-danger (#FFFFFF) = 6.47:1 in
+   both themes (hover's 0.9 opacity blend still measures 5.58:1). */
 .delete-dialog__confirm {
   padding: 8px 16px;
-  color: var(--color-on-accent);
+  color: var(--color-on-danger);
   font-size: 0.875rem;
-  background-color: var(--color-error);
+  background-color: var(--color-error-strong);
   border: none;
   border-radius: 8px;
   cursor: pointer;

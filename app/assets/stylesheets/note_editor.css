@@ -280,7 +280,9 @@
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  color: var(--color-tertiary);
+  /* Readable text (ui-ux-polish T2/S5): tertiary was 2.56:1 on the light
+     surface; secondary clears 4.5:1 in both themes. */
+  color: var(--color-secondary);
   font-size: 0.9375rem;
   background: none;
   border: none;

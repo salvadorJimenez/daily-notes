@@ -9,8 +9,29 @@
  * Consider organizing styles into separate files for maintainability.
  */
 
+/*
+ * Global reset (ui-ux-polish T2/S3): border-box everywhere so width:100%
+ * inputs with padding/border never overflow their containers, and the
+ * user-agent 8px body margin is gone — the app shell must fit the viewport
+ * with no document-level scroll. body also carries the theme tokens for
+ * explicit background/text color on every page (dark mode previously
+ * rendered the main panel white-on-white).
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--color-background);
+}
+
 body {
+  margin: 0;
   font-family: var(--font-family-base);
+  background-color: var(--color-background);
+  color: var(--color-text);
 }
 
 /* Skip-to-content link (app/views/layouts/application.html.erb) — visually

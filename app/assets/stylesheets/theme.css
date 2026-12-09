@@ -1,5 +1,10 @@
 /*
- * Theming: 14 color tokens as CSS custom properties, plus the app's base
+ * Theming: the 14 design-brief color tokens as CSS custom properties (the
+ * exact token table in openspec/specs/theming/spec.md), plus 3 additional
+ * high-contrast status tokens (--color-success-strong / --color-error-strong
+ * / --color-on-danger) introduced for WCAG AA flash + destructive-confirm
+ * text contrast (task T2, spec: ui-ux-polish S4) — fixed values shared by
+ * every theme layer so white text always clears 4.5:1. Plus the app's base
  * typography token (design-brief nordic-frost-light style guide: heading
  * and body both use Atkinson Hyperlegible — same family for both, so one
  * token covers it; actual font files are loaded via Google Fonts <link>
@@ -32,8 +37,11 @@
   --color-on-accent: #FFFFFF;
   --color-border: #E2E8F0;
   --color-success: #22C55E;
+  --color-success-strong: #15803D;
   --color-warning: #EAB308;
   --color-error: #EF4444;
+  --color-error-strong: #B91C1C;
+  --color-on-danger: #FFFFFF;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -52,8 +60,11 @@
     --color-on-accent: #0F172A;
     --color-border: #334155;
     --color-success: #4ADE80;
+    --color-success-strong: #15803D;
     --color-warning: #FACC15;
     --color-error: #F87171;
+    --color-error-strong: #B91C1C;
+    --color-on-danger: #FFFFFF;
   }
 }
 
@@ -72,8 +83,11 @@
   --color-on-accent: #0F172A;
   --color-border: #334155;
   --color-success: #4ADE80;
+  --color-success-strong: #15803D;
   --color-warning: #FACC15;
   --color-error: #F87171;
+  --color-error-strong: #B91C1C;
+  --color-on-danger: #FFFFFF;
 }
 
 :root[data-theme="light"] {
@@ -91,6 +105,9 @@
   --color-on-accent: #FFFFFF;
   --color-border: #E2E8F0;
   --color-success: #22C55E;
+  --color-success-strong: #15803D;
   --color-warning: #EAB308;
   --color-error: #EF4444;
+  --color-error-strong: #B91C1C;
+  --color-on-danger: #FFFFFF;
 }

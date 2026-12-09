@@ -18,8 +18,11 @@
   /* Fixed (not min-height): the shell must NOT grow past the viewport, or
      .sidebar-section's 1fr row would size to fit its content instead of
      clipping it — breaking "overflowing content scrolls within its own
-     region, not the page" (spec: app-shell). */
+     region, not the page" (spec: app-shell). 100dvh with a 100vh fallback
+     (ui-ux-polish T2/S3): with body margin 0 the shell must exactly fit
+     the dynamic viewport, no document-level scroll. */
   height: 100vh;
+  height: 100dvh;
 }
 
 .sidebar {
@@ -132,7 +135,9 @@
   font-weight: 700;
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  color: var(--color-tertiary);
+  /* Readable text, not decorative (ui-ux-polish T2/S5): tertiary is 2.56:1
+     on the light surface — secondary clears 4.5:1 in both themes. */
+  color: var(--color-secondary);
 }
 
 .sidebar-section__body {
@@ -357,15 +362,21 @@
   color: var(--color-accent-hover);
 }
 
+/* Explicit background/text from the theme tokens (ui-ux-polish T2/S3):
+   without them dark mode rendered the main panel white-on-white. */
 .main-panel {
+  background-color: var(--color-background);
+  color: var(--color-text);
   overflow-y: auto;
 }
 
+/* Empty-state text is readable text, not decoration (ui-ux-polish T2/S5)
+   — tertiary is 2.56:1 on the light surface; secondary clears AA. */
 .main-panel__empty {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--color-tertiary);
+  color: var(--color-secondary);
   font-size: 0.9375rem;
 }
