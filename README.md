@@ -63,6 +63,13 @@ Confirmation and password-reset emails are delivered via `letter_opener` in
 development, which opens the rendered email directly in your browser
 instead of sending it.
 
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md): stack, system and data-model
+  diagrams, request flows and key design decisions.
+- [`docs/design-brief.md`](docs/design-brief.md): UI/UX design brief.
+- `openspec/specs/`: behavior specs of record.
+
 ## Running tests
 
 ```bash
