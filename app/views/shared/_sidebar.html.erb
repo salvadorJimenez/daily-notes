@@ -58,6 +58,6 @@
   <div class="sidebar-user-row">
     <%= icon('circle-user-round', class: 'sidebar-user-row__icon') %>
     <span class="sidebar-user-row__name"><%= current_user.email %></span>
-    <%= button_to 'Log out', destroy_user_session_path, method: :delete, class: 'sidebar-user-row__logout' %>
+    <%= button_to 'Cerrar sesión', destroy_user_session_path, method: :delete, class: 'sidebar-user-row__logout' %>
   </div>
 </aside>

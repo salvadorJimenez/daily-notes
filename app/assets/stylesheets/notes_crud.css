@@ -3,8 +3,10 @@
  * forms, the row Context Menu popover, the Delete Confirmation Dialog, and
  * the Note Editor's inline title edit (task 5.11).
  *
- * Existing --color-* tokens only (theme.css) — no new tokens introduced.
- * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * Pre-existing --color-* tokens only (theme.css) — except the two
+ * ui-ux-polish T2 contrast tokens (--color-error-strong/--color-on-danger)
+ * used by the delete confirmation button; see theme.css. Picked up
+ * automatically by the layout's `stylesheet_link_tag :app` bulk
  * include (Propshaft bundles every file in app/assets/stylesheets), same
  * as sidebar.css/note_editor.css — no manifest edit needed.
  */
@@ -17,7 +19,7 @@
 
 .inline-form__input {
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 8px;
   color: var(--color-text);
   font: inherit;
   font-size: 0.875rem;
@@ -37,12 +39,13 @@
   position: relative;
 }
 
+/* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
 .context-menu__trigger {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-tertiary);
   background: none;
@@ -81,7 +84,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 8px;
   color: var(--color-text);
   font-size: 0.875rem;
   text-align: left;
@@ -97,6 +100,22 @@
 }
 
 .context-menu__option--destructive {
+  /* T2 leftover (ui-ux-polish): --color-error is 3.76:1 on the light
+     surface — below AA. Tokens can't express both themes here
+     (error-strong is 6.47:1 light but only 2.26:1 on the dark surface,
+     while error is 5.29:1 dark), so mirror theme.css's dark layering:
+     strong in light, error in dark. Hover's inset background keeps AA in
+     both (5.66:1 light / 4.54:1 dark). */
+  color: var(--color-error-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .context-menu__option--destructive {
+    color: var(--color-error);
+  }
+}
+
+:root[data-theme="dark"] .context-menu__option--destructive {
   color: var(--color-error);
 }
 
@@ -112,6 +131,11 @@
 .delete-dialog {
   width: 100%;
   max-width: 420px;
+  /* T3/S6: cap the dialog so the footer buttons stay reachable on short
+     viewports instead of clipping beyond the fold. */
+  max-height: min(90vh, 720px);
+  max-height: min(90dvh, 720px);
+  overflow: auto;
   padding: 24px;
   color: var(--color-text);
   background-color: var(--color-surface);
@@ -134,12 +158,14 @@
   margin: 12px 0 8px;
   font-size: 1.125rem;
   font-weight: 700;
+  /* T5/S9: long titles wrap instead of overflowing the 420px dialog. */
+  overflow-wrap: anywhere;
 }
 
 .delete-dialog__body {
   margin: 0 0 20px;
   color: var(--color-secondary);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .delete-dialog__error {
@@ -159,6 +185,7 @@
 }
 
 .delete-dialog__cancel {
+  min-height: 40px;
   padding: 8px 16px;
   color: var(--color-text);
   font-size: 0.875rem;
@@ -172,11 +199,15 @@
   background-color: var(--color-inset);
 }
 
+/* AA contrast (ui-ux-polish T2/S4): #EF4444 + white was 3.76:1 (light);
+   --color-error-strong (#B91C1C) + --color-on-danger (#FFFFFF) = 6.47:1 in
+   both themes (hover's 0.9 opacity blend still measures 5.58:1). */
 .delete-dialog__confirm {
+  min-height: 40px;
   padding: 8px 16px;
-  color: var(--color-on-accent);
+  color: var(--color-on-danger);
   font-size: 0.875rem;
-  background-color: var(--color-error);
+  background-color: var(--color-error-strong);
   border: none;
   border-radius: 8px;
   cursor: pointer;
@@ -190,6 +221,9 @@
    directly editable inline"). */
 .note-editor__title-wrap {
   margin: 0 0 24px;
+  /* T3/S6: keep the top-right title clear of the fixed .theme-toggle
+     (occupies the top-right 60px) on narrow viewports. */
+  padding-right: 64px;
 }
 
 .note-editor__title[data-inline-edit-target='display'] {
@@ -211,6 +245,8 @@
   background: none;
   border: none;
   border-bottom: 1px solid var(--color-accent);
+  /* T5/S9: long titles wrap inside the input instead of overflowing. */
+  overflow-wrap: anywhere;
 }
 
 .note-editor__title-input:focus-visible {

@@ -14,16 +14,23 @@
 
 .app-shell {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   /* Fixed (not min-height): the shell must NOT grow past the viewport, or
      .sidebar-section's 1fr row would size to fit its content instead of
      clipping it — breaking "overflowing content scrolls within its own
-     region, not the page" (spec: app-shell). */
+     region, not the page" (spec: app-shell). 100dvh with a 100vh fallback
+     (ui-ux-polish T2/S3): with body margin 0 the shell must exactly fit
+     the dynamic viewport, no document-level scroll. */
   height: 100vh;
+  height: 100dvh;
 }
 
 .sidebar {
   display: grid;
+  /* minmax(0, 1fr): an implicit `auto` column grows to the widest nowrap
+     child (long note/board names), pushing the section and its add button
+     past the 260px sidebar edge and defeating text-overflow: ellipsis. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   min-height: 0;
   background-color: var(--color-surface);
@@ -40,6 +47,7 @@
 /* Flexible middle region: NOTAS + TABLEROS, 50/50 by default (design.md decision #4). */
 .sidebar-middle {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr 1fr;
   min-height: 0;
   overflow: hidden;
@@ -48,6 +56,7 @@
 .sidebar-section {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   min-height: 0;
   overflow-y: auto;
@@ -94,15 +103,17 @@
    when collapsed (a second in-flow grid item there would size the "auto"
    row to an inflated max-content estimate instead of the header's actual
    rendered height — see the collapse-to-header-height system spec). */
+/* T3/S7/11: >= 32px hit target; 32px also spans the 32px-tall header band
+   exactly (top 0/right 4 keep the original visual inset). */
 .sidebar-section__add {
   position: absolute;
-  top: 4px;
-  right: 8px;
+  top: 0;
+  right: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-tertiary);
   background: none;
@@ -127,12 +138,23 @@
   color: var(--color-tertiary);
 }
 
+/* T3/S6: flex the toggle spans that wrap the chevron svgs so the icon is
+   laid out, not baseline-aligned, inside the header button. `:not(.hidden)`
+   keeps the collapse controller's `.hidden` visibility swap authoritative
+   (this rule must not override it) and excludes the text spans. */
+.sidebar-section__header span:not(.sidebar-section__label):not(.hidden),
+.folder__header span:not(.folder__name):not(.hidden) {
+  display: flex;
+}
+
 .sidebar-section__label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  color: var(--color-tertiary);
+  /* Readable text, not decorative (ui-ux-polish T2/S5): tertiary is 2.56:1
+     on the light surface — secondary clears 4.5:1 in both themes. */
+  color: var(--color-secondary);
 }
 
 .sidebar-section__body {
@@ -160,7 +182,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   padding: 8px;
   background: none;
@@ -202,7 +224,7 @@
 .folder__actions {
   display: flex;
   flex-shrink: 0;
-  gap: 2px;
+  gap: 4px;
   opacity: 0;
 }
 
@@ -211,12 +233,13 @@
   opacity: 1;
 }
 
+/* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
 .folder__add-note {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-tertiary);
   background: none;
@@ -236,23 +259,25 @@
 }
 
 .folder__inline-form {
-  padding: 2px 8px;
+  padding: 4px 8px;
 }
 
 .folder__body {
   padding-left: 0;
 }
 
-/* Deeper left indent for Note rows nested under their Folder (~20px extra,
-   landing text at the same ~28px total mockup target once the row's own
-   8px baseline padding is added), scoped to `.folder__body` so Board rows —
+/* Deeper left indent for Note rows nested under their Folder (24px — the
+   nearest 4/8/12/16/24/32 scale step to the previous 20px; rounding up
+   keeps the indent clearly deeper than the baseline rows and lands the
+   nested icon at 32px, matching the folder-list empty-state hint's 32px
+   left padding), scoped to `.folder__body` so Board rows —
    which reuse `.note__row`/`.note__link` as a flat, non-nested list
    (boards/_board.html.erb) — keep the shallower baseline instead of
    picking up folder-nesting indent they don't have. Applied to the row
    wrapper (not `.note__link`'s own padding) so it shifts the leading
    `.note__icon` + text together, not just the text past the icon. */
 .folder__body .note__row {
-  margin-left: 20px;
+  margin-left: 24px;
 }
 
 .folder.collapsed .folder__body {
@@ -287,10 +312,10 @@
   display: block;
   flex: 1;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 8px 8px;
   overflow: hidden;
   color: var(--color-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -315,7 +340,7 @@
 }
 
 .note__inline-form {
-  padding: 2px 8px;
+  padding: 4px 8px;
 }
 
 .sidebar-user-row {
@@ -345,6 +370,10 @@
 }
 
 .sidebar-user-row__logout {
+  /* T3/S7/11: >= 32px hit target around the small text label. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   padding: 0;
   background: none;
   border: none;
@@ -357,15 +386,50 @@
   color: var(--color-accent-hover);
 }
 
+/* Explicit background/text from the theme tokens (ui-ux-polish T2/S3):
+   without them dark mode rendered the main panel white-on-white. */
 .main-panel {
+  background-color: var(--color-background);
+  color: var(--color-text);
   overflow-y: auto;
 }
 
+/* Empty-state text is readable text, not decoration (ui-ux-polish T2/S5)
+   — tertiary is 2.56:1 on the light surface; secondary clears AA. */
 .main-panel__empty {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--color-tertiary);
-  font-size: 0.9375rem;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+}
+
+/*
+ * Empty states for the sidebar lists. Done in CSS (`:has()` + ::after)
+ * instead of an extra <li>: these lists also hold the hidden inline-create
+ * row and the app avoids untagged children in sortable/turbo-managed lists.
+ * "Real" rows exclude the `--inline-form` row.
+ */
+#folder-list:not(:has(> .folder:not(.folder--inline-form)))::after,
+#board-list:not(:has(> .board:not(.board--inline-form)))::after {
+  display: block;
+  padding: 4px 16px 8px 32px;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+}
+
+#folder-list:not(:has(> .folder:not(.folder--inline-form)))::after {
+  content: "Aún no hay carpetas";
+}
+
+#board-list:not(:has(> .board:not(.board--inline-form)))::after {
+  content: "Aún no hay tableros";
+}
+
+/* The skip-link target is focused programmatically. Hide the ring only for
+   pointer/programmatic focus; keyboard focus (:focus-visible) keeps the UA
+   ring so keyboard users can see where the skip link landed. */
+.main-panel:focus:not(:focus-visible) {
+  outline: none;
 }

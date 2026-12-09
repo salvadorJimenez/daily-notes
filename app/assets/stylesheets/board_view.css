@@ -14,15 +14,21 @@
 
 .board-view {
   height: 100%;
-  padding: 32px 36px;
+  padding: 32px;
   overflow-x: auto;
 }
 
 .board-view__title {
   margin: 0 0 24px;
+  /* T3/S6: keep the top-right title clear of the fixed .theme-toggle
+     (occupies the top-right 60px) on narrow viewports. */
+  padding-right: 64px;
   color: var(--color-text);
   font-size: 2rem;
   font-weight: 700;
+  /* T5/S9: long board names wrap instead of pushing the columns row or
+     colliding with the fixed theme toggle. */
+  overflow-wrap: anywhere;
 }
 
 .board-view__columns {
@@ -64,7 +70,7 @@
   overflow: hidden;
   color: var(--color-text);
   font-weight: 700;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -73,7 +79,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 8px;
+  padding: 4px 8px;
   color: var(--color-secondary);
   font-size: 0.75rem;
   font-weight: 700;
@@ -124,7 +130,9 @@
   padding: 16px;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  /* T5/S9: 12px is the nearest radius-scale step to the old 10px and
+     matches the other card surfaces (auth card, dialogs). */
+  border-radius: 12px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
 }
 
@@ -141,32 +149,45 @@
   overflow: hidden;
   color: var(--color-text);
   font-weight: 700;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-decoration: none;
 }
 
+/* T5/S9: descriptions wrap to at most 2 lines (clamped) instead of being
+   cut mid-word on a single nowrap line. The block layout + min-width: 0
+   from the card flow keep the clamp from overflowing the card. */
 .task-card__description {
-  margin: 8px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
+  margin: 8px 0 0;
   color: var(--color-secondary);
   font-weight: 400;
-  font-size: 0.8125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.75rem;
+  white-space: normal;
 }
 
 /* Done-column muted styling (design-brief §5 Screen 3: Done-column task
    cards signal completion via a muted tone) — purely presentational, keyed
    off the Column's own name in the view (tasks/_task.html.erb), no new
-   data-model field. */
-.task-card--muted .task-card__name {
-  color: var(--color-tertiary);
+   data-model field.
+
+   Contrast choice (ui-ux-polish T2/S5): the old tertiary/muted text colors
+   were 2.56:1 / 1.48:1 — unreadable. Muting now comes from whole-card
+   opacity instead of low-contrast text: the name keeps its full-strength
+   --color-text and the description --color-secondary, so even after the
+   15% fade (card blended over the page background) effective contrast is
+   name 9.16:1 / desc 5.20:1 light and 10.18:1 / 7.58:1 dark — every value
+   clears 4.5:1 while the card still visibly reads as done/quiet. */
+.task-card--muted {
+  opacity: 0.85;
 }
 
 .task-card--muted .task-card__description {
-  color: var(--color-muted);
+  color: var(--color-secondary);
 }
 
 /* Task card's Context Menu (spec: boards-crud "Rename via Context Menu")
@@ -196,10 +217,12 @@
 .add-task__trigger {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
-  padding: 6px 8px;
-  color: var(--color-tertiary);
+  padding: 8px 8px;
+  /* Readable text (ui-ux-polish T2/S5): tertiary was 2.56:1 on the light
+     surface; secondary clears 4.5:1 in both themes. */
+  color: var(--color-secondary);
   font-size: 0.875rem;
   background: none;
   border: none;
@@ -232,12 +255,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 10px 14px;
-  color: var(--color-tertiary);
+  gap: 8px;
+  padding: 12px 16px;
+  /* Text + border are affordances a user must see (ui-ux-polish T2/S5):
+     tertiary text was 2.56:1 and the muted border 1.48:1 (effectively
+     invisible); secondary text clears AA and tertiary keeps the border
+     visible while staying quiet. Icons keep tertiary elsewhere. */
+  color: var(--color-secondary);
   font-size: 0.875rem;
   background: none;
-  border: 1px solid var(--color-muted);
+  border: 1px solid var(--color-tertiary);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -254,4 +281,21 @@
 
 .column__add-form[hidden] {
   display: none;
+}
+
+/* Empty states (CSS-only: the sortable lists must keep only tagged children). */
+.column__tasks:not(:has(> *))::after {
+  content: "Sin tarjetas";
+  display: block;
+  padding: 8px 4px;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+}
+
+.board-view__columns-list:not(:has(> *))::after {
+  content: "Este tablero aún no tiene columnas";
+  display: block;
+  padding: 8px 4px;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
 }

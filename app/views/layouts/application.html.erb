@@ -39,8 +39,13 @@
   <body>
     <a href="#main-panel" class="skip-link">Saltar al contenido principal</a>
 
-    <% flash.each do |type, message| %>
-      <p class="flash flash-<%= type %>" aria-live="polite"><%= message %></p>
+    <%# One fixed stack so several flashes (notice + alert) queue instead of overlapping. %>
+    <% if flash.any? %>
+      <div class="flash-stack">
+        <% flash.each do |type, message| %>
+          <p class="flash flash-<%= type %>" aria-live="polite"><%= message %></p>
+        <% end %>
+      </div>
     <% end %>
 
     <button type="button" class="theme-toggle" data-controller="theme" data-action="theme#toggle" aria-label="Cambiar tema">
@@ -55,7 +60,7 @@
     <% if user_signed_in? %>
       <div class="app-shell">
         <%= render 'shared/sidebar' %>
-        <main class="main-panel" id="main-panel"><%= yield %></main>
+        <main class="main-panel" id="main-panel" tabindex="-1"><%= yield %></main>
       </div>
       <%# Always-present empty frame the row Context Menu's "Eliminar" link
           navigates into (spec: notes-crud "Contents-aware delete

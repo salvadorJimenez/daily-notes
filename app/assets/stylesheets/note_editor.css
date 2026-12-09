@@ -16,7 +16,7 @@
 .note-editor {
   max-width: 720px;
   margin: 0 auto;
-  padding: 32px 36px;
+  padding: 32px;
 }
 
 .note-editor--sans {
@@ -41,6 +41,8 @@
   font-weight: 700;
   letter-spacing: -0.5px;
   line-height: 1.2;
+  /* T5/S9: long titles wrap instead of overflowing the 720px editor. */
+  overflow-wrap: anywhere;
 }
 
 .note-editor__blocks {
@@ -63,6 +65,10 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
+  justify-content: center;
+  /* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
+  min-width: 32px;
+  min-height: 32px;
   padding: 4px 0;
   color: var(--color-tertiary);
   cursor: grab;
@@ -81,7 +87,7 @@
 .sortable-error {
   margin: 8px 0 0;
   color: var(--color-error);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 .block {
@@ -103,6 +109,9 @@
   font-size: 1rem;
   font-weight: 400;
   line-height: 1.6;
+  /* T5/S9: long unbroken words wrap inside the block instead of
+     overflowing `.block-row__content` (which already carries min-width: 0). */
+  overflow-wrap: anywhere;
 }
 
 .block__heading {
@@ -136,8 +145,12 @@
   color: var(--color-tertiary);
 }
 
+/* T2 leftover (ui-ux-polish): checked text stays visually "done"
+   (line-through) but readable — tertiary was 2.3-2.6:1; secondary is
+   7.06:1 light / 12.02:1 dark on the page background, 7.58:1 / 9.85:1 on
+   the surface. */
 .checklist-item--checked .checklist-item__text {
-  color: var(--color-tertiary);
+  color: var(--color-secondary);
   text-decoration: line-through;
 }
 
@@ -152,10 +165,13 @@
 
 .bulleted-list__item {
   color: var(--color-text);
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 .block-table {
+  /* T5/S9: fixed layout makes long cell text wrap instead of widening the
+     table past `.block--table`'s overflow: hidden clip. */
+  table-layout: fixed;
   border-collapse: collapse;
   width: 100%;
 }
@@ -166,6 +182,7 @@
   color: var(--color-text);
   font-size: 0.875rem;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 /* Header/first row cells vs. body row cells (design spec: table block) —
@@ -196,6 +213,10 @@
 .checklist-item__checkbox-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
+  /* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
   background: none;
   border: none;
@@ -204,7 +225,7 @@
 
 .checklist-item__text {
   color: var(--color-text);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   text-decoration: none;
 }
 
@@ -216,13 +237,13 @@
 .block-form {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .block-form__textarea,
 .block-form__text-input {
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 8px;
   color: var(--color-text);
   font: inherit;
   background-color: var(--color-inset);
@@ -247,6 +268,11 @@
   gap: 8px;
 }
 
+/* T3/S7/17: checkboxes follow the theme accent instead of the UA default. */
+.block-form__checklist-item input[type="checkbox"] {
+  accent-color: var(--color-accent);
+}
+
 .block-form__table {
   border-collapse: collapse;
   width: 100%;
@@ -265,7 +291,7 @@
 .block-form__error {
   margin: 0;
   color: var(--color-error);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 /* "+ Agregar bloque" affordance + type picker (spec: note-editor
@@ -278,10 +304,12 @@
 .add-block__trigger {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  color: var(--color-tertiary);
-  font-size: 0.9375rem;
+  gap: 8px;
+  padding: 8px 8px;
+  /* Readable text (ui-ux-polish T2/S5): tertiary was 2.56:1 on the light
+     surface; secondary clears 4.5:1 in both themes. */
+  color: var(--color-secondary);
+  font-size: 0.875rem;
   background: none;
   border: none;
   border-radius: 6px;
@@ -313,7 +341,7 @@
 
 .add-block__option {
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 8px;
   color: var(--color-text);
   font-size: 0.875rem;
   text-align: left;
@@ -325,4 +353,13 @@
 
 .add-block__option:hover {
   background-color: var(--color-inset);
+}
+
+/* Empty note (CSS-only: the sortable list must keep only tagged children). */
+.note-editor__blocks:not(:has(> *))::after {
+  content: "Esta nota está vacía";
+  display: block;
+  padding: 8px 0;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
 }

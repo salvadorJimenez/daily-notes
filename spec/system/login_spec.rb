@@ -23,7 +23,7 @@ RSpec.describe 'Login flow', type: :system do
     expect(page).to have_content('NOTAS')
     expect(page).to have_content('Selecciona una nota o un tablero')
 
-    click_button 'Log out'
+    click_button 'Cerrar sesión'
 
     expect(page).to have_current_path(new_user_session_path)
 
