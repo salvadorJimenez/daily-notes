@@ -425,7 +425,9 @@
   content: "Aún no hay tableros";
 }
 
-/* The skip-link target is focused programmatically; no ring on the panel. */
-.main-panel:focus {
+/* The skip-link target is focused programmatically. Hide the ring only for
+   pointer/programmatic focus; keyboard focus (:focus-visible) keeps the UA
+   ring so keyboard users can see where the skip link landed. */
+.main-panel:focus:not(:focus-visible) {
   outline: none;
 }

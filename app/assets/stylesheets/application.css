@@ -110,8 +110,11 @@ input[type="submit"]:disabled {
   cursor: not-allowed;
 }
 
-/* Turbo Drive marks the submitting form aria-busy="true"; freeze its
-   submit button while pending so double submits are impossible. */
+/* Turbo Drive marks the submitting form aria-busy="true". Visual pending
+   affordance only: dims the submit button and ignores pointer clicks.
+   It does NOT block keyboard activation (Enter/Space) by itself, so it is
+   not the double-submit guard: Turbo disables the submitter while the
+   request is in flight (styled by the :disabled rule above). */
 form[aria-busy="true"] button[type="submit"],
 form[aria-busy="true"] input[type="submit"] {
   opacity: 0.6;
