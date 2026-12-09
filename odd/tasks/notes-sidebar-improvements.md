@@ -15,8 +15,8 @@ Verify with: `bundle exec rubocop`, `bin/rspec`, live check in the browser as `d
 ## Tasks
 - [x] T1 (S1) flash auto-dismiss — route inline — commit: "feat(ui): auto-dismiss flash notifications"
 - [x] T2 (S2) sections fixed layout when collapsed — route inline/worker — commit: "fix(sidebar): keep NOTAS and TABLEROS in fixed slots when collapsed"
-- [ ] T3 (S3) close inline create input on blur (folders and boards) — route inline — commit: pending
-- [ ] T4 (S5) keep the note's folder open after clicking a note — route inline — commit: pending
+- [x] T3 (S3) close inline create input on blur (folders and boards) — route inline — commit: "feat(sidebar): close inline create rows on blur and keep the current note folder open"
+- [x] T4 (S5) keep the note's folder open after clicking a note — route inline — commit: "feat(sidebar): close inline create rows on blur and keep the current note folder open"
 - [ ] T5 (S4) "don't ask again" option on delete confirmation (notes only, per-user DB preference, re-enable possible) — route worker — commit: pending
 - [ ] T6 (S6) sort notes by name A-Z/Z-A, newest created, last modified; choice remembered per user (DB) — route worker — commit: pending
 - [ ] T7 (S7) note search box in the sidebar, server-side, matches title AND block content — route worker — commit: pending
@@ -36,3 +36,5 @@ Verify with: `bundle exec rubocop`, `bin/rspec`, live check in the browser as `d
 - L3 (user decisions, via questionnaire): #4 "Por usuario (base de datos), solo notas"; #6 "Nombre, creación y modificación + recuerda tu elección"; #7 "Caja en el sidebar, busca en título y contenido"; #8 "Documento continuo: Enter crea el siguiente párrafo".
 - L4 (agent decision, S1): notices disappear after ~5s, alerts after ~8s (alerts stay longer so errors can be read); pausing on hover; flash stack marked data-turbo-temporary so Turbo cache never replays it.
 - L5: T1 done (RED->GREEN: flash_markup_spec + flash_dismissal_spec; CSS animation 5s notice / 8s alert, pause on hover/focus, data-turbo-temporary). T2 done (RED->GREEN in app_shell_spec; fixed 50/50 slots, collapsed section pinned to top of its slot; openspec/specs/app-shell requirement rewritten because it contradicted the new behavior). Interpretation of S2 "quedaran fijas": headers never move when either section collapses; alternative (stack compactly) not chosen. Suite 461/0, rubocop clean, live metrics verified.
+- L6: T3+T4 done by worker, verified by parent: rubocop clean, rspec 473/0 (12 new specs, RED observed first); live: NOTAS and TABLEROS create rows open+focus, close on blur and discard the draft; opening /notes/9 loads its folder open with correct chevrons, other folder collapsed, manual toggle still works. Rename rows intentionally untouched (blur behavior unchanged).
+- L7 (user, verbatim, new request mid-feature): "Documenta y muestrame el diagrama de la arquitectura de la aplicacion". Done: docs/architecture.md (3 Mermaid diagrams: system, ERD, block-edit sequence; stack table; where-things-live; design decisions), README link, interactive gentle_ui diagram.
