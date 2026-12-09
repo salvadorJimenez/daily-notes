@@ -51,3 +51,81 @@ body {
 .skip-link:focus-visible {
   top: 0;
 }
+
+/*
+ * ui-ux-polish T3 (S6/S7): global structural + interaction polish.
+ */
+
+/* S6: turbo-frames are inline by default, so block content inside them sits
+   on the text baseline and block-level siblings get stray gaps. Make them
+   block. `.block-frame` deliberately does NOT get `display: contents`: it
+   always renders inside `.block-row__content` (a plain div, never a direct
+   flex/grid child), where a block-level frame lays out identically to
+   display:contents — and contents would remove the frame's box from the
+   a11y tree for no layout gain. */
+turbo-frame {
+  display: block;
+}
+
+/* S6: inline SVG icons are inline-level by default and sit on the text
+   baseline, leaving a descender-gap under them inside flex rows. Blockify
+   them and keep them out of shrinking. Scoped to the icon-bearing app
+   components — NOT the auth form fields (fixed in T1) or the theme toggle
+   (already flex-centered). */
+.sidebar svg,
+.board-view svg,
+.note-editor svg,
+.delete-dialog svg,
+.task-detail-dialog svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* S7: shared keyboard-focus ring for interactive elements. Inputs with
+   their own focus treatment (.form-field__input, .block-form__*,
+   .task-detail-form__*, .inline-form__input, .note-editor__title-input)
+   override this via their higher-specificity :focus-visible rules. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* S7: placeholders use full-strength --color-secondary. The planned
+   opacity .8 was measured and rejected: secondary@0.8 over --color-inset
+   is only 4.15:1 in light (fails AA). Full strength: 6.63:1 light inset,
+   8.46:1 dark inset, 7.06:1 light bg, 12.02:1 dark bg. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-secondary);
+}
+
+/* S7: pending/disabled affordance — disabled controls look inert. */
+button:disabled,
+input[type="submit"]:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Turbo Drive marks the submitting form aria-busy="true"; freeze its
+   submit button while pending so double submits are impossible. */
+form[aria-busy="true"] button[type="submit"],
+form[aria-busy="true"] input[type="submit"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* S7: touch devices have no hover — hover-only row actions must stay
+   visible. Descendant selectors outrank the component files' base
+   `opacity: 0` rules regardless of bundle order. */
+@media (hover: none) {
+  .folder__row .folder__actions,
+  .note__row .note__actions,
+  .column__header .column__actions,
+  .task-card__row .task-card__actions {
+    opacity: 1;
+  }
+}

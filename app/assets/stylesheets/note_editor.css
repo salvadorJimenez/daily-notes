@@ -63,6 +63,10 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
+  justify-content: center;
+  /* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
+  min-width: 32px;
+  min-height: 32px;
   padding: 4px 0;
   color: var(--color-tertiary);
   cursor: grab;
@@ -136,8 +140,12 @@
   color: var(--color-tertiary);
 }
 
+/* T2 leftover (ui-ux-polish): checked text stays visually "done"
+   (line-through) but readable — tertiary was 2.3-2.6:1; secondary is
+   7.06:1 light / 12.02:1 dark on the page background, 7.58:1 / 9.85:1 on
+   the surface. */
 .checklist-item--checked .checklist-item__text {
-  color: var(--color-tertiary);
+  color: var(--color-secondary);
   text-decoration: line-through;
 }
 
@@ -196,6 +204,10 @@
 .checklist-item__checkbox-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
+  /* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
   background: none;
   border: none;
@@ -245,6 +257,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* T3/S7/17: checkboxes follow the theme accent instead of the UA default. */
+.block-form__checklist-item input[type="checkbox"] {
+  accent-color: var(--color-accent);
 }
 
 .block-form__table {

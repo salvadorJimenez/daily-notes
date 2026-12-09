@@ -39,12 +39,13 @@
   position: relative;
 }
 
+/* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
 .context-menu__trigger {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-tertiary);
   background: none;
@@ -99,6 +100,22 @@
 }
 
 .context-menu__option--destructive {
+  /* T2 leftover (ui-ux-polish): --color-error is 3.76:1 on the light
+     surface — below AA. Tokens can't express both themes here
+     (error-strong is 6.47:1 light but only 2.26:1 on the dark surface,
+     while error is 5.29:1 dark), so mirror theme.css's dark layering:
+     strong in light, error in dark. Hover's inset background keeps AA in
+     both (5.66:1 light / 4.54:1 dark). */
+  color: var(--color-error-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .context-menu__option--destructive {
+    color: var(--color-error);
+  }
+}
+
+:root[data-theme="dark"] .context-menu__option--destructive {
   color: var(--color-error);
 }
 
@@ -114,6 +131,11 @@
 .delete-dialog {
   width: 100%;
   max-width: 420px;
+  /* T3/S6: cap the dialog so the footer buttons stay reachable on short
+     viewports instead of clipping beyond the fold. */
+  max-height: min(90vh, 720px);
+  max-height: min(90dvh, 720px);
+  overflow: auto;
   padding: 24px;
   color: var(--color-text);
   background-color: var(--color-surface);
@@ -195,6 +217,9 @@
    directly editable inline"). */
 .note-editor__title-wrap {
   margin: 0 0 24px;
+  /* T3/S6: keep the top-right title clear of the fixed .theme-toggle
+     (occupies the top-right 60px) on narrow viewports. */
+  padding-right: 64px;
 }
 
 .note-editor__title[data-inline-edit-target='display'] {

@@ -16,7 +16,7 @@ Verify with: `bundle exec rubocop`, `bin/rspec`, and a visual pass in the browse
 ## Tasks
 - [x] T1 (S2) auth screens spacing/icons/checkbox — route inline — commit "fix(auth): restore vertical rhythm..." (native review approved, lens readability)
 - [x] T2 (S3, S4, S5) P1 global layout + contrast — route worker — commit: "fix(ui): add global reset, themed base background..."
-- [ ] T3 (S6, S7) P2 structural + interaction polish — route worker — commit: pending
+- [x] T3 (S6, S7) P2 structural + interaction polish — route worker — commit: "fix(ui): structural and interaction polish..."
 - [ ] T4 (S8) P2 empty states + copy (views + css) — route inline/worker — commit: pending
 - [ ] T5 (S9) P3 scales and overflow — BLOCKED on user go-ahead — commit: pending
 
@@ -30,3 +30,4 @@ P3: 18-24 spacing/radius/font-size/button-height scales, placeholder/focus-visib
 - L2: T1 done inline: root cause `.auth-card__body` gap never reached the `<form>` child; hardcoded 24px svg overflowed 16px wrapper. Native review approved (readability).
 - L3: Live verification found extra P1: html/body/.main-panel have no background; with OS dark mode the main panel is white with white text.
 - L4: T2 done by worker, verified by parent: rubocop clean, rspec 457/0, live check body margin 0, main panel dark bg, no document overflow. Worker flagged: .flash (fixed top-center) may overlap fixed .theme-toggle on narrow viewports (T3); .context-menu__option--destructive uses error as text 3.76:1 and .checklist-item--checked uses tertiary text (T3).
+- L5: T3 done (worker CSS polish + parent fix: sidebar grids used implicit auto column so long nowrap names widened sections to 278px inside a 260px sidebar, pushing the + buttons out and defeating ellipsis; fixed with minmax(0,1fr)). Verified live (sidebar 259px, ellipsis, aligned + buttons), rubocop clean, rspec 457/0. Audit item 9 (popover clipping) NOT reproduced in sidebar/column/card menus at 1886x945; left as residual risk. Gotcha: browser reload served stale CSS digest; use a cache-busting URL before measuring.

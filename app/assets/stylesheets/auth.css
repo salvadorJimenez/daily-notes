@@ -12,22 +12,40 @@
  * file must match.
  */
 
+/* T3/S6: min-height (not height) + dvh fallback so the screen grows with a
+   taller sign-up/reset card on short viewports instead of clipping it.
+   Horizontal centering stays on justify-content; vertical centering moved
+   to the card's auto margins — they absorb the free space when the card
+   fits and collapse to 0 when it doesn't, so the card top stays reachable
+   and the page scrolls. (align-items: center would keep clipping the
+   overflowed top edge.) */
 .auth-screen {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
-  align-items: center;
   justify-content: center;
+  padding: 24px;
   background-color: var(--color-background);
 }
 
 .auth-card {
   width: 100%;
   max-width: 420px;
+  /* Auto-margin centering within the flex .auth-screen (see above):
+     centers when it fits, top-aligns + scrolls when it doesn't. */
+  margin: auto;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 12px;
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   padding: 32px;
+}
+
+/* T3/S6: tighter card padding on narrow screens. */
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 24px;
+  }
 }
 
 .auth-card__wordmark {
@@ -240,13 +258,17 @@
  *   alert   #B91C1C on #FFFFFF = 6.47:1   (was #EF4444/white 3.76:1 light)
  * Global (not scoped under .auth-screen) since the layout renders flash
  * for every page, not just the 5 auth screens.
+ *
+ * T3/S6: width leaves a 72px gutter on each side so the fixed top-center
+ * flash never slides under the fixed top-right .theme-toggle (24px offset
+ * + 36px button = 60px) on narrow viewports.
  */
 .flash {
   position: fixed;
   top: 16px;
   left: 50%;
   z-index: 20;
-  width: min(420px, calc(100% - 32px));
+  width: min(420px, calc(100% - 144px));
   margin: 0;
   padding: 12px 16px;
   border-radius: 8px;
@@ -288,7 +310,12 @@
 }
 
 .theme-toggle:hover {
-  background-color: var(--color-surface);
+  /* T3/S6: surface was invisible against surface-colored panels (sidebar);
+     inset tints on both. Color follows the app's icon-button hover
+     convention (.folder__add-note etc.) so the affordance stays >= 3:1
+     against the tint (tertiary alone is 2.24:1 on light inset). */
+  background-color: var(--color-inset);
+  color: var(--color-text);
 }
 
 .theme-toggle__icon {

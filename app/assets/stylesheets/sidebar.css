@@ -14,7 +14,7 @@
 
 .app-shell {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   /* Fixed (not min-height): the shell must NOT grow past the viewport, or
      .sidebar-section's 1fr row would size to fit its content instead of
      clipping it — breaking "overflowing content scrolls within its own
@@ -27,6 +27,10 @@
 
 .sidebar {
   display: grid;
+  /* minmax(0, 1fr): an implicit `auto` column grows to the widest nowrap
+     child (long note/board names), pushing the section and its add button
+     past the 260px sidebar edge and defeating text-overflow: ellipsis. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   min-height: 0;
   background-color: var(--color-surface);
@@ -43,6 +47,7 @@
 /* Flexible middle region: NOTAS + TABLEROS, 50/50 by default (design.md decision #4). */
 .sidebar-middle {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr 1fr;
   min-height: 0;
   overflow: hidden;
@@ -51,6 +56,7 @@
 .sidebar-section {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   min-height: 0;
   overflow-y: auto;
@@ -97,15 +103,17 @@
    when collapsed (a second in-flow grid item there would size the "auto"
    row to an inflated max-content estimate instead of the header's actual
    rendered height — see the collapse-to-header-height system spec). */
+/* T3/S7/11: >= 32px hit target; 32px also spans the 32px-tall header band
+   exactly (top 0/right 4 keep the original visual inset). */
 .sidebar-section__add {
   position: absolute;
-  top: 4px;
-  right: 8px;
+  top: 0;
+  right: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-tertiary);
   background: none;
@@ -128,6 +136,15 @@
   width: 16px;
   height: 16px;
   color: var(--color-tertiary);
+}
+
+/* T3/S6: flex the toggle spans that wrap the chevron svgs so the icon is
+   laid out, not baseline-aligned, inside the header button. `:not(.hidden)`
+   keeps the collapse controller's `.hidden` visibility swap authoritative
+   (this rule must not override it) and excludes the text spans. */
+.sidebar-section__header span:not(.sidebar-section__label):not(.hidden),
+.folder__header span:not(.folder__name):not(.hidden) {
+  display: flex;
 }
 
 .sidebar-section__label {
@@ -216,12 +233,13 @@
   opacity: 1;
 }
 
+/* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
 .folder__add-note {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-tertiary);
   background: none;
@@ -350,6 +368,10 @@
 }
 
 .sidebar-user-row__logout {
+  /* T3/S7/11: >= 32px hit target around the small text label. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   padding: 0;
   background: none;
   border: none;

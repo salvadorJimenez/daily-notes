@@ -14,6 +14,11 @@
 .task-detail-dialog {
   width: 100%;
   max-width: 480px;
+  /* T3/S6: cap the dialog so the footer buttons stay reachable on short
+     viewports instead of clipping beyond the fold. */
+  max-height: min(90vh, 720px);
+  max-height: min(90dvh, 720px);
+  overflow: auto;
   padding: 24px;
   color: var(--color-text);
   background-color: var(--color-surface);
@@ -40,6 +45,12 @@
 }
 
 .task-detail-dialog__close {
+  /* T3/S7/11: >= 32px hit target around the × glyph. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-tertiary);
   font-size: 1.25rem;

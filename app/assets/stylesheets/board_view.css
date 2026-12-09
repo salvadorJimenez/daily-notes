@@ -20,6 +20,9 @@
 
 .board-view__title {
   margin: 0 0 24px;
+  /* T3/S6: keep the top-right title clear of the fixed .theme-toggle
+     (occupies the top-right 60px) on narrow viewports. */
+  padding-right: 64px;
   color: var(--color-text);
   font-size: 2rem;
   font-weight: 700;
