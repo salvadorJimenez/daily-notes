@@ -1,5 +1,9 @@
 /*
- * Theming: 14 color tokens as CSS custom properties.
+ * Theming: 14 color tokens as CSS custom properties, plus the app's base
+ * typography token (design-brief nordic-frost-light style guide: heading
+ * and body both use Atkinson Hyperlegible — same family for both, so one
+ * token covers it; actual font files are loaded via Google Fonts <link>
+ * tags in the layout head, see app/views/layouts/application.html.erb).
  *
  * Layering (cookie always wins):
  *   1. :root                                            -> light defaults
@@ -7,12 +11,14 @@
  *   3. :root[data-theme="dark"]                          -> explicit cookie override
  *   4. :root[data-theme="light"]                         -> explicit cookie override
  *
- * See openspec/changes/initial-rails-scaffold/specs/theming/spec.md for the
+ * See openspec/specs/theming/spec.md for the
  * exact token table this file must match.
  */
 
 :root {
   color-scheme: light;
+
+  --font-family-base: 'Atkinson Hyperlegible', system-ui, sans-serif;
 
   --color-background: #F5F7FA;
   --color-surface: #FFFFFF;

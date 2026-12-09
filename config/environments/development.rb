@@ -33,6 +33,12 @@ Rails.application.configure do
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 
+  # Sign-up is closed by default (config.x.registration_open = false in
+  # config/application.rb) since the app has no invite flow yet. Open it in
+  # development only, so real sign-up can be exercised locally without
+  # touching the production default.
+  config.x.registration_open = true
+
   # Don't care if the mailer can't send.
   config.action_mailer.raise_delivery_errors = false
 

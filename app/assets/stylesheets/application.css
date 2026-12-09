@@ -9,6 +9,10 @@
  * Consider organizing styles into separate files for maintainability.
  */
 
+body {
+  font-family: var(--font-family-base);
+}
+
 /* Skip-to-content link (app/views/layouts/application.html.erb) — visually
    hidden off-screen until it receives keyboard focus, standard
    "sr-only until focus" pattern so it doesn't disturb the normal layout. */
