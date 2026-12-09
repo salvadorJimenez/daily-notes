@@ -11,6 +11,14 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = ["chevronDown", "chevronRight"]
 
+  connect() {
+    // T4/S5: the server now renders the current note's folder expanded
+    // (`collapsed` omitted server-side), so sync the chevron targets
+    // against the rendered class on every connect — after each full page
+    // visit the rendered state and the two icons always agree.
+    this.syncChevron()
+  }
+
   toggle() {
     this.element.classList.toggle("collapsed")
     this.syncChevron()

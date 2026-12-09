@@ -6,8 +6,16 @@
   `folders/_inline_form` (spec: notes-crud "Inline folder creation"). Its
   own id lets `folders_controller#create`'s turbo_stream response replace
   it with a fresh, blank, hidden copy after a successful create.
+
+  T3/S3: the row declares the inline-edit discard/submit actions itself, so
+  focusout leaving the form (click elsewhere, tab away) or Escape hides it
+  again and resets the draft, while an Enter submit (and the turbo_stream
+  replace that follows) never double-closes it — Stimulus re-binds the
+  actions on each replacement automatically. Rename rows don't declare
+  these actions and keep their current blur behavior.
 %>
-<li class="folder folder--inline-form" id="new-folder-form" data-inline-edit-target="form" hidden>
+<li class="folder folder--inline-form" id="new-folder-form" data-inline-edit-target="form" hidden
+    data-action="focusout->inline-edit#discardOnFocusout keydown->inline-edit#discardOnEscape submit->inline-edit#noteSubmitStarted turbo:submit-end->inline-edit#noteSubmitEnded">
   <%= render "folders/inline_form", url: folders_path, method: :post, value: nil,
         placeholder: "Nueva carpeta", field_name: "folder[name]" %>
 </li>

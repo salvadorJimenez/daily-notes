@@ -17,10 +17,22 @@ module SidebarNavigable
   included do
     before_action :set_sidebar_folders, if: :user_signed_in?
     before_action :set_sidebar_boards, if: :user_signed_in?
-    helper_method :sidebar_folders, :sidebar_boards
+    helper_method :sidebar_folders, :sidebar_boards, :sidebar_folder_open?
   end
 
   private
+
+  # T4/S5 — the folder of the note currently being viewed (NotesController#show
+  # sets `@note`) is the one folder the sidebar renders expanded, so clicking
+  # a note (a full page visit) never collapses its own folder. Everything else
+  # keeps the collapsed-by-default render. Only sidebar-rendering requests
+  # have a layout: the write actions that also set `@note` (create/update/
+  # destroy, and BlocksController's block partials) answer with turbo_stream
+  # fragments that never call this helper. `folder_id` is an already-loaded
+  # attribute of `@note` — no extra query, so Bullet stays quiet.
+  def sidebar_folder_open?(folder)
+    folder.id == @note&.folder_id
+  end
 
   def set_sidebar_folders
     @sidebar_folders = current_user.folders.includes(:notes).order(:position)

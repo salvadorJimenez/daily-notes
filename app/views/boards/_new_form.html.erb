@@ -6,8 +6,13 @@
   `folders/_inline_form` (spec: boards-crud "Inline board creation"). Its
   own id lets `boards_controller#create`'s turbo_stream response replace it
   with a fresh, blank, hidden copy after a successful create.
+
+  T3/S3: same inline-edit discard/submit actions as folders/_new_form —
+  see that partial's comment for the close-on-blur/Escape behavior and the
+  no-double-close submit guard.
 %>
-<li class="board board--inline-form" id="new-board-form" data-inline-edit-target="form" hidden>
+<li class="board board--inline-form" id="new-board-form" data-inline-edit-target="form" hidden
+    data-action="focusout->inline-edit#discardOnFocusout keydown->inline-edit#discardOnEscape submit->inline-edit#noteSubmitStarted turbo:submit-end->inline-edit#noteSubmitEnded">
   <%= render "folders/inline_form", url: boards_path, method: :post, value: nil,
         placeholder: "Nuevo tablero", field_name: "board[name]" %>
 </li>
