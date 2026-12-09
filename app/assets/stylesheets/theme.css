@@ -1,6 +1,6 @@
 /*
  * Theming: the 14 design-brief color tokens as CSS custom properties (the
- * exact token table in openspec/specs/theming/spec.md), plus 3 additional
+ * exact token table in openspec/specs/theming/spec.md), plus 4 additional
  * high-contrast status tokens (--color-success-strong / --color-error-strong
  * / --color-on-danger / --color-on-success) introduced for WCAG AA flash + destructive-confirm
  * text contrast (task T2, spec: ui-ux-polish S4). They are theme-invariant,
