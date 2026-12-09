@@ -19,7 +19,7 @@
 
 .inline-form__input {
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 8px;
   color: var(--color-text);
   font: inherit;
   font-size: 0.875rem;
@@ -84,7 +84,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 8px;
   color: var(--color-text);
   font-size: 0.875rem;
   text-align: left;
@@ -158,12 +158,14 @@
   margin: 12px 0 8px;
   font-size: 1.125rem;
   font-weight: 700;
+  /* T5/S9: long titles wrap instead of overflowing the 420px dialog. */
+  overflow-wrap: anywhere;
 }
 
 .delete-dialog__body {
   margin: 0 0 20px;
   color: var(--color-secondary);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .delete-dialog__error {
@@ -183,6 +185,7 @@
 }
 
 .delete-dialog__cancel {
+  min-height: 40px;
   padding: 8px 16px;
   color: var(--color-text);
   font-size: 0.875rem;
@@ -200,6 +203,7 @@
    --color-error-strong (#B91C1C) + --color-on-danger (#FFFFFF) = 6.47:1 in
    both themes (hover's 0.9 opacity blend still measures 5.58:1). */
 .delete-dialog__confirm {
+  min-height: 40px;
   padding: 8px 16px;
   color: var(--color-on-danger);
   font-size: 0.875rem;
@@ -241,6 +245,8 @@
   background: none;
   border: none;
   border-bottom: 1px solid var(--color-accent);
+  /* T5/S9: long titles wrap inside the input instead of overflowing. */
+  overflow-wrap: anywhere;
 }
 
 .note-editor__title-input:focus-visible {

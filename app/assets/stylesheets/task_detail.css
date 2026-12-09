@@ -78,12 +78,17 @@
   margin: 0 0 16px;
 }
 
+/* T5/S9: unified with auth.css's canonical `.form-field__label`
+   (design-brief §9 Field pattern) — same 0.875rem/500 size and weight so
+   form labels match across the auth screens and this modal. Each keeps
+   the color token it already used (auth: --color-text, modal:
+   --color-secondary). */
 .task-detail-form__label {
   display: block;
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   color: var(--color-secondary);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .task-detail-form__input,
@@ -126,6 +131,11 @@
 }
 
 .task-detail-dialog__delete {
+  /* T5/S9: 40px min-height matches the footer's save/cancel buttons so
+     all three action controls in the modal footer are the same height. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--color-error);
   font-size: 0.875rem;
   font-weight: 600;
@@ -142,7 +152,10 @@
   gap: 12px;
 }
 
+/* T5/S9: one consistent 40px min-height for the modal action buttons
+   (matches .delete-dialog__cancel/confirm in notes_crud.css). */
 .task-detail-dialog__cancel {
+  min-height: 40px;
   padding: 8px 16px;
   color: var(--color-secondary);
   font-size: 0.875rem;
@@ -158,6 +171,7 @@
 }
 
 .task-detail-dialog__save {
+  min-height: 40px;
   padding: 8px 16px;
   color: var(--color-on-accent);
   font-size: 0.875rem;

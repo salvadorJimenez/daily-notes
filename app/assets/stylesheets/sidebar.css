@@ -148,7 +148,7 @@
 }
 
 .sidebar-section__label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -182,7 +182,7 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   padding: 8px;
   background: none;
@@ -224,7 +224,7 @@
 .folder__actions {
   display: flex;
   flex-shrink: 0;
-  gap: 2px;
+  gap: 4px;
   opacity: 0;
 }
 
@@ -259,23 +259,25 @@
 }
 
 .folder__inline-form {
-  padding: 2px 8px;
+  padding: 4px 8px;
 }
 
 .folder__body {
   padding-left: 0;
 }
 
-/* Deeper left indent for Note rows nested under their Folder (~20px extra,
-   landing text at the same ~28px total mockup target once the row's own
-   8px baseline padding is added), scoped to `.folder__body` so Board rows —
+/* Deeper left indent for Note rows nested under their Folder (24px — the
+   nearest 4/8/12/16/24/32 scale step to the previous 20px; rounding up
+   keeps the indent clearly deeper than the baseline rows and lands the
+   nested icon at 32px, matching the folder-list empty-state hint's 32px
+   left padding), scoped to `.folder__body` so Board rows —
    which reuse `.note__row`/`.note__link` as a flat, non-nested list
    (boards/_board.html.erb) — keep the shallower baseline instead of
    picking up folder-nesting indent they don't have. Applied to the row
    wrapper (not `.note__link`'s own padding) so it shifts the leading
    `.note__icon` + text together, not just the text past the icon. */
 .folder__body .note__row {
-  margin-left: 20px;
+  margin-left: 24px;
 }
 
 .folder.collapsed .folder__body {
@@ -310,10 +312,10 @@
   display: block;
   flex: 1;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 8px 8px;
   overflow: hidden;
   color: var(--color-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -338,7 +340,7 @@
 }
 
 .note__inline-form {
-  padding: 2px 8px;
+  padding: 4px 8px;
 }
 
 .sidebar-user-row {
@@ -400,7 +402,7 @@
   justify-content: center;
   height: 100%;
   color: var(--color-secondary);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 /*
@@ -414,7 +416,7 @@
   display: block;
   padding: 4px 16px 8px 32px;
   color: var(--color-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 #folder-list:not(:has(> .folder:not(.folder--inline-form)))::after {
