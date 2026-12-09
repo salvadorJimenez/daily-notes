@@ -63,18 +63,26 @@ header that collapses/expands that section independently of the other.
 - THEN NOTAS collapses to its header row only
 - AND TABLEROS's expansion state does not change
 
-### Requirement: Sidebar middle region reflows on collapse
+### Requirement: Sidebar middle region keeps fixed slots on collapse
 
-The flexible middle region hosting NOTAS and TABLEROS MUST redistribute
-vertical space so a collapsed section frees its space for its sibling,
+The flexible middle region hosting NOTAS and TABLEROS MUST keep each section
+in its own fixed slot, so collapsing one section never moves the other,
 observable as follows:
 
 - Both expanded → each region occupies an equal (50/50) share of the
   middle region, each scrolling internally if its content overflows.
-- One collapsed → the collapsed region shrinks to just its header row; the
-  still-expanded region grows to fill the freed space (not capped at 50%
-  anymore).
-- Both collapsed → both regions shrink to header-row height only.
+- One collapsed → the collapsed region shrinks to just its header row,
+  pinned to the top of its own slot; the other section keeps its position
+  and its 50% slot (it does not grow, and a collapsed TABLEROS does not
+  move to the bottom of the sidebar).
+- Both collapsed → both regions shrink to header-row height only, each at
+  the top of its own slot, and each add button stays level with its own
+  header.
+
+(Changed by the user request "La seccion de Notas y Tableros ... quedaran
+fijas, ahora mismo cuando minimizo un tablero se va hasta abajo"; it
+replaces the earlier "collapsed section frees its space for its sibling"
+behavior.)
 
 #### Scenario: Both sections expanded split evenly
 
@@ -82,12 +90,14 @@ observable as follows:
 - WHEN the sidebar renders
 - THEN NOTAS and TABLEROS each occupy half of the middle region's height
 
-#### Scenario: One collapsed, the other expands to fill freed space
+#### Scenario: Collapsing one section does not move either header
 
 - GIVEN NOTAS and TABLEROS are both expanded
 - WHEN the user collapses NOTAS
 - THEN NOTAS shrinks to its header row only
-- AND TABLEROS grows to occupy the space NOTAS freed (more than its prior 50%)
+- AND the TABLEROS header stays at the same position as before
+- WHEN the user expands NOTAS again and collapses TABLEROS instead
+- THEN the NOTAS and TABLEROS headers are both still at their original positions
 
 #### Scenario: Both collapsed shrink to headers only
 

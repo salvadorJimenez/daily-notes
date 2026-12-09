@@ -19,6 +19,17 @@ RSpec.describe 'App shell sidebar', type: :system do
     page.evaluate_script("document.querySelector(#{selector.to_json}).getBoundingClientRect().height")
   end
 
+  def top_of(selector)
+    page.evaluate_script("document.querySelector(#{selector.to_json}).getBoundingClientRect().top")
+  end
+
+  def middle_of(selector)
+    page.evaluate_script(
+      "(() => { const r = document.querySelector(#{selector.to_json}).getBoundingClientRect(); " \
+      'return r.top + r.height / 2 })()'
+    )
+  end
+
   def toggle_section(css_class)
     find(".sidebar-section.#{css_class} .sidebar-section__header").click
   end
@@ -32,14 +43,37 @@ RSpec.describe 'App shell sidebar', type: :system do
     expect(notas_height).to be_within(2).of(tableros_height)
   end
 
-  it 'grows the still-expanded sibling past its prior 50% when the other section collapses' do
+  # S2 (odd/tasks/notes-sidebar-improvements.md): NOTAS and TABLEROS keep fixed
+  # slots. Collapsing one never moves the other (it used to fling a collapsed
+  # TABLEROS to the bottom of the sidebar).
+  it 'keeps each section header at a fixed position when the sections collapse' do
     visit root_path
-    baseline_tableros_height = height_of('.sidebar-section.tableros')
+    notas_top = top_of('.sidebar-section.notas .sidebar-section__header')
+    tableros_top = top_of('.sidebar-section.tableros .sidebar-section__header')
 
     toggle_section('notas')
-
     expect(page).to have_selector('.sidebar-section.notas.collapsed')
-    expect(height_of('.sidebar-section.tableros')).to be > baseline_tableros_height
+    expect(top_of('.sidebar-section.notas .sidebar-section__header')).to be_within(1).of(notas_top)
+    expect(top_of('.sidebar-section.tableros .sidebar-section__header')).to be_within(1).of(tableros_top)
+
+    toggle_section('notas')
+    toggle_section('tableros')
+    expect(page).to have_selector('.sidebar-section.tableros.collapsed')
+    expect(top_of('.sidebar-section.notas .sidebar-section__header')).to be_within(1).of(notas_top)
+    expect(top_of('.sidebar-section.tableros .sidebar-section__header')).to be_within(1).of(tableros_top)
+  end
+
+  it 'keeps each add button level with its own header when both sections are collapsed' do
+    visit root_path
+    toggle_section('notas')
+    toggle_section('tableros')
+
+    %w[notas tableros].each do |section|
+      header_middle = middle_of(".sidebar-section.#{section} .sidebar-section__header")
+      add_middle = middle_of(".sidebar-section.#{section} .sidebar-section__add")
+
+      expect(add_middle).to be_within(2).of(header_middle)
+    end
   end
 
   it 'shrinks both sections to header-row height only when both are collapsed' do
