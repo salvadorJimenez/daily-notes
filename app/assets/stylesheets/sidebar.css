@@ -402,3 +402,30 @@
   color: var(--color-secondary);
   font-size: 0.9375rem;
 }
+
+/*
+ * Empty states for the sidebar lists. Done in CSS (`:has()` + ::after)
+ * instead of an extra <li>: these lists also hold the hidden inline-create
+ * row and the app avoids untagged children in sortable/turbo-managed lists.
+ * "Real" rows exclude the `--inline-form` row.
+ */
+#folder-list:not(:has(> .folder:not(.folder--inline-form)))::after,
+#board-list:not(:has(> .board:not(.board--inline-form)))::after {
+  display: block;
+  padding: 4px 16px 8px 32px;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+}
+
+#folder-list:not(:has(> .folder:not(.folder--inline-form)))::after {
+  content: "Aún no hay carpetas";
+}
+
+#board-list:not(:has(> .board:not(.board--inline-form)))::after {
+  content: "Aún no hay tableros";
+}
+
+/* The skip-link target is focused programmatically; no ring on the panel. */
+.main-panel:focus {
+  outline: none;
+}

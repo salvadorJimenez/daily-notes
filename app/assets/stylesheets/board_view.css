@@ -272,3 +272,20 @@
 .column__add-form[hidden] {
   display: none;
 }
+
+/* Empty states (CSS-only: the sortable lists must keep only tagged children). */
+.column__tasks:not(:has(> *))::after {
+  content: "Sin tarjetas";
+  display: block;
+  padding: 8px 4px;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+}
+
+.board-view__columns-list:not(:has(> *))::after {
+  content: "Este tablero aún no tiene columnas";
+  display: block;
+  padding: 8px 4px;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+}

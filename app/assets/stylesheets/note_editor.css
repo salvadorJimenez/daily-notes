@@ -345,3 +345,12 @@
 .add-block__option:hover {
   background-color: var(--color-inset);
 }
+
+/* Empty note (CSS-only: the sortable list must keep only tagged children). */
+.note-editor__blocks:not(:has(> *))::after {
+  content: "Esta nota está vacía";
+  display: block;
+  padding: 8px 0;
+  color: var(--color-secondary);
+  font-size: 0.9375rem;
+}

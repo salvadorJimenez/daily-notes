@@ -55,7 +55,7 @@
     <% if user_signed_in? %>
       <div class="app-shell">
         <%= render 'shared/sidebar' %>
-        <main class="main-panel" id="main-panel"><%= yield %></main>
+        <main class="main-panel" id="main-panel" tabindex="-1"><%= yield %></main>
       </div>
       <%# Always-present empty frame the row Context Menu's "Eliminar" link
           navigates into (spec: notes-crud "Contents-aware delete
