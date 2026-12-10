@@ -360,6 +360,23 @@
   color: var(--color-text);
 }
 
+/* The note or board that is open right now (aria-current="page" is set
+   server-side by SidebarNavigable#sidebar_current?). The whole row is filled,
+   with an accent bar, so it spans the sidebar width (the link alone stops where
+   the hover actions start) and does not rely on color alone. */
+.note__row:has(> .note__link--current) {
+  background-color: var(--color-inset);
+  border-radius: 6px;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.note__link--current,
+.note__link--current:hover {
+  background-color: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 .note__actions {
   display: flex;
   flex-shrink: 0;

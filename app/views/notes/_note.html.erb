@@ -5,7 +5,10 @@
 <li id="<%= dom_id(note) %>" class="note" data-controller="inline-edit">
   <div class="note__row" data-inline-edit-target="display">
     <%= icon('file', class: 'note__icon') %>
-    <%= link_to note.title, note_path(note), class: 'note__link' %>
+    <% current = sidebar_current?(note_path(note)) %>
+    <%= link_to note.title, note_path(note),
+          class: ['note__link', ('note__link--current' if current)],
+          aria: { current: ('page' if current) } %>
     <div class="note__actions">
       <%# notes-sidebar-improvements T5/S4: when the current user opted out
           of the note delete confirmation (per-user, database-backed), the

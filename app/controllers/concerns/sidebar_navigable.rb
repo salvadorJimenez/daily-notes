@@ -17,7 +17,7 @@ module SidebarNavigable
   included do
     before_action :set_sidebar_folders, if: :user_signed_in?
     before_action :set_sidebar_boards, if: :user_signed_in?
-    helper_method :sidebar_folders, :sidebar_boards, :sidebar_folder_open?
+    helper_method :sidebar_folders, :sidebar_boards, :sidebar_folder_open?, :sidebar_current?
   end
 
   private
@@ -32,6 +32,28 @@ module SidebarNavigable
   # attribute of `@note` — no extra query, so Bullet stays quiet.
   def sidebar_folder_open?(folder)
     folder.id == @note&.folder_id
+  end
+
+  # True when `path` is the page the user is looking at, so the sidebar can
+  # highlight the open note or board. A full page render (GET) is that exact
+  # request path. A Turbo Stream write (for example renaming the open note)
+  # re-renders sidebar rows from a PATCH/POST, so there the page the user is on
+  # is the same-host Referer; a missing or foreign Referer highlights nothing.
+  def sidebar_current?(path)
+    sidebar_current_path == path
+  end
+
+  def sidebar_current_path
+    return @sidebar_current_path if defined?(@sidebar_current_path)
+
+    @sidebar_current_path = request.get? ? request.path : referer_path
+  end
+
+  def referer_path
+    uri = URI.parse(request.referer.to_s)
+    uri.path if uri.host == request.host
+  rescue URI::InvalidURIError
+    nil
   end
 
   def set_sidebar_folders
