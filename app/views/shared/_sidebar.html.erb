@@ -34,52 +34,58 @@
 
   <div class="sidebar-middle">
     <section class="sidebar-section notas" data-controller="collapse inline-edit">
-      <button type="button" class="sidebar-section__header" data-action="collapse#toggle">
-        <span data-collapse-target="chevronDown"><%= icon('chevron-down', class: 'sidebar-section__chevron') %></span>
-        <span data-collapse-target="chevronRight" class="hidden"><%= icon('chevron-right', class: 'sidebar-section__chevron') %></span>
-        <span class="sidebar-section__label">NOTAS</span>
-      </button>
+      <%# T11/S14 (notes-sidebar-improvements): the section itself is the
+          scroll container (overflow-y: auto), so the header button, the
+          NOTAS-only sort control and the add button live in ONE sticky bar
+          (`.sidebar-section__bar`, flex row, see sidebar.css) that stays
+          pinned at the top of the section's visible area while the list
+          slides under it. The bar is the section's FIRST grid child (the
+          single `auto` row of `grid-template-rows: auto 1fr`), the body the
+          second — a collapsed section therefore still shrinks to exactly
+          this bar. Buttons keep their classes/labels/aria/data attributes
+          and the `collapse`/`inline-edit`/`popover` controllers stay wired
+          on the section and the sort wrapper. %>
+      <div class="sidebar-section__bar">
+        <button type="button" class="sidebar-section__header" data-action="collapse#toggle">
+          <span data-collapse-target="chevronDown"><%= icon('chevron-down', class: 'sidebar-section__chevron') %></span>
+          <span data-collapse-target="chevronRight" class="hidden"><%= icon('chevron-right', class: 'sidebar-section__chevron') %></span>
+          <span class="sidebar-section__label">NOTAS</span>
+        </button>
       <%# spec: notes-crud "Inline folder creation" — activates the hidden
           `folders/_new_form` row below via this section's own `inline-edit`
           controller instance (no `display` target: this button stays
-          visible). Absolutely positioned (not a grid-row sibling of
-          `.sidebar-section__header`) so it does not participate in the
-          section's own `grid-template-rows: auto` sizing when collapsed —
-          keeping exactly the original 2-child grid (header, body) that the
-          collapse-to-header-height behavior depends on. %>
+          visible). %>
       <%# notes-sidebar-improvements T6/S6: NOTAS-only sort control — the
           current user's saved `notes_sort`, one button_to PATCH
           /preferences per option (PreferencesController whitelists
           `notes_sort`), then redirect back so the server-rendered
-          sidebar reorders the notes. `sidebar-section__sort` is
-          absolutely positioned like `sidebar-section__add` (see below):
-          a THIRD in-flow grid child would again inflate the collapsed
-          section's `auto` header row. `context-menu`'s `position:
-          relative` would put the wrapper back in flow, so the wrapper
-          uses only `sidebar-section__sort` (absolute, itself the panel's
-          positioning parent) while the trigger/panel reuse the
-          context-menu classes. %>
-      <div class="sidebar-section__sort" data-controller="popover">
-        <button type="button" class="context-menu__trigger" data-action="click->popover#toggle" aria-label="Ordenar notas">
-          <%= icon('arrow-up-down', class: 'context-menu__trigger-icon') %>
+          sidebar reorders the notes. `context-menu`'s `position: relative`
+          styling is not reused here (it would double-wrap the trigger);
+          the wrapper itself is an ordinary flex item of the bar and keeps
+          its `anchor-name` so the panel's CSS anchor positioning follows
+          the SORT BUTTON even while the list is scrolled (T11/S14). %>
+        <div class="sidebar-section__sort" data-controller="popover">
+          <button type="button" class="context-menu__trigger" data-action="click->popover#toggle" aria-label="Ordenar notas">
+            <%= icon('arrow-up-down', class: 'context-menu__trigger-icon') %>
+          </button>
+          <ul class="context-menu__panel" data-popover-target="panel" hidden>
+            <% SidebarHelper::NOTES_SORT_OPTIONS.each do |value, label| %>
+              <li>
+                <%= button_to preference_path, method: :patch,
+                      params: { preference: { notes_sort: value } },
+                      class: "context-menu__option#{' context-menu__option--checked' if current_user.notes_sort == value}",
+                      aria: { current: ('true' if current_user.notes_sort == value) },
+                      data: { action: 'click->popover#close' } do %>
+                  <%= label %>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+        <button type="button" class="sidebar-section__add" data-action="click->inline-edit#activate" aria-label="Nueva carpeta">
+          <%= icon('plus', class: 'sidebar-section__add-icon') %>
         </button>
-        <ul class="context-menu__panel" data-popover-target="panel" hidden>
-          <% SidebarHelper::NOTES_SORT_OPTIONS.each do |value, label| %>
-            <li>
-              <%= button_to preference_path, method: :patch,
-                    params: { preference: { notes_sort: value } },
-                    class: "context-menu__option#{' context-menu__option--checked' if current_user.notes_sort == value}",
-                    aria: { current: ('true' if current_user.notes_sort == value) },
-                    data: { action: 'click->popover#close' } do %>
-                <%= label %>
-              <% end %>
-            </li>
-          <% end %>
-        </ul>
       </div>
-      <button type="button" class="sidebar-section__add" data-action="click->inline-edit#activate" aria-label="Nueva carpeta">
-        <%= icon('plus', class: 'sidebar-section__add-icon') %>
-      </button>
       <div class="sidebar-section__body">
         <ul class="folder-list" id="folder-list">
           <%= render partial: 'folders/folder', collection: sidebar_folders, as: :folder %>
@@ -93,17 +99,22 @@
     </section>
 
     <section class="sidebar-section tableros" data-controller="collapse inline-edit">
-      <button type="button" class="sidebar-section__header" data-action="collapse#toggle">
-        <span data-collapse-target="chevronDown"><%= icon('chevron-down', class: 'sidebar-section__chevron') %></span>
-        <span data-collapse-target="chevronRight" class="hidden"><%= icon('chevron-right', class: 'sidebar-section__chevron') %></span>
-        <span class="sidebar-section__label">TABLEROS</span>
-      </button>
+      <%# T11/S14: same sticky bar as NOTAS above (no sort control here) —
+          the header and the add button stay pinned while the board list
+          scrolls. %>
+      <div class="sidebar-section__bar">
+        <button type="button" class="sidebar-section__header" data-action="collapse#toggle">
+          <span data-collapse-target="chevronDown"><%= icon('chevron-down', class: 'sidebar-section__chevron') %></span>
+          <span data-collapse-target="chevronRight" class="hidden"><%= icon('chevron-right', class: 'sidebar-section__chevron') %></span>
+          <span class="sidebar-section__label">TABLEROS</span>
+        </button>
       <%# spec: boards-crud "Inline board creation" — same pattern as NOTAS'
           "+ Nueva carpeta" above, activating the hidden `boards/_new_form`
           row via this section's own `inline-edit` controller instance. %>
-      <button type="button" class="sidebar-section__add" data-action="click->inline-edit#activate" aria-label="Nuevo tablero">
-        <%= icon('plus', class: 'sidebar-section__add-icon') %>
-      </button>
+        <button type="button" class="sidebar-section__add" data-action="click->inline-edit#activate" aria-label="Nuevo tablero">
+          <%= icon('plus', class: 'sidebar-section__add-icon') %>
+        </button>
+      </div>
       <div class="sidebar-section__body">
         <%# spec: app-shell "TABLEROS renders the real Board list" — flat
             list, no nested tree (unlike NOTAS' Folder->Note), so no
