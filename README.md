@@ -2,8 +2,8 @@
 
 A personal workspace built with Rails 8 and Hotwire: a Notion-style **notes
 editor** and Trello-style **kanban boards**, with authentication and a
-server-rendered light/dark theme. No SPA, no JSON API and no JavaScript build
-step: HTML over the wire with Turbo and Stimulus.
+server-rendered light/dark theme. No SPA, no separate frontend and no
+JavaScript build step: HTML over the wire with Turbo and Stimulus.
 
 The interface is in Spanish; code, specs and documentation are in English.
 
