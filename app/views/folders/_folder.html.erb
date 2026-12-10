@@ -1,15 +1,20 @@
 <%# Folder row (spec: app-shell "NOTAS renders the real Folder→Note tree";
     notes-crud "Rename via Context Menu", "Inline note creation inside a
-    folder"). Renders collapsed by default; notes are eager-rendered and
+    folder"). Renders collapsed by default — EXCEPT the folder holding the
+    note currently being viewed (T4/S5: `sidebar_folder_open?`, the sidebar
+    re-renders per request), which renders expanded with the matching
+    chevron state; `collapse` re-syncs the chevrons in `connect()` and
+    manual toggling still works afterwards. Notes are eager-rendered and
     only visibility-toggled by the same `collapse` controller (design.md)
     so a future CRUD/autosave action always hits live DOM, not a re-fetch.
     `inline-edit` toggles the row between its display state (`.folder__row`)
     and the rename form, reused from `folders/_inline_form`. %>
-<li id="<%= dom_id(folder) %>" class="folder collapsed" data-controller="collapse inline-edit">
+<% open = sidebar_folder_open?(folder) %>
+<li id="<%= dom_id(folder) %>" class="folder<%= ' collapsed' unless open %>" data-controller="collapse inline-edit">
   <div class="folder__row" data-inline-edit-target="display">
     <button type="button" class="folder__header" data-action="collapse#toggle">
-      <span data-collapse-target="chevronRight"><%= icon('chevron-right', class: 'folder__chevron') %></span>
-      <span data-collapse-target="chevronDown" class="hidden"><%= icon('chevron-down', class: 'folder__chevron') %></span>
+      <span data-collapse-target="chevronRight" class="<%= 'hidden' if open %>"><%= icon('chevron-right', class: 'folder__chevron') %></span>
+      <span data-collapse-target="chevronDown" class="<%= 'hidden' unless open %>"><%= icon('chevron-down', class: 'folder__chevron') %></span>
       <%= icon('folder', class: 'folder__icon') %>
       <span class="folder__name"><%= folder.name %></span>
     </button>

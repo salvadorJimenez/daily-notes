@@ -97,6 +97,42 @@ RSpec.describe 'Notes', type: :request do
     end
   end
 
+  # T4/S5 (odd/tasks/notes-sidebar-improvements.md): the server decides the
+  # sidebar's open state per request — the current note's folder renders
+  # expanded (no `collapsed` class, matching chevron state), every other
+  # folder keeps the collapsed-by-default render.
+  describe 'GET /notes/:id — sidebar keeps the current note\'s folder open (S5)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto') }
+    let!(:other_folder) { create(:folder, user: user, name: 'Personal') }
+
+    # The folder <li> nests note <li>s inside itself, so a single regex can't
+    # span the whole row; instead slice from the folder's own <li ...> up to
+    # its name — that segment always contains the header's chevron spans.
+    def folder_header(body, folder_id, name)
+      start_index = body.index("<li id=\"folder_#{folder_id}\"")
+      body[start_index...body.index(name, start_index)]
+    end
+
+    it "renders the current note's folder expanded with the matching chevron state" do
+      get note_path(note)
+
+      expect(response.body).to include(%(<li id="folder_#{folder.id}" class="folder" data-controller=))
+      open_header = folder_header(response.body, folder.id, 'Trabajo')
+      expect(open_header).to include('chevronRight" class="hidden"')
+      expect(open_header).not_to include('chevronDown" class="hidden"')
+    end
+
+    it 'renders every other folder collapsed by default' do
+      get note_path(note)
+
+      expect(response.body).to include(%(<li id="folder_#{other_folder.id}" class="folder collapsed" data-controller=))
+      closed_header = folder_header(response.body, other_folder.id, 'Personal')
+      expect(closed_header).to include('chevronDown" class="hidden"')
+      expect(closed_header).not_to include('chevronRight" class="hidden"')
+    end
+  end
+
   describe 'GET /notes/:id for another user\'s note (spec: notes-data-model "User-scoped data access")' do
     let!(:other_note) do
       other_folder = create(:folder, name: 'Ajena')

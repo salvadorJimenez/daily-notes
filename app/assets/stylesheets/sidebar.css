@@ -44,11 +44,13 @@
   font-weight: 700;
 }
 
-/* Flexible middle region: NOTAS + TABLEROS, 50/50 by default (design.md decision #4). */
+/* Flexible middle region: NOTAS + TABLEROS in two FIXED 50/50 slots. Collapsing
+   a section never moves the other one (S2, odd/tasks/notes-sidebar-improvements.md):
+   a collapsed section just shrinks to its header row at the top of its own slot. */
 .sidebar-middle {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
 }
@@ -65,23 +67,12 @@
 .sidebar-section.collapsed {
   overflow: hidden;
   grid-template-rows: auto;
+  /* Header height only, pinned to the top of its slot (the slot itself stays). */
+  align-self: start;
 }
 
 .sidebar-section.collapsed .sidebar-section__body {
   display: none;
-}
-
-/* :has() reflow: a collapsed section frees its space for its expanded sibling. */
-.sidebar-middle:has(.notas.collapsed):not(:has(.tableros.collapsed)) {
-  grid-template-rows: auto 1fr;
-}
-
-.sidebar-middle:has(.tableros.collapsed):not(:has(.notas.collapsed)) {
-  grid-template-rows: 1fr auto;
-}
-
-.sidebar-middle:has(.notas.collapsed):has(.tableros.collapsed) {
-  grid-template-rows: auto auto;
 }
 
 .sidebar-section__header {

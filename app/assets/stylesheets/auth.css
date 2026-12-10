@@ -290,11 +290,38 @@
 .flash-notice {
   background-color: var(--color-success-strong);
   color: var(--color-on-success);
+  animation: flash-dismiss 5s ease-in forwards;
 }
 
+/* Errors stay longer than notices so they can actually be read. */
 .flash-alert {
   background-color: var(--color-error-strong);
   color: var(--color-on-danger);
+  animation: flash-dismiss 8s ease-in forwards;
+}
+
+/* Flashes dismiss themselves (CSS only, no JS): fully visible for most of
+   the time, then fade and become non-interactive. `visibility: hidden` at the
+   end also removes them from the accessibility tree and from hit testing.
+   Hovering or focusing inside the stack pauses the countdown so a message
+   can be read at leisure. The stack is data-turbo-temporary, so Turbo never
+   replays a dismissed flash from its page cache. */
+@keyframes flash-dismiss {
+  0%,
+  92% {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.flash-stack:hover .flash,
+.flash-stack:focus-within .flash {
+  animation-play-state: paused;
 }
 
 /*
