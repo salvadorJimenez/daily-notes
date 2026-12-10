@@ -55,6 +55,15 @@ Rails.application.routes.draw do
   # preference record per session (the signed-in user).
   resource :preference, only: [:update]
 
+  # Sidebar search box (notes-sidebar-improvements T7/S7, decision L3 "Caja
+  # en el sidebar, busca en título y contenido"): `GET /search?q=...` is
+  # fetched into the sidebar's "search-results" Turbo Frame (its Stimulus
+  # controller sets the frame's `src` on debounced input), so a singular
+  # `resource` with only :show is the whole surface. Unauthenticated
+  # requests are redirected to sign in by ApplicationController's blanket
+  # `authenticate_user!`.
+  resource :search, only: [:show]
+
   # board-view (boards-core WU2, spec: board-view, boards-crud "Inline board
   # creation"/"Inline column creation" front-loaded here since a navigable
   # TABLEROS list needs a way to create boards). `create` for Columns is

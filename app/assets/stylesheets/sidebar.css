@@ -31,7 +31,12 @@
      child (long note/board names), pushing the section and its add button
      past the 260px sidebar edge and defeating text-overflow: ellipsis. */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
+  /* T7/S7 (notes-sidebar-improvements): a NEW `auto` row for the search
+     box between the header and the middle region (`.sidebar-search` is a
+     sibling of `.sidebar-middle`, shared/_sidebar.html.erb). The middle
+     region stays the flexible `1fr` area (min-height: 0) so NOTAS/TABLEROS
+     keep their fixed 50/50 slots (S2). */
+  grid-template-rows: auto auto 1fr auto;
   min-height: 0;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);

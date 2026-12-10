@@ -91,6 +91,121 @@ RSpec.describe Note, type: :model do
     end
   end
 
+  # notes-sidebar-improvements T7/S7: title-AND-content matching used by
+  # SearchesController (GET /search). See the scope's own comments in
+  # app/models/note.rb for the JSON-path semantics these specs pin down.
+  describe '.matching' do
+    def matches(term)
+      user.notes.matching(term).to_a
+    end
+
+    it 'matches by title, case-insensitively' do
+      note = described_class.create!(folder: folder, title: 'Reporte trimestral')
+
+      expect(matches('trimestral')).to include(note)
+      expect(matches('TRIMESTRAL')).to include(note)
+    end
+
+    it 'matches paragraph and heading string values, not just the title' do
+      note = described_class.create!(folder: folder, title: 'Bitácora')
+      note.blocks.create!(block_type: :paragraph, content: { 'text' => 'El plan secreto del proyecto' })
+      note.blocks.create!(block_type: :heading, content: { 'text' => 'Agenda de la reunión' })
+
+      expect(matches('secreto')).to include(note)
+      expect(matches('REUNIÓN')).to include(note)
+    end
+
+    it 'matches checklist item texts' do
+      note = described_class.create!(folder: folder, title: 'Pendientes')
+      note.blocks.create!(
+        block_type: :checklist,
+        content: { 'items' => [{ 'text' => 'Comprar pan integral', 'checked' => true }] }
+      )
+
+      expect(matches('pan integral')).to include(note)
+    end
+
+    it 'matches bulleted list item texts' do
+      note = described_class.create!(folder: folder, title: 'Lista suelta')
+      note.blocks.create!(block_type: :bulleted_list, content: { 'items' => ['Comprar leche'] })
+
+      expect(matches('leche')).to include(note)
+    end
+
+    it 'matches table column and cell texts' do
+      note = described_class.create!(folder: folder, title: 'Cuadro')
+      note.blocks.create!(
+        block_type: :table,
+        content: { 'columns' => %w[Tarea Estado], 'rows' => [['Hacer cafe', 'pendiente']] }
+      )
+
+      expect(matches('hacer cafe')).to include(note)
+      expect(matches('estado')).to include(note)
+    end
+
+    it 'does not match JSON keys or structure (e.g. "text", "items", "rows", "columns")' do
+      note = described_class.create!(folder: folder, title: 'X')
+      note.blocks.create!(block_type: :paragraph, content: { 'text' => 'Hola mundo' })
+      note.blocks.create!(block_type: :bulleted_list, content: { 'items' => ['algo'] })
+      note.blocks.create!(block_type: :table, content: { 'columns' => %w[A B], 'rows' => [['', '']] })
+
+      %w[text items rows columns].each do |key|
+        expect(matches(key)).to be_empty, "searching \"#{key}\" matched by JSON key"
+      end
+    end
+
+    it 'ignores checklist completion flags (booleans are not string values)' do
+      note = described_class.create!(folder: folder, title: 'X')
+      note.blocks.create!(
+        block_type: :checklist,
+        content: { 'items' => [{ 'text' => 'Solo texto', 'checked' => true }] }
+      )
+
+      expect(matches('true')).to be_empty
+      expect(matches('false')).to be_empty
+    end
+
+    it 'treats user-typed wildcards (% _ \\) literally' do
+      percent = described_class.create!(folder: folder, title: '100% definitivo')
+      described_class.create!(folder: folder, title: '100x definitivo')
+
+      underscore = described_class.create!(folder: folder, title: 'X')
+      underscore.blocks.create!(block_type: :paragraph, content: { 'text' => 'a_b literal' })
+      underscore.blocks.create!(block_type: :paragraph, content: { 'text' => 'axb' })
+
+      backslash = described_class.create!(folder: folder, title: 'X')
+      backslash.blocks.create!(block_type: :paragraph, content: { 'text' => 'ruta\\nueva' })
+
+      expect(matches('100%')).to eq([percent])
+      expect(matches('a_b')).to include(underscore)
+      expect(matches('a_b')).not_to include(*user.notes.where.not(id: underscore.id))
+      expect(matches('ta\\nue')).to eq([backslash])
+    end
+
+    it 'orders by title case-insensitively, then by id' do
+      beta = described_class.create!(folder: folder, title: 'Nota Beta')
+      alfa = described_class.create!(folder: folder, title: 'nota alfa')
+      primero = described_class.create!(folder: folder, title: 'Doble')
+      segundo = described_class.create!(folder: folder, title: 'Doble')
+
+      expect(matches('nota')).to eq([alfa, beta])
+      expect(matches('doble')).to eq([primero, segundo])
+    end
+
+    it 'is scoped by the relation it is chained on (caller scopes to current_user)' do
+      other = User.create!(
+        email: 'other-search-owner@example.com',
+        password: 'super-secret-1',
+        password_confirmation: 'super-secret-1'
+      )
+      other_folder = Folder.create!(user: other, name: 'Ajena')
+      secret = described_class.create!(folder: other_folder, title: 'Nota confidencial ajena')
+
+      expect(matches('confidencial')).to be_empty
+      expect(other.notes.matching('confidencial')).to eq([secret])
+    end
+  end
+
   describe 'cascade destroy' do
     it 'destroys its blocks when the note is destroyed' do
       note = described_class.create!(folder: folder, title: 'With blocks')

@@ -1,0 +1,128 @@
+/*
+ * Sidebar note search (notes-sidebar-improvements T7/S7, decision L3 "Caja
+ * en el sidebar, busca en título y contenido").
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as sidebar.css — no manifest edit needed.
+ */
+
+/* Search box row: a NEW sidebar grid row between the header and the
+   flexible middle region (sidebar.css swaps `auto 1fr auto` for
+   `auto auto 1fr auto`). NOTAS/TABLEROS stay in `.sidebar-middle`'s own
+   fixed 50/50 slots, so the fixed-slot behavior from S2 is unaffected. */
+.sidebar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 8px;
+  padding: 6px 10px;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.sidebar-search__icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--color-tertiary);
+}
+
+.sidebar-search__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-text);
+  font-size: 0.875rem;
+}
+
+.sidebar-search__input:focus {
+  outline: none;
+}
+
+.sidebar-search__input::placeholder {
+  color: var(--color-secondary);
+}
+
+/* Results panel: a dropdown anchored under the search box. It is a sibling
+   of `.sidebar-middle` in the markup (NOT inside it), because
+   `.sidebar-middle`'s `overflow: hidden` would clip the dropdown — see the
+   comment in shared/_sidebar.html.erb. `.sidebar` itself has no overflow
+   clipping, so a plain absolutely positioned panel is visible; z-index
+   keeps it above the positioned `.sidebar-section` rows it overlaps, and
+   the page behind stays usable. Long result lists scroll within the panel
+   (max-height + overflow-y: auto), never the page. */
+.search-results__panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 30;
+  max-height: 320px;
+  margin-top: 4px;
+  overflow-y: auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+.search-results__list,
+.search-results__list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-results__link {
+  display: block;
+  padding: 8px 12px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.search-results__link:hover,
+.search-results__link:focus-visible {
+  background-color: var(--color-inset);
+}
+
+.search-results__title {
+  display: block;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-results__folder {
+  display: block;
+  overflow: hidden;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-results__snippet {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* States rendered by searches/show.html.erb (also the short-query hint). */
+.search-results__empty,
+.search-results__hint {
+  padding: 12px;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+  text-align: center;
+}

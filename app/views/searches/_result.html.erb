@@ -1,0 +1,18 @@
+<%# One search result (notes-sidebar-improvements T7/S7): a normal link to
+    the note (full page visit, which also closes the results panel — the
+    new page re-renders the sidebar with the panel hidden). The link sits
+    inside the "search-results" Turbo Frame, so `turbo_frame: "_top"`
+    opts it OUT of frame-scoped navigation (Turbo drives links inside a
+    frame to the frame by default) and keeps it a full visit. Title, folder
+    name, and — only for content matches, computed by SearchesController —
+    a short snippet around the first matching string value. Everything is
+    plain ERB output (auto-escaped, no html_safe on user data). %>
+<li class="search-results__item">
+  <%= link_to note_path(note), class: 'search-results__link', data: { turbo_frame: '_top' } do %>
+    <span class="search-results__title"><%= note.title %></span>
+    <span class="search-results__folder"><%= note.folder.name %></span>
+    <% if (snippet = @snippets[note.id]) %>
+      <span class="search-results__snippet"><%= snippet %></span>
+    <% end %>
+  <% end %>
+</li>

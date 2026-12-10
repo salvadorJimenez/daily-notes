@@ -4,6 +4,25 @@
 <aside class="sidebar">
   <div class="sidebar-header">Daily Todo List</div>
 
+  <%# notes-sidebar-improvements T7/S7 (decision L3 "Caja en el sidebar,
+      busca en título y contenido"): debounced sidebar search. The `search`
+      Stimulus controller sets the "search-results" Turbo Frame's `src` to
+      GET /search?q=... for queries of 2+ characters (250 ms debounce) and
+      hides the panel otherwise; the frame's server response
+      (searches/show.html.erb) fills the panel. The panel is a sibling of
+      `.sidebar-middle`, NOT inside it — `.sidebar-middle` has `overflow:
+      hidden`, which would clip a dropdown anchored here (search.css). %>
+  <div class="sidebar-search" data-controller="search" data-search-url-value="<%= search_path %>">
+    <%= icon('search', class: 'sidebar-search__icon') %>
+    <input type="search" class="sidebar-search__input" placeholder="Buscar notas"
+           aria-label="Buscar notas" autocomplete="off"
+           data-search-target="input"
+           data-action="input->search#input keydown.esc->search#clear">
+    <div class="search-results__panel" data-search-target="panel" hidden>
+      <%= turbo_frame_tag 'search-results', data: { search_target: 'frame' } %>
+    </div>
+  </div>
+
   <div class="sidebar-middle">
     <section class="sidebar-section notas" data-controller="collapse inline-edit">
       <button type="button" class="sidebar-section__header" data-action="collapse#toggle">

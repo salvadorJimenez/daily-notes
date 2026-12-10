@@ -1,0 +1,16 @@
+<%# notes-sidebar-improvements T7/S7: contents of the sidebar's
+    "search-results" Turbo Frame, fetched from GET /search?q=... by the
+    `search` Stimulus controller. Requests arrive with the Turbo-Frame
+    header, so turbo-rails renders this inside its minimal frame layout
+    (the frame itself lives in app/views/shared/_sidebar.html.erb). %>
+<%= turbo_frame_tag 'search-results' do %>
+  <% if @query.length < SearchesController::MIN_QUERY_LENGTH %>
+    <p class="search-results__hint">Escribe al menos 2 caracteres</p>
+  <% elsif @notes.empty? %>
+    <p class="search-results__empty">Sin resultados</p>
+  <% else %>
+    <ul class="search-results__list">
+      <%= render partial: 'searches/result', collection: @notes, as: :note %>
+    </ul>
+  <% end %>
+<% end %>

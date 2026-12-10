@@ -34,6 +34,37 @@ class Note < ApplicationRecord
 
   validates :title, presence: true
 
+  # notes-sidebar-improvements T7/S7 (sidebar search box, GET /search):
+  # matches the term against the title OR against at least one STRING value
+  # inside any of the note's Block contents — never against JSON keys or
+  # structure (searching "text"/"items"/"rows"/"columns" must not hit every
+  # block just because those are the content's keys).
+  #
+  # `jsonb_path_query(content, 'strict $.**')` expands every node of the
+  # content (members AND array elements, recursively — verified against all
+  # five content shapes in Blocks::Content::*); `jsonb_typeof(v) = 'string'`
+  # keeps only scalar strings, so checklist "checked" booleans and container
+  # nodes are ignored. `v #>> '{}'` unwraps a scalar jsonb to its text.
+  #
+  # User-typed wildcards (% _ \) are treated literally via
+  # `sanitize_sql_like`, so "a_b" only matches a literal "a_b", not "axb".
+  # Scope is chain-scoped: callers pass `current_user.notes.matching(term)`
+  # (authorization stays in the caller — see spec/requests/searches_spec.rb).
+  scope :matching, lambda { |term|
+    pattern = "%#{ActiveRecord::Base.sanitize_sql_like(term)}%"
+
+    where(<<~SQL.squish, pattern: pattern).order(Arel.sql('LOWER(notes.title) ASC, notes.id ASC'))
+      notes.title ILIKE :pattern
+      OR EXISTS (
+        SELECT 1
+        FROM blocks b, jsonb_path_query(b.content, 'strict $.**') AS v
+        WHERE b.note_id = notes.id
+          AND jsonb_typeof(v) = 'string'
+          AND v #>> '{}' ILIKE :pattern
+      )
+    SQL
+  }
+
   before_validation :assign_user_from_folder
   before_validation :default_title
 
