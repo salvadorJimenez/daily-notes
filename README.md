@@ -26,7 +26,7 @@ changes is in `openspec/changes/archive/`. The UI design brief is
 
 ## Requirements
 
-- Ruby `3.4.9` (see `.ruby-version`)
+- Ruby `3.4.13` (see `.ruby-version`)
 - Rails `~> 8.1.3`
 - PostgreSQL running locally (development and test databases)
 

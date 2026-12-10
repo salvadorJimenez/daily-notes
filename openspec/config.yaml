@@ -2,7 +2,7 @@
 schema: spec-driven
 
 context: |
-  Rails 8.1 app (Ruby 3.4.9) delivered through SDD changes, all archived under
+  Rails 8.1 app (Ruby 3.4.13) delivered through SDD changes, all archived under
   openspec/changes/archive/ (initial-rails-scaffold, auth-views-restyle,
   notes-core, boards-core, drag-and-drop-reorder). Merged capability specs live
   in openspec/specs/.

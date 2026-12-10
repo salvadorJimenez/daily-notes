@@ -9,7 +9,7 @@ Task) behind Devise authentication. The browser is driven by Hotwire (Turbo
 
 | Layer | Technology |
 |---|---|
-| Runtime | Ruby 3.4.9, Rails 8.1.3, Puma (Thruster/Kamal for deployment) |
+| Runtime | Ruby 3.4.13, Rails 8.1.4.1, Puma (Thruster/Kamal for deployment) |
 | Database | PostgreSQL (`jsonb` for block content) |
 | Auth | Devise: database_authenticatable, registerable (closed by default), validatable, recoverable, rememberable, confirmable; `letter_opener` in development |
 | Front end | Turbo (Drive, Frames, Streams) + Stimulus, importmap, Propshaft, plain CSS files (no bundler) |
