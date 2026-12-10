@@ -352,6 +352,8 @@
 }
 
 .add-block__menu {
+  /* T13/S16: pre-JS default only — popover_controller.js positions the
+     open menu with position: fixed inline (and z-index 10). */
   position: absolute;
   z-index: 1;
   min-width: 180px;

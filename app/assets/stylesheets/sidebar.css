@@ -85,8 +85,7 @@
    FIRST grid child (the single `auto` row of `grid-template-rows: auto 1fr`)
    — pins to the top of the section's visible area while the content slides
    under it: opaque surface background, z-index above the (unpositioned) rows.
-   The NOTAS sort popover's anchor stays inside the bar, so its CSS anchor
-   positioning follows the button even when the list is scrolled. `gap: 4px`
+   `gap: 4px`
    between the sort and add buttons and the 4px right padding keep the exact
    geometry the two absolutely positioned buttons used to have (add at
    right: 4px, sort at right: 40px); min-height 32px keeps the >= 32px hit
@@ -145,30 +144,17 @@
    gap), itself an ordinary flex item of the sticky bar since T11/S14 (so it
    stays reachable while the list scrolls), >= 32px hit target via the
    reused `.context-menu__trigger` styling. NOTAS header only — TABLEROS has
-   no sort control. `position: relative` keeps this wrapper the panel's
-   positioning parent for the no-anchor fallback (same geometry as when the
-   wrapper used to be absolute), without affecting the flex layout. */
+   no sort control. T13/S16: the panel is positioned by
+   `popover_controller.js` with `position: fixed` from the trigger's rect on
+   every open (it escapes the section's `overflow-y: auto` clip and flips
+   above the trigger when it does not fit below) — the former CSS anchor
+   positioning rules were removed so the two mechanisms never fight.
+   `position: relative` remains only as the positioning parent for
+   `.context-menu__panel`'s stylesheet default (never used while open, since
+   open() always applies inline coordinates). */
 .sidebar-section__sort {
   position: relative;
   flex-shrink: 0;
-  /* CSS anchor positioning (system spec: notes_sort "renders the panel and
-     its options unclipped"): the panel must escape the section's
-     `overflow-y: auto` clipping (it is taller than the NOTAS slot, whose
-     bottom edge would cut the five options off). `position: fixed` removes
-     the panel from every overflow-clip ancestor; the anchor() functions
-     pin it to the trigger WITHOUT any JS coordinate plumbing in the
-     shared popover controller, and (T11/S14) follow the sticky-pinned bar
-     position when the list is scrolled. Browsers without anchor support
-     simply ignore this rule and keep .context-menu__panel's absolute
-     positioning (clipped in short sections — graceful degradation). */
-  anchor-name: --sidebar-notas-sort;
-}
-
-.sidebar-section__sort .context-menu__panel {
-  position: fixed;
-  position-anchor: --sidebar-notas-sort;
-  top: anchor(bottom);
-  right: anchor(right);
 }
 
 /* Saved option in the sort popover: visibly marked in addition to
