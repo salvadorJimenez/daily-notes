@@ -20,13 +20,21 @@ class SearchesController < ApplicationController
   MIN_QUERY_LENGTH = 2
   MAX_RESULTS = 20
 
+  # T7b/S7b defense in depth: the embedded macOS web view delivers arrow
+  # keys as private-use TEXT (U+F700..U+F703 live in Co). Non-text
+  # characters (Unicode classes Cc/Cf/Co/Cs/Cn) are stripped from the
+  # query before the min-length check and matching, so
+  # /search?q=Nota%201%EF%9C%81 finds "Nota 1" and a query made only of
+  # such characters behaves like a short query (hint, no DB query).
+  NON_TEXT_CHARACTERS = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}]/u
+
   # Snippet window (searches/_result): ~80 characters around the first
   # matching string value — half the window left of the match start.
   SNIPPET_WINDOW = 80
   SNIPPET_LEFT_CONTEXT = 30
 
   def show
-    @query = params[:q].to_s.strip
+    @query = sanitize_query(params[:q].to_s)
 
     if @query.length < MIN_QUERY_LENGTH
       @notes = Note.none
@@ -38,6 +46,12 @@ class SearchesController < ApplicationController
   end
 
   private
+
+  # Same classes the client strips in search_controller.js (mirrored in
+  # JavaScript as /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}]/u).
+  def sanitize_query(query)
+    query.gsub(NON_TEXT_CHARACTERS, '').strip
+  end
 
   # First matching string value per note, for the content-match snippet.
   # Snippets are only for content matches: a note matched solely by its

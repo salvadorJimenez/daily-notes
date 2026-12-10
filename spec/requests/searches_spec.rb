@@ -126,5 +126,50 @@ RSpec.describe 'Searches', type: :request do
 
       expect { fetch_search('nota') }.not_to raise_error
     end
+
+    # T7b/S7b defense in depth: the embedded macOS web view delivers arrow
+    # keys as private-use text (U+F700..U+F703); the server strips the same
+    # non-text classes the client strips before the min-length check and
+    # matching.
+    it 'strips private-use/control characters and still finds the note' do
+      create(:note, folder: folder, title: 'Nota 1')
+
+      fetch_search("Nota 1\uF701")
+
+      expect(response.body).to include('Nota 1')
+      expect(response.body).not_to include('Sin resultados')
+    end
+
+    it 'treats a query of only non-text characters as too short (hint, no DB query)' do
+      queries = []
+      subscribed = ->(_name, _start, _finish, _id, payload) { queries << payload[:sql] }
+
+      ActiveSupport::Notifications.subscribed(subscribed, 'sql.active_record') do
+        fetch_search("\uF701\uF700")
+      end
+
+      expect(response.body).to include('Escribe al menos 2 caracteres')
+      expect(queries.grep(/ILIKE/i)).to be_empty
+    end
+
+    it 'renders the results as an accessible listbox of options' do
+      fetch_search('trimestral')
+
+      expect(response.body).to include('role="listbox"')
+      expect(response.body).to include('id="search-results-list"')
+      expect(response.body).to include(%(id="search-result-#{titled.id}"))
+      expect(response.body).to include('role="option"')
+      expect(response.body).to include('aria-selected="false"')
+    end
+
+    it 'still escapes titles inside the option markup' do
+      create(:note, folder: folder, title: 'Segura <b>&</b> opción')
+
+      fetch_search('segura')
+
+      expect(response.body).to include('role="option"')
+      expect(response.body).to include('&lt;b&gt;')
+      expect(response.body).not_to include('<b>')
+    end
   end
 end

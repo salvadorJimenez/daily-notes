@@ -9,7 +9,10 @@
   <% elsif @notes.empty? %>
     <p class="search-results__empty">Sin resultados</p>
   <% else %>
-    <ul class="search-results__list">
+    <%# T7b/S7b: accessible listbox for the search combobox (the input has
+        role="combobox" + aria-controls="search-results-list"). %>
+    <ul class="search-results__list" id="search-results-list"
+        role="listbox" aria-label="Resultados de la búsqueda">
       <%= render partial: 'searches/result', collection: @notes, as: :note %>
     </ul>
   <% end %>

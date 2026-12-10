@@ -11,11 +11,16 @@
       hides the panel otherwise; the frame's server response
       (searches/show.html.erb) fills the panel. The panel is a sibling of
       `.sidebar-middle`, NOT inside it — `.sidebar-middle` has `overflow:
-      hidden`, which would clip a dropdown anchored here (search.css). %>
+      hidden`, which would clip a dropdown anchored here (search.css).
+      T7b/S7b: the input is a combobox wired to the results listbox
+      (aria-controls/aria-expanded/aria-activedescendant, maintained by
+      the controller); ArrowUp/ArrowDown/Enter are handled in JS. %>
   <div class="sidebar-search" data-controller="search" data-search-url-value="<%= search_path %>">
     <%= icon('search', class: 'sidebar-search__icon') %>
     <input type="search" class="sidebar-search__input" placeholder="Buscar notas"
            aria-label="Buscar notas" autocomplete="off"
+           role="combobox" aria-autocomplete="list"
+           aria-expanded="false" aria-controls="search-results-list"
            data-search-target="input"
            data-action="input->search#input keydown.esc->search#clear">
     <div class="search-results__panel" data-search-target="panel" hidden>

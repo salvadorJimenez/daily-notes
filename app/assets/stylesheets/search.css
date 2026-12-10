@@ -126,3 +126,20 @@
   font-size: 0.875rem;
   text-align: center;
 }
+
+/* T7b/S7b active result (keyboard selection): accent background with the
+   theme's on-accent text — #FFFFFF on #64748B (light) and #0F172A on
+   #94A3B8 (dark) both clear WCAG AA; hover/focus-visible keep their inset
+   tint for the non-active rows. Child spans opt out of --color-secondary
+   so every line inside the active row stays on-accent. */
+.search-results__link.search-result--active,
+.search-results__link.search-result--active:hover,
+.search-results__link.search-result--active:focus-visible {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.search-result--active .search-results__folder,
+.search-result--active .search-results__snippet {
+  color: var(--color-on-accent);
+}
