@@ -36,3 +36,9 @@
 
 # Local code-graph index (self-managed)
 /.codegraph/
+
+# Local AI-agent tooling (skill registry, installed skills and their lock):
+# machine-specific, contains absolute local paths, not part of the project.
+/.atl/
+/.agents/
+/skills-lock.json
