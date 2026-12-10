@@ -15,11 +15,13 @@ Verify with: `bundle exec rubocop`, `bin/rspec`, `bin/brakeman`, `bin/bundler-au
 ## Tasks
 - [x] T1 (S3) LICENSE (MIT, holder taken from the git author name) — route inline — commit: "docs: add the MIT license"
 - [x] T2 (S4) sample content in db/seeds.rb for the development account when it is empty, test-first — route inline — commit: "feat(seeds): add sample content for the empty development account"
-- [ ] T3 (S8) fresh-clone validation of the quick start with separate databases — route inline — commit: pending (no code, evidence in the Log)
-- [ ] T4 (S5) screenshots of the populated app under docs/screenshots — route inline — commit: pending
+- [x] T3 (S8) fresh-clone validation of the quick start with separate databases — route inline — commit: none (evidence in the Log, L3)
+- [x] T4 (S5) screenshots of the populated app under docs/screenshots — route inline — commit: "docs: add screenshots of the populated app"
 - [ ] T5 (S5) README rewrite — route inline — commit: pending
 - [ ] T6 (S6, S7) CONTRIBUTING.md, SECURITY.md, CI permissions — route inline — commit: pending
 
 ## Log
 - L1 (user, verbatim): "Si ayudame a hacer el portfolio readiness si quisiera que demas gente pueda usarlo si es que quiere."
 - L2: Decisions by the agent within the request: MIT license (the usual choice when the owner wants others to use a portfolio project; changeable before publishing); copyright holder "Salvador Jimenez Mendoza" (already public in the commit metadata); no GitHub owner/repo URL is invented (CI badge left out until the repository exists); screenshots and the fresh-clone test run against separate throwaway databases, never the developer's development database.
+- L3: T3 fresh-clone validation (clone of this branch in /tmp, databases dtl_clone_development and dtl_clone_test via DATABASE_URL, the developer's own databases never touched): `bin/setup --skip-server` succeeds on a clone that has no local credentials key file and seeds the dev account (2 folders, 4 notes, 10 blocks covering the 5 block types, 1 board, 4 tasks); running it again changes nothing; the server boots on another port under Ruby 3.4.13 and the sample account signs in; the full suite on the clone passes (587 examples, 0 failures) and rubocop is clean (144 files). Finding: the old README quick start (`bundle install`, `db:create`, `db:migrate`) never seeded the sample account; the README rewrite uses `bin/setup`.
+- L4: T4 screenshots taken from the clone's populated database with the app browser (window 924x574 at 2x): note-dark.png (note with breadcrumb, sidebar, search, blocks), board-light.png (kanban, light theme, zoomed to 0.72 for this shot only so the three columns fit), search-dark.png (in-place search filtering the notes tree, open note highlighted). The sample account email is dev@example.test (not personal data).
