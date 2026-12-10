@@ -13,7 +13,7 @@ Verify with: `bundle exec rubocop`, `bin/rspec`, `bin/brakeman`, `bin/bundler-au
 - S8: The documented quick start is validated end to end on a fresh clone with separate databases.
 
 ## Tasks
-- [ ] T1 (S3) LICENSE (MIT, holder taken from the git author name) — route inline — commit: pending
+- [x] T1 (S3) LICENSE (MIT, holder taken from the git author name) — route inline — commit: "docs: add the MIT license"
 - [ ] T2 (S4) sample content in db/seeds.rb for the development account when it is empty, test-first — route inline — commit: pending
 - [ ] T3 (S8) fresh-clone validation of the quick start with separate databases — route inline — commit: pending (no code, evidence in the Log)
 - [ ] T4 (S5) screenshots of the populated app under docs/screenshots — route inline — commit: pending
