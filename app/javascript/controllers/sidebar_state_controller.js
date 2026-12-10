@@ -36,8 +36,10 @@ export default class extends Controller {
     // tree — folders force-opened by the search, NOTAS scrolled to the top —
     // so persisting it would corrupt the remembered state. Skip the save:
     // the last non-filtered state is kept (the search controller removes
-    // the marker when the filter is cleared, and a note click while
-    // filtering re-renders the full tree with an empty search box).
+    // the marker when the filter is cleared). T12/S15: a note click while
+    // filtering keeps the filter (the term is persisted in sessionStorage
+    // and re-applied by the search controller on connect), so the saved
+    // pre-search state is what gets restored underneath the filter.
     if (this.element.dataset.searchActive === 'true') return
 
     const state = { scroll: {}, expandedFolders: [], collapsedSections: [] }

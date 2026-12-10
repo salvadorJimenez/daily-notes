@@ -22,6 +22,29 @@
 // nothing when there are no matches. The active state is re-applied by id
 // when a new result set keeps the note visible (race fix from T7b).
 // Clicking a match stays a normal full-page link visit.
+//
+// T12/S15: the ACTIVE term persists in sessionStorage under a per-user key
+// (`dtl.sidebar-search.v1.<user id>`, same guarded pattern as the sidebar
+// state) so it survives opening a found note: the Turbo Drive body swap
+// re-renders the full tree, and on every connect the term is put back in
+// the input and the search re-run IMMEDIATELY (no debounce) so the found
+// notes stay listed. It is removed only on an EXPLICIT clear — Escape,
+// the native clear (x) button (which fires an input event with an empty
+// value), the text going below 2 characters — and when the user signs out
+// (the sidebar logout form's submit clears it, so a later login in the
+// same tab never starts filtered). Navigation, reloads and note clicks
+// never clear it. Interplay with the T9 sidebar state: sidebar-state
+// connects FIRST (parent element before this child) and restores before
+// the filter is re-applied, so the pre-filter capture below sees the
+// restored state; sidebar-state keeps NOT saving while the filter is
+// active (data-search-active), so the remembered state stays pre-search.
+// Known limitation: between the Turbo render and the fetch response the
+// tree is briefly unfiltered (the tree cannot be hidden until the ids
+// arrive without CSS edits, which are out of scope here; the flash is one
+// round trip).
+// Open note while filtering (S5 rule, least surprising choice): the open
+// note's row shows ONLY when it matches the filter — a non-matching open
+// note stays hidden like every other non-match, and nothing breaks.
 import { Controller } from "@hotwired/stimulus"
 
 // Non-text Unicode classes: control (Cc), format (Cf), private-use (Co —
@@ -29,6 +52,11 @@ import { Controller } from "@hotwired/stimulus"
 // unassigned (Cn). Letters, digits, spaces, punctuation, accents and
 // emoji are all outside these classes and preserved.
 const NON_TEXT = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Cn}]/u
+
+// Per-user sessionStorage key prefix for the ACTIVE search term (T12/S15);
+// the sidebar <aside> carries `data-sidebar-state-user-id-value` (added for
+// the T9 sidebar state) and the user id is read from there.
+const TERM_STORAGE_PREFIX = 'dtl.sidebar-search.v1'
 
 // macOS function-key code points delivered as text input instead of
 // keydown events — they must navigate, not become input.
@@ -71,13 +99,44 @@ export default class extends Controller {
     this.filterActive = false
     this.activeId = null
     this.savedState = null
+    this.restoring = false
     this.onKeydown = (event) => this.handleKeydown(event)
     this.inputTarget.addEventListener("keydown", this.onKeydown)
+    this.bindLogoutForm()
+    this.restoreStoredTerm()
   }
 
   disconnect() {
     clearTimeout(this.debounceTimeout)
     this.inputTarget.removeEventListener("keydown", this.onKeydown)
+    if (this.logoutForm) this.logoutForm.removeEventListener("submit", this.onLogoutSubmit)
+  }
+
+  // T12/S15: signing out clears the stored term, so a later login in the
+  // same tab never starts with the previous account's filter.
+  bindLogoutForm() {
+    this.onLogoutSubmit = () => this.clearStoredTerm()
+    const button = this.sidebarElement && this.sidebarElement.querySelector(".sidebar-user-row__logout")
+    this.logoutForm = button && button.closest("form")
+    if (this.logoutForm) this.logoutForm.addEventListener("submit", this.onLogoutSubmit)
+  }
+
+  // T12/S15: after every Turbo render and on full page loads, put a
+  // persisted term back in the input and re-run the search immediately
+  // (no debounce) so the found notes stay listed after opening one. The
+  // sidebar-state controller has already restored by now (it connects
+  // first), so the pre-filter capture in applyResults sees the restored
+  // state. The just-opened note is scrolled into view only after the
+  // response applies (restoring flag in applyResults) — before that its
+  // position in the filtered tree is not known.
+  restoreStoredTerm() {
+    const term = this.readStoredTerm().trim()
+    if (term.length < this.minLengthValue) return
+
+    this.inputTarget.value = term
+    this.lastQuery = term
+    this.restoring = true
+    this.search(term)
   }
 
   input() {
@@ -106,9 +165,11 @@ export default class extends Controller {
   }
 
   // Escape clears the input and restores the full tree (spec decision
-  // L14/L27) — drop the pending debounce and invalidate in-flight fetches.
+  // L14/L27) — drop the pending debounce, invalidate in-flight fetches and
+  // clear the persisted term (T12/S15: Escape is an explicit clear).
   clear() {
     clearTimeout(this.debounceTimeout)
+    this.clearStoredTerm()
     this.inputTarget.value = ""
     this.restoreTree()
   }
@@ -129,10 +190,14 @@ export default class extends Controller {
     const query = value.trim()
 
     if (query.length < this.minLengthValue) {
+      // T12/S15: a shorter-than-2-characters text counts as cleared — the
+      // native clear (x) button and deleting the text both land here.
+      this.clearStoredTerm()
       this.restoreTree()
       return
     }
 
+    this.saveTerm(query)
     this.debounceTimeout = setTimeout(() => this.search(query), this.debounceMsValue)
   }
 
@@ -235,6 +300,18 @@ export default class extends Controller {
         this.activateLink(row.querySelector(".note__link"))
       } else {
         this.resetActive()
+      }
+    }
+
+    // T12/S15: right after a persisted restore the just-opened note (S9
+    // highlight) may sit below the fold inside the filtered tree — scroll
+    // it in once. Typing later must NOT yank the scroll around.
+    if (this.restoring) {
+      this.restoring = false
+      const current = sidebar.querySelector('a[aria-current="page"]')
+      const currentRow = current && current.closest("li.note")
+      if (current && currentRow && !currentRow.classList.contains("search-hidden")) {
+        current.scrollIntoView({ block: "nearest" })
       }
     }
   }
@@ -346,6 +423,47 @@ export default class extends Controller {
     if (link) {
       link.classList.remove("search-result--active")
       link.removeAttribute("data-search-active-link")
+    }
+  }
+
+  // T12/S15 storage: the user id comes from the sidebar <aside>'s
+  // data-sidebar-state-user-id-value. Without a sidebar ancestor (or the
+  // data value) there is no key and persistence is simply off. Every
+  // access is wrapped in try/catch so blocked storage (private mode,
+  // quota) never breaks the page — same pattern as the sidebar state.
+  get termKey() {
+    const sidebar = this.sidebarElement
+    const userId = sidebar && sidebar.dataset.sidebarStateUserIdValue
+    return userId ? `${TERM_STORAGE_PREFIX}.${userId}` : null
+  }
+
+  saveTerm(term) {
+    const key = this.termKey
+    if (!key) return
+    try {
+      sessionStorage.setItem(key, term)
+    } catch {
+      // Blocked storage must never break the page.
+    }
+  }
+
+  clearStoredTerm() {
+    const key = this.termKey
+    if (!key) return
+    try {
+      sessionStorage.removeItem(key)
+    } catch {
+      // Blocked storage must never break the page.
+    }
+  }
+
+  readStoredTerm() {
+    const key = this.termKey
+    if (!key) return ""
+    try {
+      return sessionStorage.getItem(key) || ""
+    } catch {
+      return ""
     }
   }
 }

@@ -272,7 +272,137 @@ RSpec.describe 'Note search in the sidebar', type: :system do
     expect(after_value).to eq(before_value)
   end
 
-  it 'opens the note when clicking a match and the new page shows the full tree' do
+  # T12/S15: the search term persists across note navigations until the
+  # user clears it explicitly (Escape, the native clear button, deleting
+  # the text) or signs out — opening a match, reloading or navigating must
+  # NOT reset it. The term lives in sessionStorage per user (same guarded
+  # pattern as the sidebar state key) and is re-applied after every Turbo
+  # render and full page load.
+  describe 'the search term persists across navigations' do
+    # Three notes match 'compra' so the filter has several rows to keep
+    # listed and clickable after opening one of them.
+    let!(:compra_dos) { create(:note, folder: folder_a, title: 'Compra dos') }
+    let!(:compra_tres) { create(:note, folder: folder_a, title: 'Compra tres') }
+    let!(:compra_uno) { create(:note, folder: folder_a, title: 'Compra uno') }
+
+    def stored_term_key
+      "dtl.sidebar-search.v1.#{user.id}"
+    end
+
+    def stored_term
+      page.evaluate_script("sessionStorage.getItem('#{stored_term_key}')")
+    end
+
+    it 'keeps the term, the filter and the opened note after navigating' do
+      visit root_path
+      type_query('compra')
+      expect(page).to have_selector("#note_#{compra_dos.id}:not(.search-hidden)")
+      expect(page).to have_selector("#note_#{compra_tres.id}:not(.search-hidden)")
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+
+      find('.note__link', text: 'Compra uno', exact_text: true).click
+
+      expect(page).to have_current_path(note_path(compra_uno))
+      # The term is back in the input and the filter is applied again...
+      expect(input_element.value).to eq('compra')
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+      expect(page).to have_selector("#note_#{compra_dos.id}:not(.search-hidden)")
+      expect(page).to have_selector("#note_#{compra_tres.id}:not(.search-hidden)")
+      expect(page).to have_selector("#note_#{receta.id}.search-hidden", visible: :hidden)
+      # ...the opened note keeps its S9 highlight, the other matches stay
+      # visible and clickable, and opening one keeps everything working.
+      expect(page).to have_selector('.note__link--current', text: 'Compra uno', exact_text: true)
+      find('.note__link', text: 'Compra dos', exact_text: true).click
+      expect(page).to have_current_path(note_path(compra_dos))
+      expect(input_element.value).to eq('compra')
+      expect(page).to have_selector("#note_#{compra_dos.id}:not(.search-hidden)")
+      expect(page).to have_selector('.note__link--current', text: 'Compra dos', exact_text: true)
+    end
+
+    it 'clears the stored term on Escape and navigations stay unfiltered' do
+      visit root_path
+      type_query('compra')
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+
+      input_element.send_keys(:escape)
+
+      expect(input_element.value).to eq('')
+      expect(stored_term).to be_nil
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+
+      visit note_path(plan)
+
+      expect(input_element.value).to eq('')
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+      expect(page).to have_selector('.note__link', text: 'Receta de lentejas')
+    end
+
+    it 'clears the stored term when the text goes below 2 characters' do
+      visit root_path
+      type_query('compra')
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+
+      input_element.set('c')
+
+      expect(input_element.value).to eq('c')
+      expect(stored_term).to be_nil
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+    end
+
+    it 'does not survive a sign out: signing back in starts with an empty box' do
+      visit root_path
+      type_query('compra')
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+
+      find('.sidebar-user-row__logout').click
+      expect(page).to have_content('Iniciar sesión')
+      expect(stored_term).to be_nil
+
+      # Sign back in, in the SAME tab/session.
+      visit new_user_session_path
+      fill_in 'Email', with: user.email
+      fill_in 'Contraseña', with: password
+      click_button 'Iniciar sesión'
+      expect(page).to have_content('NOTAS')
+
+      expect(input_element.value).to eq('')
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+      # No filter active: the full tree is in the DOM (folders render
+      # collapsed again on a fresh login, so check the row, not visibility).
+      expect(page).to have_selector("#note_#{receta.id}:not(.search-hidden)", visible: :hidden)
+    end
+
+    it 'stores the term under the current user id only' do
+      visit root_path
+      # sessionStorage survives across examples in this browser profile;
+      # start clean so the key list is exactly this user's key.
+      page.execute_script('sessionStorage.clear()')
+      type_query('compra')
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+
+      keys = page.evaluate_script("Object.keys(sessionStorage).filter((key) => key.startsWith('dtl.sidebar-search'))")
+      expect(keys).to eq([stored_term_key])
+      expect(stored_term).to eq('compra')
+    end
+
+    it 'keeps the term and the filter on a hard reload' do
+      visit root_path
+      type_query('compra')
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+
+      page.refresh
+
+      expect(input_element.value).to eq('compra')
+      expect(page).to have_selector("#note_#{compra_uno.id}:not(.search-hidden)")
+      expect(page).to have_selector("#note_#{compra_tres.id}:not(.search-hidden)")
+      expect(page).to have_no_selector('.note__link', text: 'Receta de lentejas')
+    end
+  end
+
+  # T10 kept the full tree + empty box after opening a match; T12/S15
+  # replaces that rule (the term persists until explicitly cleared), so
+  # this spec now asserts the persisted-filter behavior for its setup.
+  it 'keeps the term and the filter after opening a match' do
     visit root_path
     type_query('trimestral')
     expect(page).to have_selector("#note_#{plan.id}:not(.search-hidden)")
@@ -280,10 +410,9 @@ RSpec.describe 'Note search in the sidebar', type: :system do
     click_on 'Plan trimestral'
 
     expect(page).to have_current_path(note_path(plan))
-    expect(input_element.value).to eq('')
-    expect(page).to have_no_selector('.search-hidden', visible: :all)
-    expect(page).to have_selector('.note__link', text: 'Receta de lentejas')
-    expect(page).to have_selector('p.notes-search-empty[hidden]', visible: :hidden)
+    expect(input_element.value).to eq('trimestral')
+    expect(page).to have_selector("#note_#{plan.id}:not(.search-hidden)")
+    expect(page).to have_selector("#note_#{bitacora.id}.search-hidden", visible: :hidden)
   end
 
   def append_function_key(code_points)

@@ -17,6 +17,10 @@
       not in the result set inside the sidebar below; clearing the input
       restores the full tree. The old "search-results" Turbo Frame/panel
       is gone — the tree itself is the result list.
+      T12/S15: the active term is persisted in sessionStorage per user
+      (the `search` controller reads the user id from the aside's
+      data-sidebar-state-user-id-value) and is re-applied after every
+      navigation until the user clears it explicitly.
       T7b/S7b kept: text-only input (macOS function-key glyphs stripped,
       U+F700/F701 navigate) and combobox semantics — aria-controls now
       points at the tree itself ("folder-list"); aria-expanded is true
