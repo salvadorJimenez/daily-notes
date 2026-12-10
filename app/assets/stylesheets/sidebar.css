@@ -113,6 +113,42 @@
   cursor: pointer;
 }
 
+/* T6/S6 (notes-sidebar-improvements): NOTAS-only sort button — sits to
+   the LEFT of the absolutely positioned `sidebar-section__add` (32px wide
+   + 4px gap), also absolute so a third in-flow grid child can't inflate
+   the collapsed section's `auto` header row, and >= 32px hit target via
+   the reused `.context-menu__trigger` styling. NOTAS header only —
+   TABLEROS has no sort control. */
+.sidebar-section__sort {
+  position: absolute;
+  top: 0;
+  right: 40px;
+  /* CSS anchor positioning (system spec: notes_sort "renders the panel and
+     its options unclipped"): the panel must escape the section's
+     `overflow-y: auto` clipping (it is taller than the NOTAS slot, whose
+     bottom edge would cut the five options off). `position: fixed` removes
+     the panel from every overflow-clip ancestor; the anchor() functions
+     pin it to the trigger WITHOUT any JS coordinate plumbing in the
+     shared popover controller. Browsers without anchor support simply
+     ignore this rule and keep .context-menu__panel's absolute positioning
+     (clipped in short sections — graceful degradation). */
+  anchor-name: --sidebar-notas-sort;
+}
+
+.sidebar-section__sort .context-menu__panel {
+  position: fixed;
+  position-anchor: --sidebar-notas-sort;
+  top: anchor(bottom);
+  right: anchor(right);
+}
+
+/* Saved option in the sort popover: visibly marked in addition to
+   aria-current="true" (markup in shared/_sidebar.html.erb). */
+.context-menu__option--checked {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
 .sidebar-section__add:hover {
   color: var(--color-text);
   background-color: var(--color-inset);

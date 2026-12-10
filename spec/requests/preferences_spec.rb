@@ -14,7 +14,52 @@ RSpec.describe 'Preferences', type: :request do
 
   before { post user_session_path, params: { user: { email: user.email, password: password } } }
 
-  describe 'PATCH /preference (only skip_note_delete_confirmation is writable)' do
+  # notes-sidebar-improvements T6/S6: the same endpoint now also whitelists
+  # `notes_sort` (the sidebar's note sort order). Only that column joins the
+  # whitelist — every other attribute stays ignored, and an INVALID value
+  # must not be persisted (validation keeps it out; the controller answers
+  # with the plain redirect back, no 500).
+  describe 'PATCH /preference — notes_sort (T6/S6)' do
+    it 'sets notes_sort for the current user' do
+      expect do
+        patch preference_path, params: { preference: { notes_sort: 'name_asc' } }
+      end.to change { user.reload.notes_sort }.from('created_asc').to('name_asc')
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    it 'accepts each documented sort value' do
+      %w[created_asc created_desc name_asc name_desc updated_desc].each do |value|
+        patch preference_path, params: { preference: { notes_sort: value } }
+
+        expect(user.reload.notes_sort).to eq(value)
+      end
+    end
+
+    it 'rejects an invalid value without changing the preference (no 500)' do
+      expect do
+        patch preference_path, params: { preference: { notes_sort: 'newest' } }
+      end.not_to(change { user.reload.notes_sort })
+
+      expect(response).not_to have_http_status(:internal_server_error)
+      expect(response).to be_redirect
+    end
+
+    it 'never touches another user\'s notes_sort (writes only current_user)' do
+      other_user = create(:user, :confirmed)
+
+      patch preference_path, params: { preference: { notes_sort: 'name_desc' } }
+
+      expect(other_user.reload.notes_sort).to eq('created_asc')
+      expect(user.reload.notes_sort).to eq('name_desc')
+    end
+  end
+
+  # T6/S6: `notes_sort` joined the whitelist, so the old
+  # "only skip_note_delete_confirmation is writable" description is stale;
+  # the inner assertions (skip_note_delete_confirmation writes, other
+  # attributes still ignored) still hold unchanged.
+  describe 'PATCH /preference (only whitelisted preference columns are writable)' do
     it 'sets skip_note_delete_confirmation for the current user' do
       expect do
         patch preference_path, params: { preference: { skip_note_delete_confirmation: '1' } }

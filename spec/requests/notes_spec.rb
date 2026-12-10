@@ -443,4 +443,69 @@ RSpec.describe 'Notes', type: :request do
       expect(response.body).to include(confirm_delete_folder_path(folder))
     end
   end
+
+  # notes-sidebar-improvements T6/S6: the sidebar renders each folder's
+  # notes in the CURRENT user's saved `notes_sort` order (in memory on the
+  # preloaded notes — Bullet raises on a per-folder N+1). Fixed
+  # timestamps/positions make every value's order distinct (see
+  # spec/helpers/sidebar_helper_spec.rb for the same fixture rationale).
+  describe 'GET / — notes render in the saved sort order (T6/S6)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:notes) do
+      [
+        create(:note, folder: folder, title: 'Zarza').tap do |n|
+          n.assign_attributes(created_at: 3.days.ago, updated_at: 5.days.ago, position: 5)
+          n.save!(validate: false)
+        end,
+        create(:note, folder: folder, title: 'Ángel').tap do |n|
+          n.assign_attributes(created_at: 1.day.ago, updated_at: 6.days.ago, position: 0)
+          n.save!(validate: false)
+        end,
+        create(:note, folder: folder, title: 'café').tap do |n|
+          n.assign_attributes(created_at: 2.days.ago, updated_at: 4.days.ago, position: 9)
+          n.save!(validate: false)
+        end
+      ]
+    end
+
+    expected_orders = {
+      'created_asc' => %w[Ángel Zarza café],
+      'created_desc' => %w[Ángel café Zarza],
+      'name_asc' => %w[Ángel café Zarza],
+      'name_desc' => %w[Zarza café Ángel],
+      'updated_desc' => %w[café Zarza Ángel]
+    }.freeze
+
+    it 'renders each of the five saved orders inside the folder' do
+      expected_orders.each do |value, titles|
+        patch preference_path, params: { preference: { notes_sort: value } }
+        get root_path
+
+        rendered = titles.map { |t| response.body.index(t) }
+        expect(rendered).to eq(rendered.sort), "with #{value}: expected #{titles}"
+      end
+    end
+
+    it 'does not N+1 query notes across folders when sorting (Bullet raises)' do
+      other_folder = create(:folder, user: user, name: 'Personal')
+      create(:note, folder: other_folder, title: 'Otra')
+
+      patch preference_path, params: { preference: { notes_sort: 'name_desc' } }
+
+      expect { get root_path }.not_to raise_error
+    end
+
+    it 'leaves other users\' notes and preferences untouched' do
+      other_user = create(:user, :confirmed)
+      other_folder = create(:folder, user: other_user, name: 'Ajena')
+      create(:note, folder: other_folder, title: 'Secreto')
+
+      patch preference_path, params: { preference: { notes_sort: 'name_asc' } }
+      get root_path
+
+      expect(response.body).not_to include('Secreto')
+      expect(other_user.reload.notes_sort).to eq('created_asc')
+      expect(other_folder.notes.order(:id).map(&:title)).to eq(['Secreto'])
+    end
+  end
 end

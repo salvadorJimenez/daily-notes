@@ -19,6 +19,36 @@
           section's own `grid-template-rows: auto` sizing when collapsed —
           keeping exactly the original 2-child grid (header, body) that the
           collapse-to-header-height behavior depends on. %>
+      <%# notes-sidebar-improvements T6/S6: NOTAS-only sort control — the
+          current user's saved `notes_sort`, one button_to PATCH
+          /preferences per option (PreferencesController whitelists
+          `notes_sort`), then redirect back so the server-rendered
+          sidebar reorders the notes. `sidebar-section__sort` is
+          absolutely positioned like `sidebar-section__add` (see below):
+          a THIRD in-flow grid child would again inflate the collapsed
+          section's `auto` header row. `context-menu`'s `position:
+          relative` would put the wrapper back in flow, so the wrapper
+          uses only `sidebar-section__sort` (absolute, itself the panel's
+          positioning parent) while the trigger/panel reuse the
+          context-menu classes. %>
+      <div class="sidebar-section__sort" data-controller="popover">
+        <button type="button" class="context-menu__trigger" data-action="click->popover#toggle" aria-label="Ordenar notas">
+          <%= icon('arrow-up-down', class: 'context-menu__trigger-icon') %>
+        </button>
+        <ul class="context-menu__panel" data-popover-target="panel" hidden>
+          <% SidebarHelper::NOTES_SORT_OPTIONS.each do |value, label| %>
+            <li>
+              <%= button_to preference_path, method: :patch,
+                    params: { preference: { notes_sort: value } },
+                    class: "context-menu__option#{' context-menu__option--checked' if current_user.notes_sort == value}",
+                    aria: { current: ('true' if current_user.notes_sort == value) },
+                    data: { action: 'click->popover#close' } do %>
+                <%= label %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </div>
       <button type="button" class="sidebar-section__add" data-action="click->inline-edit#activate" aria-label="Nueva carpeta">
         <%= icon('plus', class: 'sidebar-section__add-icon') %>
       </button>
