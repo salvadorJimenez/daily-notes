@@ -165,19 +165,36 @@ RSpec.describe 'Notes', type: :request do
       expect(folder.notes.last.title).to eq('Sin título')
     end
 
-    it 'updates #main-panel with the note editor and appends the note row, without a full navigation' do
+    # S17 (notes-sidebar-improvements): the new note must become the OPEN note.
+    # The sidebar highlight is derived from the URL, so creation redirects to
+    # the note instead of streaming the editor into #main-panel (which left the
+    # URL on the previous note: the old row stayed highlighted and the new one
+    # never was).
+    it 'redirects to the new note so the URL, the editor and the sidebar all point at it' do
       post folder_notes_path(folder)
 
-      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
-      expect(response.body).to include('action="update"')
-      expect(response.body).to include('target="main-panel"')
-      expect(response.body).to include('action="append"')
-      expect(response.body).to include("target=\"folder-#{folder.id}-notes\"")
-      expect(response.body).to include('Sin título')
+      new_note = folder.notes.order(:id).last
+      expect(response).to redirect_to(note_path(new_note))
+    end
+
+    it 'shows the new note as the open one in the sidebar and keeps its folder open' do
+      other = create(:note, folder: folder, title: 'Anterior')
+      get note_path(other)
+
+      post folder_notes_path(folder)
+      follow_redirect!
+
+      new_note = folder.notes.order(:id).last
+      new_link = response.body[/<a [^>]*href="#{Regexp.escape(note_path(new_note))}"[^>]*>/]
+      old_link = response.body[/<a [^>]*href="#{Regexp.escape(note_path(other))}"[^>]*>/]
+      expect(new_link).to include('aria-current="page"')
+      expect(old_link).not_to include('aria-current')
+      expect(response.body).to include("id=\"#{ActionView::RecordIdentifier.dom_id(folder)}\" class=\"folder\"")
     end
 
     it 'renders the inline-edit-controlled row and title markup (regression: Stimulus identifier typo)' do
       post folder_notes_path(folder)
+      follow_redirect!
 
       expect(response.body).to include('data-controller="inline-edit"')
     end

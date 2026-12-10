@@ -62,14 +62,11 @@ RSpec.describe 'Notes CRUD (inline create/rename, delete confirmation)', type: :
 
       expect(page).to have_selector('.note-editor__title', text: 'Sin título')
 
-      # The folder row itself is appended-into (not re-rendered) by the
-      # turbo_stream response, so its collapsed/expanded client-side state
-      # is untouched — expand it explicitly to assert the new note row
-      # exists in the sidebar (spec: notes-crud only requires the Note to
-      # exist inside the folder and the editor to open, both already
-      # asserted above; this is an additional sidebar-consistency check).
-      find('.folder__header', text: 'Trabajo').click
-      expect(page).to have_selector('.note__link', text: 'Sin título')
+      # S17 (notes-sidebar-improvements): creation redirects to the new note, so
+      # the URL points at it and the sidebar renders its folder open with the new
+      # row marked as the open one (no manual expand needed).
+      expect(page).to have_current_path(%r{\A/notes/\d+\z})
+      expect(page).to have_selector('.folder:not(.collapsed) .note__link--current', text: 'Sin título')
     end
   end
 

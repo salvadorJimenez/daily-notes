@@ -34,15 +34,19 @@ class NotesController < ApplicationController
 
   # spec: notes-crud "Inline note creation inside a folder" — a blank
   # "Sin título" note is created directly (no inline text-input step, unlike
-  # folder creation) and opened straight in the Note Editor via a
-  # turbo_stream update of `#main-panel`, without a full page navigation.
+  # folder creation) and opened straight in the Note Editor.
+  #
+  # S17 (notes-sidebar-improvements): the creation redirects to the note
+  # instead of streaming the editor into `#main-panel`. The sidebar derives its
+  # "open note" highlight (and the open note's folder) from the URL, and a
+  # stream left the URL on the previous note: the old row stayed highlighted and
+  # the new one never was. Following the redirect renders the note's own page, so
+  # the URL, the editor, the highlight and the folder state agree (and the
+  # sidebar-state controller keeps the scroll and the expanded folders).
   def create
     @note = @folder.notes.create!(title: nil)
 
-    render turbo_stream: [
-      turbo_stream.append("folder-#{@folder.id}-notes", partial: 'notes/note', locals: { note: @note }),
-      turbo_stream.update('main-panel', partial: 'notes/editor', locals: { note: @note })
-    ]
+    redirect_to note_path(@note), status: :see_other
   end
 
   # spec: notes-crud "Renaming a note via context menu" AND note-editor
