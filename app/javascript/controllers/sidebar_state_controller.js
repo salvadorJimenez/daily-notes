@@ -32,6 +32,14 @@ export default class extends Controller {
   }
 
   save() {
+    // T10/S12: while the search filter is active the DOM shows the FILTERED
+    // tree — folders force-opened by the search, NOTAS scrolled to the top —
+    // so persisting it would corrupt the remembered state. Skip the save:
+    // the last non-filtered state is kept (the search controller removes
+    // the marker when the filter is cleared, and a note click while
+    // filtering re-renders the full tree with an empty search box).
+    if (this.element.dataset.searchActive === 'true') return
+
     const state = { scroll: {}, expandedFolders: [], collapsedSections: [] }
 
     for (const name of SECTION_NAMES) {

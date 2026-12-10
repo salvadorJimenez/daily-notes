@@ -1,6 +1,7 @@
 /*
- * Sidebar note search (notes-sidebar-improvements T7/S7, decision L3 "Caja
- * en el sidebar, busca en título y contenido").
+ * Sidebar note search (notes-sidebar-improvements T10/S12 — the search box
+ * now filters the NOTAS tree IN PLACE; the T7 dropdown panel styles were
+ * removed with the "search-results" Turbo Frame).
  *
  * Existing --color-* tokens only (theme.css) — no new tokens introduced.
  * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
@@ -49,97 +50,31 @@
   color: var(--color-secondary);
 }
 
-/* Results panel: a dropdown anchored under the search box. It is a sibling
-   of `.sidebar-middle` in the markup (NOT inside it), because
-   `.sidebar-middle`'s `overflow: hidden` would clip the dropdown — see the
-   comment in shared/_sidebar.html.erb. `.sidebar` itself has no overflow
-   clipping, so a plain absolutely positioned panel is visible; z-index
-   keeps it above the positioned `.sidebar-section` rows it overlaps, and
-   the page behind stays usable. Long result lists scroll within the panel
-   (max-height + overflow-y: auto), never the page. */
-.search-results__panel {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  z-index: 30;
-  max-height: 320px;
-  margin-top: 4px;
-  overflow-y: auto;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+/* T10/S12: in-place filtering hides rows with this class instead of the
+   `hidden` attribute — the row CSS (.note__row, .folder__body, ...)
+   sets `display` itself, so an explicit display: none class is required. */
+.search-hidden {
+  display: none;
 }
 
-.search-results__list,
-.search-results__list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.search-results__link {
-  display: block;
-  padding: 8px 12px;
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.search-results__link:hover,
-.search-results__link:focus-visible {
-  background-color: var(--color-inset);
-}
-
-.search-results__title {
-  display: block;
-  overflow: hidden;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.search-results__folder {
-  display: block;
-  overflow: hidden;
+/* T10/S12: empty state inside the NOTAS section body (after the folder
+   list), unhidden by the search controller only while a filter is active
+   and nothing matches. */
+.notes-search-empty {
+  padding: 4px 16px 8px 32px;
   color: var(--color-secondary);
   font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.search-results__snippet {
-  display: block;
-  margin-top: 2px;
-  color: var(--color-secondary);
-  font-size: 0.75rem;
-  line-height: 1.4;
-  white-space: normal;
-}
-
-/* States rendered by searches/show.html.erb (also the short-query hint). */
-.search-results__empty,
-.search-results__hint {
-  padding: 12px;
-  color: var(--color-secondary);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-/* T7b/S7b active result (keyboard selection): accent background with the
+/* T10/S12 (adapted from the T7b dropdown active option): the
+   keyboard-active note link in the tree. Accent background with the
    theme's on-accent text — #FFFFFF on #64748B (light) and #0F172A on
-   #94A3B8 (dark) both clear WCAG AA; hover/focus-visible keep their inset
-   tint for the non-active rows. Child spans opt out of --color-secondary
-   so every line inside the active row stays on-accent. */
-.search-results__link.search-result--active,
-.search-results__link.search-result--active:hover,
-.search-results__link.search-result--active:focus-visible {
+   #94A3B8 (dark) both clear WCAG AA. Two classes so it also wins over
+   `.note__link--current` (S9) and over `.note__link:hover` when the row
+   is hovered while active. */
+.note__link.search-result--active,
+.note__link.search-result--active:hover,
+.note__link.search-result--active:focus-visible {
   background-color: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.search-result--active .search-results__folder,
-.search-result--active .search-results__snippet {
   color: var(--color-on-accent);
 }

@@ -10,29 +10,26 @@
       visible area. %>
   <div class="sidebar-header">Daily Todo List</div>
 
-  <%# notes-sidebar-improvements T7/S7 (decision L3 "Caja en el sidebar,
-      busca en título y contenido"): debounced sidebar search. The `search`
-      Stimulus controller sets the "search-results" Turbo Frame's `src` to
-      GET /search?q=... for queries of 2+ characters (250 ms debounce) and
-      hides the panel otherwise; the frame's server response
-      (searches/show.html.erb) fills the panel. The panel is a sibling of
-      `.sidebar-middle`, NOT inside it — `.sidebar-middle` has `overflow:
-      hidden`, which would clip a dropdown anchored here (search.css).
-      T7b/S7b: the input is a combobox wired to the results listbox
-      (aria-controls/aria-expanded/aria-activedescendant, maintained by
-      the controller); ArrowUp/ArrowDown/Enter are handled in JS. %>
+  <%# notes-sidebar-improvements T10/S12 (replaces the T7 dropdown): the
+      search box filters the NOTAS tree IN PLACE. The `search` Stimulus
+      controller fetches GET /search?q=... (JSON note ids) for queries of
+      2+ characters (250 ms debounce) and hides every note row and folder
+      not in the result set inside the sidebar below; clearing the input
+      restores the full tree. The old "search-results" Turbo Frame/panel
+      is gone — the tree itself is the result list.
+      T7b/S7b kept: text-only input (macOS function-key glyphs stripped,
+      U+F700/F701 navigate) and combobox semantics — aria-controls now
+      points at the tree itself ("folder-list"); aria-expanded is true
+      only while a filter is applied. %>
   <div class="sidebar-search" data-controller="search" data-search-url-value="<%= search_path %>">
     <%= icon('search', class: 'sidebar-search__icon') %>
     <input type="search" class="sidebar-search__input" placeholder="Buscar notas"
            aria-label="Buscar notas" autocomplete="off"
            autocorrect="off" autocapitalize="off" spellcheck="false"
            role="combobox" aria-autocomplete="list"
-           aria-expanded="false" aria-controls="search-results-list"
+           aria-expanded="false" aria-controls="folder-list"
            data-search-target="input"
            data-action="input->search#input keydown.esc->search#clear">
-    <div class="search-results__panel" data-search-target="panel" hidden>
-      <%= turbo_frame_tag 'search-results', data: { search_target: 'frame' } %>
-    </div>
   </div>
 
   <div class="sidebar-middle">
@@ -88,6 +85,10 @@
           <%= render partial: 'folders/folder', collection: sidebar_folders, as: :folder %>
           <%= render 'folders/new_form' %>
         </ul>
+        <%# notes-sidebar-improvements T10/S12: empty state of the in-place
+            filter — the `search` controller unhides it only while a filter
+            is active and NOTHING matches. %>
+        <p class="notes-search-empty" hidden>Sin resultados</p>
       </div>
     </section>
 

@@ -56,12 +56,12 @@ Rails.application.routes.draw do
   resource :preference, only: [:update]
 
   # Sidebar search box (notes-sidebar-improvements T7/S7, decision L3 "Caja
-  # en el sidebar, busca en título y contenido"): `GET /search?q=...` is
-  # fetched into the sidebar's "search-results" Turbo Frame (its Stimulus
-  # controller sets the frame's `src` on debounced input), so a singular
-  # `resource` with only :show is the whole surface. Unauthenticated
-  # requests are redirected to sign in by ApplicationController's blanket
-  # `authenticate_user!`.
+  # en el sidebar, busca en título y contenido"): `GET /search?q=...` answers
+  # JSON with the ids of the matching notes; the sidebar's Stimulus search
+  # controller fetches it on debounced input and filters the NOTAS tree in
+  # place (T10/S12, no dropdown), so a singular `resource` with only :show is
+  # the whole surface. Unauthenticated requests are rejected by
+  # ApplicationController's blanket `authenticate_user!`.
   resource :search, only: [:show]
 
   # board-view (boards-core WU2, spec: board-view, boards-crud "Inline board

@@ -2,20 +2,23 @@
 
 require 'rails_helper'
 
-# notes-sidebar-improvements T7/S7: the sidebar search box (search Stimulus
-# controller + "search-results" Turbo Frame). Real browser driver: the
-# debounced src update, the frame fetch and the result navigation are all
-# real DOM/JS interactions.
+# notes-sidebar-improvements T10/S12: the search box now filters the NOTAS
+# tree IN PLACE — no dropdown. The `search` Stimulus controller fetches
+# GET /search?q=... (JSON) for queries of 2+ characters and hides every note
+# row/folder not in the returned id set; clearing (Escape, native clear
+# button, deleting the text) restores the full tree. Real browser driver:
+# the debounced fetch and the DOM visibility changes are all JS/CSS.
 RSpec.describe 'Note search in the sidebar', type: :system do
   let(:password) { 'correct-horse-1' }
   let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
-  let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
-  let!(:titled) { create(:note, folder: folder, title: 'Plan trimestral') }
-  let!(:by_content) { create(:note, folder: folder, title: 'Bitácora') }
-  let!(:unrelated) { create(:note, folder: folder, title: 'Receta de lentejas') }
-  let!(:content_block) do
-    create(:block, note: by_content, content: { 'text' => 'La clave es el sesamo tostado' })
-  end
+  let!(:folder_a) { create(:folder, user: user, name: 'Trabajo') }
+  let!(:folder_b) { create(:folder, user: user, name: 'Personal') }
+  let!(:plan) { create(:note, folder: folder_a, title: 'Plan trimestral') }
+  let!(:bitacora) { create(:note, folder: folder_a, title: 'Bitácora') }
+  let!(:receta) { create(:note, folder: folder_a, title: 'Receta de lentejas') }
+  let!(:personal_note) { create(:note, folder: folder_b, title: 'Lista del mercado') }
+  let!(:content_block) { create(:block, note: bitacora, content: { 'text' => 'La clave es el sesamo tostado' }) }
+  let!(:board) { create(:board, user: user, name: 'Tablero general') }
 
   before do
     driven_by(:selenium_chrome_headless)
@@ -26,154 +29,268 @@ RSpec.describe 'Note search in the sidebar', type: :system do
     find('.sidebar-search__input').set(query)
   end
 
-  it 'shows matching results (title and content) with folder names' do
-    visit root_path
-    type_query('trimestral')
-
-    expect(page).to have_selector('.search-results__panel', visible: true)
-    within('.search-results__panel') do
-      expect(page).to have_selector('.search-results__title', text: 'Plan trimestral')
-      expect(page).to have_selector('.search-results__folder', text: 'Trabajo')
-      expect(page).to have_no_selector('.search-results__snippet')
-      expect(page).to have_no_selector('.search-results__title', text: 'Receta de lentejas')
-    end
-
-    type_query('sesamo')
-    within('.search-results__panel') do
-      expect(page).to have_selector('.search-results__title', text: 'Bitácora')
-      expect(page).to have_selector('.search-results__snippet', text: 'sesamo')
-    end
+  def input_element
+    find('.sidebar-search__input')
   end
 
-  it 'ignores queries shorter than 2 characters (no results)' do
-    visit root_path
-    type_query('t')
+  describe 'the sidebar search input' do
+    # The embedded macOS web view shows its autocorrect/capitalization bubble
+    # over the search; a search box must not be "corrected" (T7b, kept).
+    # Text-only attributes are asserted via CSS attribute selectors (the
+    # literal markup); Chrome reflects `autocorrect` as a boolean property,
+    # so an attribute READ would return "false" instead of "off".
+    it 'keeps the text-only combobox attributes wired to the tree' do
+      visit root_path
 
-    expect(page).to have_no_selector('.search-results__item')
-  end
-
-  it 'opens the note when clicking a result and the panel is gone on the new page' do
-    visit root_path
-    type_query('trimestral')
-
-    click_on 'Plan trimestral'
-
-    expect(page).to have_current_path(note_path(titled))
-    expect(page).to have_no_selector('.search-results__panel', visible: true)
-  end
-
-  it 'clears the input and the results on Escape' do
-    visit root_path
-    type_query('trimestral')
-    expect(page).to have_selector('.search-results__panel', visible: true)
-
-    find('.sidebar-search__input').send_keys(:escape)
-
-    expect(find('.sidebar-search__input').value).to eq('')
-    expect(page).to have_no_selector('.search-results__item')
-  end
-
-  # T7b/S7b: keyboard selection of results (the embedded macOS web view
-  # delivers arrow keys as private-use text, so both real keys and those
-  # code points must navigate). Two notes share the query 'compra' and
-  # sort 'Compra dos' < 'Compra uno' (LOWER(title) ASC, id ASC).
-  describe 'keyboard selection of results' do
-    let!(:first) { create(:note, folder: folder, title: 'Compra dos') }
-    let!(:second) { create(:note, folder: folder, title: 'Compra uno') }
-
-    def input_element
-      find('.sidebar-search__input')
-    end
-
-    def active_result(note)
-      page.find("#search-result-#{note.id}")
-    end
-
-    def append_function_key(code_points)
-      # The embedded macOS web view delivers arrows as TEXT (U+F700..U+F703
-      # inside the input value), so the simulation appends them through the
-      # input event instead of send_keys. Ruby's String#inspect emits
-      # "\uF701"-style escapes, which are also valid JavaScript escapes.
-      page.execute_script(
-        "const input = document.querySelector('.sidebar-search__input');" \
-        "input.value = input.value + #{code_points.inspect};" \
-        "input.dispatchEvent(new Event('input', { bubbles: true }))"
+      expect(page).to have_selector(
+        '.sidebar-search__input[autocorrect="off"][autocapitalize="off"]' \
+        '[spellcheck="false"][autocomplete="off"]'
       )
+
+      input = input_element
+      expect(input[:role]).to eq('combobox')
+      expect(input[:'aria-autocomplete']).to eq('list')
+      # aria-controls now points at the NOTAS tree (no results listbox anymore)
+      expect(input[:'aria-controls']).to eq('folder-list')
+      expect(input[:'aria-expanded']).to eq('false')
+    end
+  end
+
+  describe 'in-place filtering' do
+    it 'shows only matching notes: non-matching notes and folders without matches are hidden' do
+      visit root_path
+      type_query('trimestral')
+
+      expect(page).to have_selector("#note_#{plan.id}:not(.search-hidden)")
+      # Folder with a match is opened by the filter (and not hidden)...
+      expect(page).to have_selector("#folder_#{folder_a.id}:not(.collapsed)")
+      expect(page).to have_no_selector("#folder_#{folder_a.id}.search-hidden", visible: :all)
+      # ...non-matching notes and the folder left without visible notes hide.
+      expect(page).to have_selector("#note_#{receta.id}.search-hidden", visible: :hidden)
+      expect(page).to have_selector("#folder_#{folder_b.id}.search-hidden", visible: :hidden)
+      # "Sin resultados" is only for a filter with NO matches.
+      expect(page).to have_selector('p.notes-search-empty[hidden]', visible: :hidden)
+      # TABLEROS is never filtered.
+      expect(page).to have_selector('.sidebar-section.tableros .note__link', text: 'Tablero general')
+
+      type_query('sesamo')
+      expect(page).to have_selector("#note_#{bitacora.id}:not(.search-hidden)")
+      expect(page).to have_selector("#note_#{plan.id}.search-hidden", visible: :hidden)
     end
 
-    it 'activates results with the arrow keys and opens the active one with Enter' do
+    it 'opens folders with matches and restores their previous collapsed state on Escape' do
+      visit root_path
+      find('.folder__header', text: 'Personal').click
+      expect(page).to have_selector("#folder_#{folder_b.id}:not(.collapsed)")
+
+      type_query('trimestral')
+      expect(page).to have_selector("#note_#{plan.id}:not(.search-hidden)")
+      # Trabajo was collapsed before the filter and is opened by it...
+      expect(page).to have_selector("#folder_#{folder_a.id}:not(.collapsed)")
+
+      input_element.send_keys(:escape)
+
+      expect(input_element.value).to eq('')
+      # Full tree restored: no row hidden, Trabajo collapsed again, the
+      # manually opened Personal still open, empty-state line hidden.
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+      expect(page).to have_selector("#folder_#{folder_a.id}.collapsed")
+      expect(page).to have_selector("#folder_#{folder_b.id}:not(.collapsed)")
+      expect(page).to have_selector('p.notes-search-empty[hidden]', visible: :hidden)
+    end
+
+    it 'expands a collapsed NOTAS section during the filter and restores it' do
+      visit root_path
+      find('.sidebar-section.notas .sidebar-section__header').click
+      expect(page).to have_selector('.sidebar-section.notas.collapsed')
+
+      type_query('trimestral')
+      expect(page).to have_selector('.sidebar-section.notas:not(.collapsed)')
+      expect(page).to have_selector("#note_#{plan.id}:not(.search-hidden)")
+
+      input_element.send_keys(:escape)
+
+      expect(page).to have_selector('.sidebar-section.notas.collapsed')
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+    end
+
+    it 'shows "Sin resultados" only while a filter with no matches is active' do
+      visit root_path
+      expect(page).to have_selector('p.notes-search-empty[hidden]', visible: :hidden)
+
+      type_query('inexistentisimo')
+
+      expect(page).to have_selector('.notes-search-empty', text: 'Sin resultados')
+      expect(page).to have_selector('li.note.search-hidden', count: 4, visible: :hidden)
+      expect(page).to have_selector('li.folder.search-hidden', count: 2, visible: :hidden)
+
+      input_element.send_keys(:escape)
+
+      expect(page).to have_selector('p.notes-search-empty[hidden]', visible: :hidden)
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+    end
+
+    it 'ignores queries shorter than 2 characters (no filtering)' do
+      visit root_path
+      type_query('t')
+
+      expect(page).to have_no_selector('.search-hidden', visible: :all)
+      expect(page).to have_selector('p.notes-search-empty[hidden]', visible: :hidden)
+    end
+  end
+
+  # T7b/S7b semantics kept, now over the tree: ArrowUp/ArrowDown move the
+  # active highlight through the VISIBLE matching note links (wrapping),
+  # Enter opens the active one — or the first when nothing is active.
+  # Two notes share the query 'compra' and sort 'Compra dos' < 'Compra uno'
+  # (LOWER(title) ASC, id ASC).
+  describe 'keyboard navigation over the visible matches' do
+    let!(:compra_dos) { create(:note, folder: folder_a, title: 'Compra dos') }
+    let!(:compra_uno) { create(:note, folder: folder_a, title: 'Compra uno') }
+
+    def active_link(note)
+      page.find("#note-link-#{note.id}")
+    end
+
+    it 'activates matches with the arrow keys and opens the active one with Enter' do
       visit root_path
       type_query('compra')
-      expect(page).to have_selector('[role="option"]', count: 2)
+      expect(page).to have_selector("#note_#{compra_dos.id}:not(.search-hidden)")
 
       input_element.send_keys(:arrow_down)
-      expect(input_element[:'aria-activedescendant']).to eq("search-result-#{first.id}")
-      expect(active_result(first)[:'aria-selected']).to eq('true')
-      expect(active_result(first)[:class]).to include('search-result--active')
-      expect(input_element[:'aria-expanded']).to eq('true')
+      expect(input_element[:'aria-activedescendant']).to eq("note-link-#{compra_dos.id}")
+      expect(active_link(compra_dos)[:class]).to include('search-result--active')
+      expect(active_link(compra_dos)[:'data-search-active-link']).to eq('true')
 
       input_element.send_keys(:arrow_down)
-      expect(active_result(second)[:'aria-selected']).to eq('true')
-      expect(active_result(first)[:'aria-selected']).to eq('false')
+      expect(active_link(compra_uno)[:'data-search-active-link']).to eq('true')
+      expect(active_link(compra_dos)[:'data-search-active-link']).to be_nil
 
       input_element.send_keys(:arrow_up)
-      expect(active_result(first)[:'aria-selected']).to eq('true')
+      expect(active_link(compra_dos)[:'data-search-active-link']).to eq('true')
 
       input_element.send_keys(:enter)
-      expect(page).to have_current_path(note_path(first))
+      expect(page).to have_current_path(note_path(compra_dos))
     end
 
-    # A debounced refetch can land while the user is already navigating (typing
-    # "compra" fires several queries). When it returns the same notes, Turbo
-    # still swaps in fresh option elements: the selection must survive it.
-    it 'keeps the active result when an equivalent result set is reloaded' do
+    it 'opens the first match with Enter when nothing is active' do
       visit root_path
       type_query('compra')
-      expect(page).to have_selector('[role="option"]', count: 2)
-
-      input_element.send_keys(:arrow_down, :arrow_down)
-      expect(active_result(second)[:'aria-selected']).to eq('true')
-
-      page.execute_script(
-        "window.staleOption = document.getElementById('search-result-#{second.id}');" \
-        "document.querySelector('turbo-frame#search-results').src = '/search?q=COMPRA'"
-      )
-      Timeout.timeout(5) { sleep 0.05 until page.evaluate_script('!window.staleOption.isConnected') }
-      sleep 0.3 # Turbo fires frame-load ~50 ms after swapping the frame contents
-
-      expect(active_result(second)[:'aria-selected']).to eq('true')
-      expect(active_result(second)[:class]).to include('search-result--active')
-      expect(active_result(first)[:'aria-selected']).to eq('false')
-      expect(input_element[:'aria-activedescendant']).to eq("search-result-#{second.id}")
+      expect(page).to have_selector("#note_#{compra_dos.id}:not(.search-hidden)")
 
       input_element.send_keys(:enter)
-      expect(page).to have_current_path(note_path(second))
+
+      expect(page).to have_current_path(note_path(compra_dos))
     end
 
-    it 'opens the first result with Enter when nothing is active' do
+    it 'does nothing with Enter when there are no matches' do
       visit root_path
-      type_query('compra')
-      expect(page).to have_selector('[role="option"]', count: 2)
+      type_query('inexistentisimo')
+      expect(page).to have_selector('.notes-search-empty', text: 'Sin resultados')
 
       input_element.send_keys(:enter)
 
-      expect(page).to have_current_path(note_path(first))
+      expect(page).to have_current_path(root_path)
     end
 
     it 'strips macOS function-key characters from the query and navigates with them' do
       visit root_path
       type_query('compra')
-      expect(page).to have_selector('[role="option"]', count: 2)
+      expect(page).to have_selector("#note_#{compra_dos.id}:not(.search-hidden)")
+
+      # The embedded macOS web view delivers arrows as TEXT (U+F700..U+F703
+      # inside the input value), so the simulation appends them through the
+      # input event instead of send_keys. Ruby's String#inspect emits
+      # "\uF701"-style escapes, which are also valid JavaScript escapes.
+      append_function_key("\uF701")
+      expect(input_element.value).to eq('compra')
+      expect(active_link(compra_dos)[:'data-search-active-link']).to eq('true')
 
       append_function_key("\uF701")
+      expect(active_link(compra_uno)[:'data-search-active-link']).to eq('true')
 
-      expect(input_element.value).to eq('compra')
-      expect(active_result(first)[:'aria-selected']).to eq('true')
-      expect(input_element[:'aria-activedescendant']).to eq("search-result-#{first.id}")
-
+      # U+F700 acts as ArrowUp (wrapping back), U+F702/F703 are dropped.
       append_function_key("\uF700\uF702\uF703")
-
       expect(input_element.value).to eq('compra')
+      expect(active_link(compra_dos)[:'data-search-active-link']).to eq('true')
     end
+  end
+
+  # A slower, older response must never overwrite a newer one. Made
+  # deterministic by replacing window.fetch with a manual queue so both
+  # responses are resolved in a chosen order (older LAST).
+  it 'a stale slower response does not overwrite a newer one' do
+    visit root_path
+    page.execute_script(<<~JS)
+      window.__pendingFetches = [];
+      window.fetch = (url, options) => new Promise((resolve, reject) => {
+        window.__pendingFetches.push({ url: String(url), resolve, reject });
+      });
+    JS
+
+    input_element.set('trimestral')
+    Timeout.timeout(10) { sleep 0.05 until page.evaluate_script('window.__pendingFetches.length >= 1') }
+    input_element.set('cora')
+    Timeout.timeout(10) { sleep 0.05 until page.evaluate_script('window.__pendingFetches.length >= 2') }
+
+    # Resolve the NEWER request first, then the stale one.
+    page.execute_script(<<~JS, bitacora.id, plan.id)
+      window.__pendingFetches[1].resolve(new Response(
+        JSON.stringify({ note_ids: [arguments[0]], short: false }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      window.__pendingFetches[0].resolve(new Response(
+        JSON.stringify({ note_ids: [arguments[1]], short: false }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    JS
+
+    # The filter reflects the NEWER response ('cora' -> Bitácora only)...
+    expect(page).to have_selector("#note_#{bitacora.id}:not(.search-hidden)")
+    expect(page).to have_selector("#note_#{plan.id}.search-hidden", visible: :hidden)
+    # ...and the stale 'trimestral' response never flipped it.
+    expect(page).to have_selector("#note_#{bitacora.id}:not(.search-hidden)")
+  end
+
+  # T10/S12 + T9 interplay: while data-search-active is set the sidebar
+  # state must NOT be saved — the filtered view's scrollTop and the folders
+  # force-opened by the search must not become the remembered state.
+  it 'keeps the sessionStorage sidebar state unchanged while filtering' do
+    visit root_path
+    find('.folder__header', text: 'Personal').click
+    # Persist the manual expansion exactly as a navigation would.
+    page.execute_script("document.dispatchEvent(new Event('turbo:before-visit'))")
+    before_value = page.evaluate_script("sessionStorage.getItem('dtl.sidebar.v1.#{user.id}')")
+    expect(JSON.parse(before_value)['expandedFolders']).to eq(["folder_#{folder_b.id}"])
+
+    type_query('trimestral')
+    # Filter applied: the marker is set and Trabajo is force-opened.
+    expect(page).to have_selector('.sidebar[data-search-active="true"]')
+    expect(page).to have_selector("#folder_#{folder_a.id}:not(.collapsed)")
+
+    page.execute_script("document.dispatchEvent(new Event('turbo:before-visit'))")
+    after_value = page.evaluate_script("sessionStorage.getItem('dtl.sidebar.v1.#{user.id}')")
+
+    expect(after_value).to eq(before_value)
+  end
+
+  it 'opens the note when clicking a match and the new page shows the full tree' do
+    visit root_path
+    type_query('trimestral')
+    expect(page).to have_selector("#note_#{plan.id}:not(.search-hidden)")
+
+    click_on 'Plan trimestral'
+
+    expect(page).to have_current_path(note_path(plan))
+    expect(input_element.value).to eq('')
+    expect(page).to have_no_selector('.search-hidden', visible: :all)
+    expect(page).to have_selector('.note__link', text: 'Receta de lentejas')
+    expect(page).to have_selector('p.notes-search-empty[hidden]', visible: :hidden)
+  end
+
+  def append_function_key(code_points)
+    page.execute_script(
+      "const input = document.querySelector('.sidebar-search__input');" \
+      "input.value = input.value + #{code_points.inspect};" \
+      "input.dispatchEvent(new Event('input', { bubbles: true }))"
+    )
   end
 end

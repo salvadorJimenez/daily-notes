@@ -146,7 +146,12 @@ once when two concurrent inserts compute the same next position.
 `SidebarNavigable` preloads the user's folders (with notes) and boards once per
 request so the persistent sidebar (`shared/_sidebar`) renders without N+1
 queries. Opening a note is a normal page visit; the sidebar is re-rendered
-server-side each time (the current note's folder is rendered open).
+server-side each time (the current note's folder is rendered open). The
+sidebar search box is an in-place filter, not a dropdown: `GET /search?q=`
+answers JSON `{"note_ids": [...], "short": true|false}` (title OR block
+string values, scoped to the current user) and the `search` Stimulus
+controller hides every note/folder row not in the id set, restoring the full
+tree when the query is cleared.
 
 ### Delete confirmation
 

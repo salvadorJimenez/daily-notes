@@ -2,41 +2,27 @@
 
 require 'rails_helper'
 
-# notes-sidebar-improvements T7/S7: GET /search backs the sidebar search box
-# (Turbo Frame "search-results"). Server-side, scoped to current_user.notes,
-# matching title AND block string values (see Note.matching and
+# notes-sidebar-improvements T10/S12: GET /search answers JSON
+# `{"note_ids": [...], "short": true|false}` and the client filters the
+# NOTAS tree in place from those ids (the dropdown Turbo Frame from T7 was
+# removed). Matching itself stays server-side, scoped to current_user.notes,
+# title AND block string values (see Note.matching and
 # spec/models/note_spec.rb for the matching matrix).
 RSpec.describe 'Searches', type: :request do
   let(:password) { 'correct-horse-1' }
   let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
 
-  # Fetch as the sidebar's Turbo Frame does (Turbo-Frame header) so the
-  # minimal layout renders and the assertions see only the frame contents.
+  # The client's search controller fetches with `Accept: application/json`.
   def fetch_search(query)
-    get search_path, params: { q: query }, headers: { 'Turbo-Frame' => 'search-results' }
+    get search_path, params: { q: query }, headers: { 'Accept' => 'application/json' }
   end
 
   describe 'login required' do
-    it 'redirects unauthenticated requests to the sign-in form' do
-      get search_path, params: { q: 'nota' }
+    it 'answers the standard Devise 401 to signed-out JSON requests (no special handling)' do
+      fetch_search('nota')
 
-      expect(response).to redirect_to(new_user_session_path)
-    end
-  end
-
-  # The embedded macOS web view shows its autocorrect/capitalization bubble
-  # ("Not x") over the search results; a search box must not be "corrected".
-  describe 'the sidebar search input' do
-    it 'opts out of autocorrect, auto-capitalization and spellchecking' do
-      post user_session_path, params: { user: { email: user.email, password: password } }
-      get root_path
-
-      input = response.body[/<input[^>]*sidebar-search__input[^>]*>/m]
-      expect(input).to be_present
-      expect(input).to include('autocorrect="off"')
-      expect(input).to include('autocapitalize="off"')
-      expect(input).to include('spellcheck="false"')
-      expect(input).to include('autocomplete="off"')
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.body).not_to include('note_ids')
     end
   end
 
@@ -44,6 +30,7 @@ RSpec.describe 'Searches', type: :request do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
     let!(:titled) { create(:note, folder: folder, title: 'Reporte trimestral') }
     let!(:by_content) { create(:note, folder: folder, title: 'Bitácora') }
+    let!(:unrelated) { create(:note, folder: folder, title: 'Receta de lentejas') }
 
     before do
       post user_session_path, params: { user: { email: user.email, password: password } }
@@ -52,7 +39,15 @@ RSpec.describe 'Searches', type: :request do
       )
     end
 
-    it 'renders the frame with a hint and runs no search query for fewer than 2 characters' do
+    it 'answers JSON with the matching note ids' do
+      fetch_search('trimestral')
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('application/json')
+      expect(response.parsed_body).to eq('note_ids' => [titled.id], 'short' => false)
+    end
+
+    it 'answers {"note_ids": [], "short": true} and runs no search query for fewer than 2 characters' do
       queries = []
       subscribed = ->(_name, _start, _finish, _id, payload) { queries << payload[:sql] }
 
@@ -60,38 +55,26 @@ RSpec.describe 'Searches', type: :request do
         fetch_search(' t ')
       end
 
-      expect(response.body).to include('Escribe al menos 2 caracteres')
-      expect(response.body).to include('turbo-frame id="search-results"')
+      expect(response.parsed_body).to eq('note_ids' => [], 'short' => true)
       expect(queries.grep(/ILIKE/i)).to be_empty
     end
 
-    it 'strips the query before searching' do
-      fetch_search('  trimestral  ')
-
-      expect(response.body).to include('Reporte trimestral')
-    end
-
-    it 'matches by title and shows the folder name (no snippet for title-only matches)' do
+    it 'matches by title' do
       fetch_search('trimestral')
 
-      expect(response.body).to include('Reporte trimestral')
-      expect(response.body).to include('Trabajo')
-      expect(response.body).not_to include('search-results__snippet')
+      expect(response.parsed_body['note_ids']).to contain_exactly(titled.id)
     end
 
-    it 'matches by block content and shows a snippet around the match' do
+    it 'matches by block string content' do
       fetch_search('sesamo')
 
-      expect(response.body).to include('Bitácora')
-      expect(response.body).to include('search-results__snippet')
-      expect(response.body).to include('sesamo')
+      expect(response.parsed_body['note_ids']).to contain_exactly(by_content.id)
     end
 
-    it 'renders "Sin resultados" when nothing matches' do
-      fetch_search('inexistentisimo')
+    it 'strips surrounding whitespace before matching' do
+      fetch_search('  trimestral  ')
 
-      expect(response.body).to include('Sin resultados')
-      expect(response.body).not_to include('search-results__link')
+      expect(response.parsed_body['note_ids']).to contain_exactly(titled.id)
     end
 
     it 'never lists another user\'s notes' do
@@ -101,40 +84,20 @@ RSpec.describe 'Searches', type: :request do
         password_confirmation: 'super-secret-1'
       )
       other_folder = create(:folder, user: other, name: 'Ajena')
-      create(:note, folder: other_folder, title: 'Nota confidencial ajena')
+      other_note = create(:note, folder: other_folder, title: 'Nota confidencial ajena')
 
       fetch_search('confidencial')
 
-      expect(response.body).to include('Sin resultados')
-      expect(response.body).not_to include('Nota confidencial ajena')
+      expect(response.parsed_body['note_ids']).to eq([])
+      expect(response.parsed_body['note_ids']).not_to include(other_note.id)
     end
 
-    it 'caps results at 20' do
-      25.times { |n| create(:note, folder: folder, title: "Masiva nota #{n}") }
+    it 'caps results at the 200-note safety cap' do
+      201.times { |n| create(:note, folder: folder, title: "Masiva nota #{n}") }
 
       fetch_search('masiva')
 
-      expect(response.body.scan('search-results__link').count).to eq(20)
-    end
-
-    it 'escapes HTML in titles and snippets' do
-      create(:note, folder: folder, title: 'Seguro <b>&</b> nota')
-      fetch_search('seguro')
-
-      expect(response.body).to include('&lt;b&gt;')
-      expect(response.body).not_to include('<b>')
-      expect(response.body).not_to include('<script')
-    end
-
-    it 'escapes HTML inside content snippets' do
-      by_content.blocks.create!(
-        block_type: :paragraph, content: { 'text' => 'Cuadro <img src=x> roto' }
-      )
-      fetch_search('cuadro')
-
-      expect(response.body).to include('search-results__snippet')
-      expect(response.body).to include('&lt;img')
-      expect(response.body).not_to include('<img')
+      expect(response.parsed_body['note_ids'].length).to eq(200)
     end
 
     it 'does not N+1 queries across matched notes (Bullet raises on regression)' do
@@ -143,20 +106,20 @@ RSpec.describe 'Searches', type: :request do
       expect { fetch_search('nota') }.not_to raise_error
     end
 
-    # T7b/S7b defense in depth: the embedded macOS web view delivers arrow
-    # keys as private-use text (U+F700..U+F703); the server strips the same
-    # non-text classes the client strips before the min-length check and
-    # matching.
+    # T7b/S7b defense in depth (kept): the embedded macOS web view delivers
+    # arrow keys as private-use text (U+F700..U+F703); the server strips the
+    # same non-text classes the client strips before the min-length check
+    # and matching.
     it 'strips private-use/control characters and still finds the note' do
       create(:note, folder: folder, title: 'Nota 1')
 
       fetch_search("Nota 1\uF701")
 
-      expect(response.body).to include('Nota 1')
-      expect(response.body).not_to include('Sin resultados')
+      nota1 = folder.notes.find_by(title: 'Nota 1')
+      expect(response.parsed_body['note_ids']).to contain_exactly(nota1.id)
     end
 
-    it 'treats a query of only non-text characters as too short (hint, no DB query)' do
+    it 'treats a query of only non-text characters as too short (short:true, no DB query)' do
       queries = []
       subscribed = ->(_name, _start, _finish, _id, payload) { queries << payload[:sql] }
 
@@ -164,28 +127,8 @@ RSpec.describe 'Searches', type: :request do
         fetch_search("\uF701\uF700")
       end
 
-      expect(response.body).to include('Escribe al menos 2 caracteres')
+      expect(response.parsed_body).to eq('note_ids' => [], 'short' => true)
       expect(queries.grep(/ILIKE/i)).to be_empty
-    end
-
-    it 'renders the results as an accessible listbox of options' do
-      fetch_search('trimestral')
-
-      expect(response.body).to include('role="listbox"')
-      expect(response.body).to include('id="search-results-list"')
-      expect(response.body).to include(%(id="search-result-#{titled.id}"))
-      expect(response.body).to include('role="option"')
-      expect(response.body).to include('aria-selected="false"')
-    end
-
-    it 'still escapes titles inside the option markup' do
-      create(:note, folder: folder, title: 'Segura <b>&</b> opción')
-
-      fetch_search('segura')
-
-      expect(response.body).to include('role="option"')
-      expect(response.body).to include('&lt;b&gt;')
-      expect(response.body).not_to include('<b>')
     end
   end
 end
