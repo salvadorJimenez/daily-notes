@@ -132,3 +132,40 @@ form[aria-busy="true"] input[type="submit"] {
     opacity: 1;
   }
 }
+
+/*
+ * Slim, translucent scrollbars (user request: the default one looked too thick
+ * and too prominent). WebKit/Blink: an 8px hit area whose visible thumb is 4px
+ * (the 2px transparent border is clipped away with background-clip), colored from
+ * the text token at low opacity so it follows the light/dark theme, a bit
+ * stronger on hover. The track is transparent.
+ */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--color-text) 22%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-text) 40%, transparent);
+}
+
+/* Firefox has no ::-webkit-scrollbar; Chrome would ignore the rules above if
+   these standard properties were set unconditionally. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-text) 25%, transparent) transparent;
+  }
+}
