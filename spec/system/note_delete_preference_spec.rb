@@ -54,8 +54,8 @@ RSpec.describe 'Note delete preference ("No volver a preguntar")', type: :system
     expect(Note.exists?(note2.id)).to be(false)
 
     # 3. Re-enable from the menu — the dialog asks again. The PATCH
-    # redirects back and the sidebar re-renders server-side (folders
-    # collapsed again), so re-expand before the next menu interaction.
+    # redirects back and the sidebar re-renders server-side; the sidebar
+    # remembers expanded folders (T9), so expand only if it is collapsed.
     row = find('.note', text: 'Nota tres')
     open_note_menu(row)
     menu_option(row, 'Pedir confirmación al eliminar').click
@@ -64,12 +64,14 @@ RSpec.describe 'Note delete preference ("No volver a preguntar")', type: :system
     # is a deterministic wait for the new server-rendered state (asserting
     # the flag before the swap races the in-flight PATCH).
     expect(page).to have_no_selector("form[action='#{preference_path}']")
-    # A fresh server render collapses every folder — wait for that state
-    # before interacting (Turbo may briefly show a cached expanded page).
-    expect(page).to have_selector('.folder.collapsed', text: 'Trabajo')
     expect(user.reload.skip_note_delete_confirmation).to be(false)
 
-    find('.folder__header', text: 'Trabajo').click
+    # Atomic expand-if-collapsed (a Turbo swap between find and an attribute
+    # read would leave a stale element).
+    page.execute_script(
+      "const folder = [...document.querySelectorAll('.folder')].find((el) => el.textContent.includes('Trabajo'));" \
+      "if (folder && folder.classList.contains('collapsed')) folder.querySelector('.folder__header').click()"
+    )
     expect(page).to have_selector('.note', text: 'Nota tres')
     row = find('.note', text: 'Nota tres')
     open_note_menu(row)

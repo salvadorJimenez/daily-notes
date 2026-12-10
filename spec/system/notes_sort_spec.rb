@@ -26,8 +26,18 @@ RSpec.describe 'Notes sort in the sidebar', type: :system do
     expect(page).to have_selector('.sidebar-section.notas .context-menu__panel', visible: true)
   end
 
+  # The sidebar remembers expanded folders across reloads (T9), so only expand
+  # the folder when it is still collapsed. Done in one atomic browser step: a
+  # Turbo swap between a `find` and an attribute read leaves a stale element.
+  def expand_trabajo_folder
+    page.execute_script(
+      "const folder = [...document.querySelectorAll('.folder')].find((el) => el.textContent.includes('Trabajo'));" \
+      "if (folder && folder.classList.contains('collapsed')) folder.querySelector('.folder__header').click()"
+    )
+  end
+
   def note_titles
-    find('.folder__header', text: 'Trabajo').click
+    expand_trabajo_folder
     all('.folder__body .note__link').map(&:text)
   end
 

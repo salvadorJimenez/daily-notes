@@ -1,7 +1,13 @@
 <%# Persistent App Shell sidebar (design.md "Sidebar grid CSS" + design-brief
     §5 Screen 1). Mounted once from the layout for every signed-in page —
     see app/views/layouts/application.html.erb. %>
-<aside class="sidebar">
+<aside class="sidebar" data-controller="sidebar-state" data-sidebar-state-user-id-value="<%= current_user.id %>">
+  <%# T9/S11 (notes-sidebar-improvements): sidebar-state persists the
+      NOTAS/TABLEROS scroll, the manually expanded folders and the collapsed
+      sections in sessionStorage (keyed per user id) and restores them on
+      every connect, so a Turbo Drive note click no longer resets the
+      sidebar; it also keeps the open note's row inside its section's
+      visible area. %>
   <div class="sidebar-header">Daily Todo List</div>
 
   <%# notes-sidebar-improvements T7/S7 (decision L3 "Caja en el sidebar,
