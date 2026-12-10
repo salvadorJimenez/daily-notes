@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main ]
 
+# Least privilege: the jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   scan_ruby:
     runs-on: ubuntu-latest
