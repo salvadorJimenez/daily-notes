@@ -46,7 +46,8 @@ module SidebarNavigable
   def sidebar_current_path
     return @sidebar_current_path if defined?(@sidebar_current_path)
 
-    @sidebar_current_path = request.get? ? request.path : referer_path
+    # HEAD is routed like GET but `request.get?` is false for it (Brakeman VerbConfusion).
+    @sidebar_current_path = request.get? || request.head? ? request.path : referer_path
   end
 
   def referer_path
