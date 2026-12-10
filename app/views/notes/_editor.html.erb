@@ -11,6 +11,11 @@
     failed reorder (mirrors `dialog_controller.js`'s error-banner pattern).
     Note title inline-editing: `notes/_title` (task 5.11). %>
 <article class="note-editor note-editor--<%= note.font_family %>">
+  <%# S13: which folder this note lives in, for context only (not a link). %>
+  <nav class="note-editor__breadcrumb" aria-label="Carpeta de la nota">
+    <%= icon('folder', class: 'note-editor__breadcrumb-icon') %>
+    <span class="note-editor__breadcrumb-name"><%= note.folder.name %></span>
+  </nav>
   <%= render 'notes/title', note: note %>
   <div data-controller="sortable" data-sortable-url-value="<%= reorder_note_blocks_path(note) %>">
     <div class="note-editor__blocks" id="note-editor-blocks" data-sortable-target="list">

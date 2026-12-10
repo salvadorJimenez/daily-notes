@@ -19,6 +19,31 @@
   padding: 32px;
 }
 
+/* Folder the note lives in, shown above the title for context only. Keeps the
+   top-right clear of the fixed theme toggle like the title does. */
+.note-editor__breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding-right: 64px;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+}
+
+.note-editor__breadcrumb-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.note-editor__breadcrumb-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .note-editor--sans {
   font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
 }
@@ -327,6 +352,8 @@
 }
 
 .add-block__menu {
+  /* T13/S16: pre-JS default only — popover_controller.js positions the
+     open menu with position: fixed inline (and z-index 10). */
   position: absolute;
   z-index: 1;
   min-width: 180px;

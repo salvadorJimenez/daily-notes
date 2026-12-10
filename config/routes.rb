@@ -46,6 +46,24 @@ Rails.application.routes.draw do
   end
   resources :blocks, only: %i[edit update]
 
+  # Per-user UI preferences (notes-sidebar-improvements T5/S4, decision
+  # L3/L10 "por usuario, solo notas, se puede reactivar"): a single `update`
+  # endpoint writing ONLY the whitelisted preference columns for
+  # `current_user`, then `redirect_back` — the sidebar re-renders
+  # server-side on every request (SidebarNavigable), so the row context
+  # menu reflects the new state. Singular `resource`: there is exactly one
+  # preference record per session (the signed-in user).
+  resource :preference, only: [:update]
+
+  # Sidebar search box (notes-sidebar-improvements T7/S7, decision L3 "Caja
+  # en el sidebar, busca en título y contenido"): `GET /search?q=...` answers
+  # JSON with the ids of the matching notes; the sidebar's Stimulus search
+  # controller fetches it on debounced input and filters the NOTAS tree in
+  # place (T10/S12, no dropdown), so a singular `resource` with only :show is
+  # the whole surface. Unauthenticated requests are rejected by
+  # ApplicationController's blanket `authenticate_user!`.
+  resource :search, only: [:show]
+
   # board-view (boards-core WU2, spec: board-view, boards-crud "Inline board
   # creation"/"Inline column creation" front-loaded here since a navigable
   # TABLEROS list needs a way to create boards). `create` for Columns is

@@ -1,0 +1,80 @@
+/*
+ * Sidebar note search (notes-sidebar-improvements T10/S12 — the search box
+ * now filters the NOTAS tree IN PLACE; the T7 dropdown panel styles were
+ * removed with the "search-results" Turbo Frame).
+ *
+ * Existing --color-* tokens only (theme.css) — no new tokens introduced.
+ * Picked up automatically by the layout's `stylesheet_link_tag :app` bulk
+ * include (Propshaft bundles every file in app/assets/stylesheets), same
+ * as sidebar.css — no manifest edit needed.
+ */
+
+/* Search box row: a NEW sidebar grid row between the header and the
+   flexible middle region (sidebar.css swaps `auto 1fr auto` for
+   `auto auto 1fr auto`). NOTAS/TABLEROS stay in `.sidebar-middle`'s own
+   fixed 50/50 slots, so the fixed-slot behavior from S2 is unaffected. */
+.sidebar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 8px;
+  padding: 6px 10px;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.sidebar-search__icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--color-tertiary);
+}
+
+.sidebar-search__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-text);
+  font-size: 0.875rem;
+}
+
+.sidebar-search__input:focus {
+  outline: none;
+}
+
+.sidebar-search__input::placeholder {
+  color: var(--color-secondary);
+}
+
+/* T10/S12: in-place filtering hides rows with this class instead of the
+   `hidden` attribute — the row CSS (.note__row, .folder__body, ...)
+   sets `display` itself, so an explicit display: none class is required. */
+.search-hidden {
+  display: none;
+}
+
+/* T10/S12: empty state inside the NOTAS section body (after the folder
+   list), unhidden by the search controller only while a filter is active
+   and nothing matches. */
+.notes-search-empty {
+  padding: 4px 16px 8px 32px;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+}
+
+/* T10/S12 (adapted from the T7b dropdown active option): the
+   keyboard-active note link in the tree. Accent background with the
+   theme's on-accent text — #FFFFFF on #64748B (light) and #0F172A on
+   #94A3B8 (dark) both clear WCAG AA. Two classes so it also wins over
+   `.note__link--current` (S9) and over `.note__link:hover` when the row
+   is hovered while active. */
+.note__link.search-result--active,
+.note__link.search-result--active:hover,
+.note__link.search-result--active:focus-visible {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}

@@ -1,13 +1,32 @@
 <%# Note row nested under its Folder — links to notes#show (note-editor
     read-only, WU3). `inline-edit` toggles the row between its display
     state (`.note__row`) and the rename form, reused from
-    `folders/_inline_form` (spec: notes-crud "Rename via Context Menu"). %>
-<li id="<%= dom_id(note) %>" class="note" data-controller="inline-edit">
+    `folders/_inline_form` (spec: notes-crud "Rename via Context Menu").
+    T10/S12: every row carries data-note-id and every link an id
+    ("note-link-<id>") — stable hooks for the in-place search filter.
+    Everything is plain ERB output (auto-escaped, no html_safe on user
+    data). %>
+<li id="<%= dom_id(note) %>" class="note" data-note-id="<%= note.id %>" data-controller="inline-edit">
   <div class="note__row" data-inline-edit-target="display">
     <%= icon('file', class: 'note__icon') %>
-    <%= link_to note.title, note_path(note), class: 'note__link' %>
+    <% current = sidebar_current?(note_path(note)) %>
+    <%= link_to note.title, note_path(note),
+          id: "note-link-#{note.id}",
+          class: ['note__link', ('note__link--current' if current)],
+          aria: { current: ('page' if current) } %>
     <div class="note__actions">
-      <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_note_path(note) %>
+      <%# notes-sidebar-improvements T5/S4: when the current user opted out
+          of the note delete confirmation (per-user, database-backed), the
+          menu deletes the note immediately and offers "Pedir confirmación
+          al eliminar" to turn the preference back on — the ONLY row type
+          with this opt-in; folders/boards/columns/tasks keep the
+          confirm_delete dialog link. `current_user` is in-memory here, so
+          this adds no query (Bullet-safe).
+          notes only (the shared _context_menu partial is reused by every
+          row type): %>
+      <%= render 'shared/context_menu',
+            confirm_delete_path: confirm_delete_note_path(note),
+            direct_delete_path: (note_path(note) if current_user.skip_note_delete_confirmation?) %>
     </div>
   </div>
   <div class="note__inline-form" data-inline-edit-target="form" hidden>

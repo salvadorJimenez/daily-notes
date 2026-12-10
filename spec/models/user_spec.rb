@@ -57,6 +57,25 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe 'notes_sort preference (notes-sidebar-improvements T6/S6)' do
+    it "defaults to created_asc (today's effective order)" do
+      expect(User.new.notes_sort).to eq('created_asc')
+    end
+
+    it 'accepts exactly the five documented values' do
+      %w[created_asc created_desc name_asc name_desc updated_desc].each do |value|
+        expect(User.new(valid_attributes.merge(notes_sort: value))).to be_valid
+      end
+    end
+
+    it 'rejects an unknown value' do
+      user = User.new(valid_attributes.merge(notes_sort: 'newest'))
+
+      expect(user).not_to be_valid
+      expect(user.errors[:notes_sort]).to be_present
+    end
+  end
+
   describe 'Devise modules' do
     it 'enables the full authentication module set required by the spec' do
       expect(User.devise_modules).to include(
@@ -126,6 +145,18 @@ RSpec.describe User, type: :model do
       user.remember_me!
 
       expect(user.reload.remember_created_at).to be_present
+    end
+  end
+
+  # notes-sidebar-improvements T5/S4: "No volver a preguntar" on note delete
+  # is a per-user database preference (decision L3/L10), so it must default
+  # to off (every existing user and every new user keeps being asked).
+  describe 'skip_note_delete_confirmation preference' do
+    it 'defaults to false' do
+      user = User.create!(valid_attributes)
+
+      expect(user.skip_note_delete_confirmation).to be(false)
+      expect(user.reload.skip_note_delete_confirmation).to be(false)
     end
   end
 

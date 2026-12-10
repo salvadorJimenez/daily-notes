@@ -31,7 +31,12 @@
      child (long note/board names), pushing the section and its add button
      past the 260px sidebar edge and defeating text-overflow: ellipsis. */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
+  /* T7/S7 (notes-sidebar-improvements): a NEW `auto` row for the search
+     box between the header and the middle region (`.sidebar-search` is a
+     sibling of `.sidebar-middle`, shared/_sidebar.html.erb). The middle
+     region stays the flexible `1fr` area (min-height: 0) so NOTAS/TABLEROS
+     keep their fixed 50/50 slots (S2). */
+  grid-template-rows: auto auto 1fr auto;
   min-height: 0;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
@@ -75,11 +80,37 @@
   display: none;
 }
 
-.sidebar-section__header {
+/* T11/S14 (notes-sidebar-improvements): sticky bar over the scrolling list.
+   The section (overflow-y: auto) is the scroll container, so the bar — the
+   FIRST grid child (the single `auto` row of `grid-template-rows: auto 1fr`)
+   — pins to the top of the section's visible area while the content slides
+   under it: opaque surface background, z-index above the (unpositioned) rows.
+   `gap: 4px`
+   between the sort and add buttons and the 4px right padding keep the exact
+   geometry the two absolutely positioned buttons used to have (add at
+   right: 4px, sort at right: 40px); min-height 32px keeps the >= 32px hit
+   band even if a future bar variant rendered shorter than the buttons. */
+.sidebar-section__bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding-right: 4px;
+  background-color: var(--color-surface);
+}
+
+.sidebar-section__header {
+  display: flex;
+  /* T11/S14: the header button is the bar's flexible item (title area), so
+     it fills the space left of the sort/add buttons and never pushes them
+     past the 260px sidebar edge on long labels. */
+  flex: 1;
+  min-width: 0;
+  align-items: center;
   gap: 8px;
-  width: 100%;
   padding: 8px 16px;
   background: none;
   border: none;
@@ -88,21 +119,16 @@
 }
 
 /* NOTAS' "+ Nueva carpeta" create-affordance (WU5, spec: notes-crud
-   "Inline folder creation") — absolutely positioned over the header row,
-   NOT a grid-row sibling of `.sidebar-section__header`, so it does not
-   participate in `.sidebar-section`'s own `grid-template-rows: auto` sizing
-   when collapsed (a second in-flow grid item there would size the "auto"
-   row to an inflated max-content estimate instead of the header's actual
-   rendered height — see the collapse-to-header-height system spec). */
-/* T3/S7/11: >= 32px hit target; 32px also spans the 32px-tall header band
-   exactly (top 0/right 4 keep the original visual inset). */
+   "Inline folder creation") — T11/S14: an ORDINARY flex item of the sticky
+   `.sidebar-section__bar` (its single `auto` grid row), so it no longer
+   scrolls away with the content and the collapsed section still shrinks to
+   exactly the bar. 32x32 hit target, visually flush with the bar's right
+   edge (4px inset via the bar's own padding). */
 .sidebar-section__add {
-  position: absolute;
-  top: 0;
-  right: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -111,6 +137,31 @@
   border: none;
   border-radius: 6px;
   cursor: pointer;
+}
+
+/* T6/S6 (notes-sidebar-improvements): NOTAS-only sort button — sits to the
+   LEFT of the `sidebar-section__add` flex item (32px wide + the bar's 4px
+   gap), itself an ordinary flex item of the sticky bar since T11/S14 (so it
+   stays reachable while the list scrolls), >= 32px hit target via the
+   reused `.context-menu__trigger` styling. NOTAS header only — TABLEROS has
+   no sort control. T13/S16: the panel is positioned by
+   `popover_controller.js` with `position: fixed` from the trigger's rect on
+   every open (it escapes the section's `overflow-y: auto` clip and flips
+   above the trigger when it does not fit below) — the former CSS anchor
+   positioning rules were removed so the two mechanisms never fight.
+   `position: relative` remains only as the positioning parent for
+   `.context-menu__panel`'s stylesheet default (never used while open, since
+   open() always applies inline coordinates). */
+.sidebar-section__sort {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* Saved option in the sort popover: visibly marked in addition to
+   aria-current="true" (markup in shared/_sidebar.html.erb). */
+.context-menu__option--checked {
+  color: var(--color-accent);
+  font-weight: 700;
 }
 
 .sidebar-section__add:hover {
@@ -317,6 +368,23 @@
 .note__link:hover {
   background-color: var(--color-inset);
   color: var(--color-text);
+}
+
+/* The note or board that is open right now (aria-current="page" is set
+   server-side by SidebarNavigable#sidebar_current?). The whole row is filled,
+   with an accent bar, so it spans the sidebar width (the link alone stops where
+   the hover actions start) and does not rely on color alone. */
+.note__row:has(> .note__link--current) {
+  background-color: var(--color-inset);
+  border-radius: 6px;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.note__link--current,
+.note__link--current:hover {
+  background-color: transparent;
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .note__actions {

@@ -31,7 +31,10 @@ RSpec.describe 'Note Editor (read-only)', type: :system do
     # descendant one, still asserting the same real behavior (title text at
     # the top, above the blocks), just no longer coupled to the exact
     # wrapper depth.
-    expect(page).to have_selector('.note-editor__title-wrap:first-child h1.note-editor__title',
+    # S13 (notes-sidebar-improvements): the title is now preceded by the
+    # folder breadcrumb, so it is the first thing after it instead of the first
+    # child — still at the top, above the blocks.
+    expect(page).to have_selector('.note-editor__breadcrumb + .note-editor__title-wrap h1.note-editor__title',
                                   text: 'Plan de proyecto')
 
     # WU4 (block CRUD) wraps every block in a Turbo Frame for click-to-edit

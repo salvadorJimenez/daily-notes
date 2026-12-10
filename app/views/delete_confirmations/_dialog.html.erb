@@ -31,8 +31,25 @@
     <p class="delete-dialog__error" data-dialog-target="error" aria-live="polite"
        <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo eliminar. Inténtalo de nuevo.</p>
     <div class="delete-dialog__actions">
+      <%# notes-sidebar-improvements T5/S4: "No volver a preguntar" — offered
+          ONLY for notes (the calling `confirm_delete` passes
+          `allow_skip_confirmation: true`; Folders/Boards/Columns/Tasks do
+          not, so they keep asking unconditionally). The checkbox is not a
+          child of the form below — `button_to` cannot wrap extra markup
+          around its own submit button — but its HTML `form` attribute
+          makes the generated form its form owner, so the browser and
+          Turbo Drive still submit it with the DELETE.
+          `delete-dialog` is a unique per-page frame (layouts
+          application.html.erb), so the fixed owner id is unambiguous. %>
+      <% if local_assigns[:allow_skip_confirmation] %>
+        <label class="delete-dialog__skip-confirmation">
+          <%= check_box_tag :skip_confirmation, '1', false, form: 'delete-dialog-form' %>
+          No volver a preguntar
+        </label>
+      <% end %>
       <button type="button" class="delete-dialog__cancel" data-action="click->dialog#close">Cancelar</button>
-      <%= button_to 'Eliminar', destroy_url, method: :delete, class: 'delete-dialog__confirm' %>
+      <%= button_to 'Eliminar', destroy_url, method: :delete, class: 'delete-dialog__confirm',
+                                    form: { id: 'delete-dialog-form' } %>
     </div>
   </dialog>
 <% end %>

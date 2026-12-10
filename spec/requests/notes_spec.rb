@@ -165,19 +165,36 @@ RSpec.describe 'Notes', type: :request do
       expect(folder.notes.last.title).to eq('Sin título')
     end
 
-    it 'updates #main-panel with the note editor and appends the note row, without a full navigation' do
+    # S17 (notes-sidebar-improvements): the new note must become the OPEN note.
+    # The sidebar highlight is derived from the URL, so creation redirects to
+    # the note instead of streaming the editor into #main-panel (which left the
+    # URL on the previous note: the old row stayed highlighted and the new one
+    # never was).
+    it 'redirects to the new note so the URL, the editor and the sidebar all point at it' do
       post folder_notes_path(folder)
 
-      expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
-      expect(response.body).to include('action="update"')
-      expect(response.body).to include('target="main-panel"')
-      expect(response.body).to include('action="append"')
-      expect(response.body).to include("target=\"folder-#{folder.id}-notes\"")
-      expect(response.body).to include('Sin título')
+      new_note = folder.notes.order(:id).last
+      expect(response).to redirect_to(note_path(new_note))
+    end
+
+    it 'shows the new note as the open one in the sidebar and keeps its folder open' do
+      other = create(:note, folder: folder, title: 'Anterior')
+      get note_path(other)
+
+      post folder_notes_path(folder)
+      follow_redirect!
+
+      new_note = folder.notes.order(:id).last
+      new_link = response.body[/<a [^>]*href="#{Regexp.escape(note_path(new_note))}"[^>]*>/]
+      old_link = response.body[/<a [^>]*href="#{Regexp.escape(note_path(other))}"[^>]*>/]
+      expect(new_link).to include('aria-current="page"')
+      expect(old_link).not_to include('aria-current')
+      expect(response.body).to include("id=\"#{ActionView::RecordIdentifier.dom_id(folder)}\" class=\"folder\"")
     end
 
     it 'renders the inline-edit-controlled row and title markup (regression: Stimulus identifier typo)' do
       post folder_notes_path(folder)
+      follow_redirect!
 
       expect(response.body).to include('data-controller="inline-edit"')
     end
@@ -331,6 +348,181 @@ RSpec.describe 'Notes', type: :request do
       end.not_to change(Note, :count)
 
       expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  # notes-sidebar-improvements T5/S4: "No volver a preguntar" — the shared
+  # delete dialog offers the opt-out ONLY when the thing being deleted is a
+  # Note; folders/boards/columns/tasks keep asking unconditionally.
+  describe 'GET /notes/:id/confirm_delete — "No volver a preguntar" checkbox (S4)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'renders the checkbox inside the delete form for a note' do
+      get confirm_delete_note_path(note)
+
+      expect(response.body).to include('No volver a preguntar')
+      expect(response.body).to match(/<input[^>]*name="skip_confirmation"[^>]*value="1"[^>]*form="delete-dialog-form"/)
+      expect(response.body).to match(/<form[^>]*id="delete-dialog-form"[^>]*action="#{Regexp.escape(note_path(note))}"/)
+    end
+
+    it 'does not render the checkbox in the FOLDER delete dialog' do
+      get confirm_delete_folder_path(folder)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+
+    it 'does not render the checkbox in the BOARD delete dialog' do
+      board = create(:board, user: user)
+
+      get confirm_delete_board_path(board)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+
+    it 'does not render the checkbox in the COLUMN delete dialog' do
+      board = create(:board, user: user)
+      column = create(:column, board: board)
+
+      get confirm_delete_column_path(column)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+
+    it 'does not render the checkbox in the TASK delete dialog' do
+      board = create(:board, user: user)
+      column = create(:column, board: board)
+      task = create(:task, column: column)
+
+      get confirm_delete_task_path(task)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+  end
+
+  # notes-sidebar-improvements T5/S4: DELETE carries skip_confirmation=1
+  # only when the dialog checkbox was ticked; the preference is persisted
+  # for the current user (the note was just deleted by them), never for
+  # anyone else.
+  describe 'DELETE /notes/:id — persists the "No volver a preguntar" preference (S4)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'stores the preference when skip_confirmation=1 was submitted' do
+      expect do
+        delete note_path(note), params: { skip_confirmation: '1' }
+      end.to change(Note, :count).by(-1)
+
+      expect(user.reload.skip_note_delete_confirmation).to be(true)
+    end
+
+    it 'leaves the preference untouched when deleting without the checkbox' do
+      delete note_path(note)
+
+      expect(user.reload.skip_note_delete_confirmation).to be(false)
+    end
+
+    it 'never touches another user\'s preference' do
+      other_user = create(:user, :confirmed)
+
+      delete note_path(note), params: { skip_confirmation: '1' }
+
+      expect(other_user.reload.skip_note_delete_confirmation).to be(false)
+      expect(user.reload.skip_note_delete_confirmation).to be(true)
+    end
+  end
+
+  # notes-sidebar-improvements T5/S4: with the preference on, the NOTE row's
+  # context menu deletes immediately (button_to DELETE) and offers the
+  # re-enable path; other rows (folders) keep the dialog link.
+  describe 'sidebar context menu when the preference is on (S4)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'renders the direct-delete button and the re-enable item for notes' do
+      user.update!(skip_note_delete_confirmation: true)
+      get note_path(note)
+
+      expect(response.body).to include('Pedir confirmación al eliminar')
+      expect(response.body).to match(/action="#{Regexp.escape(note_path(note))}"[\s\S]{0,400}?value="delete"/)
+      # The confirm_delete -> dialog two-step is gone from the note row.
+      expect(response.body).not_to include(confirm_delete_note_path(note))
+    end
+
+    it 'keeps the dialog link in a folder\'s context menu (notes-only opt-in)' do
+      user.update!(skip_note_delete_confirmation: true)
+      get root_path
+
+      expect(response.body).to include(confirm_delete_folder_path(folder))
+    end
+  end
+
+  # notes-sidebar-improvements T6/S6: the sidebar renders each folder's
+  # notes in the CURRENT user's saved `notes_sort` order (in memory on the
+  # preloaded notes — Bullet raises on a per-folder N+1). Fixed
+  # timestamps/positions make every value's order distinct (see
+  # spec/helpers/sidebar_helper_spec.rb for the same fixture rationale).
+  describe 'GET / — notes render in the saved sort order (T6/S6)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:notes) do
+      [
+        create(:note, folder: folder, title: 'Zarza').tap do |n|
+          n.assign_attributes(created_at: 3.days.ago, updated_at: 5.days.ago, position: 5)
+          n.save!(validate: false)
+        end,
+        create(:note, folder: folder, title: 'Ángel').tap do |n|
+          n.assign_attributes(created_at: 1.day.ago, updated_at: 6.days.ago, position: 0)
+          n.save!(validate: false)
+        end,
+        create(:note, folder: folder, title: 'café').tap do |n|
+          n.assign_attributes(created_at: 2.days.ago, updated_at: 4.days.ago, position: 9)
+          n.save!(validate: false)
+        end
+      ]
+    end
+
+    expected_orders = {
+      'created_asc' => %w[Ángel Zarza café],
+      'created_desc' => %w[Ángel café Zarza],
+      'name_asc' => %w[Ángel café Zarza],
+      'name_desc' => %w[Zarza café Ángel],
+      'updated_desc' => %w[café Zarza Ángel]
+    }.freeze
+
+    it 'renders each of the five saved orders inside the folder' do
+      expected_orders.each do |value, titles|
+        patch preference_path, params: { preference: { notes_sort: value } }
+        get root_path
+
+        rendered = titles.map { |t| response.body.index(t) }
+        expect(rendered).to eq(rendered.sort), "with #{value}: expected #{titles}"
+      end
+    end
+
+    it 'does not N+1 query notes across folders when sorting (Bullet raises)' do
+      other_folder = create(:folder, user: user, name: 'Personal')
+      create(:note, folder: other_folder, title: 'Otra')
+
+      patch preference_path, params: { preference: { notes_sort: 'name_desc' } }
+
+      expect { get root_path }.not_to raise_error
+    end
+
+    it 'leaves other users\' notes and preferences untouched' do
+      other_user = create(:user, :confirmed)
+      other_folder = create(:folder, user: other_user, name: 'Ajena')
+      create(:note, folder: other_folder, title: 'Secreto')
+
+      patch preference_path, params: { preference: { notes_sort: 'name_asc' } }
+      get root_path
+
+      expect(response.body).not_to include('Secreto')
+      expect(other_user.reload.notes_sort).to eq('created_asc')
+      expect(other_folder.notes.order(:id).map(&:title)).to eq(['Secreto'])
     end
   end
 end

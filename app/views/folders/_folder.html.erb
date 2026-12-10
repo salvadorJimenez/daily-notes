@@ -30,6 +30,9 @@
           placeholder: 'Nueva carpeta', field_name: 'folder[name]' %>
   </div>
   <ul class="folder__body" id="folder-<%= folder.id %>-notes">
-    <%= render partial: 'notes/note', collection: folder.notes, as: :note %>
+    <%# T6/S6: sorted_notes renders the folder's PRELOADED notes in the
+        current user's saved order — in memory, no per-folder query
+        (Bullet raises on N+1). %>
+    <%= render partial: 'notes/note', collection: sorted_notes(folder), as: :note %>
   </ul>
 </li>

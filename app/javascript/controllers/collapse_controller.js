@@ -17,10 +17,29 @@ export default class extends Controller {
     // against the rendered class on every connect — after each full page
     // visit the rendered state and the two icons always agree.
     this.syncChevron()
+
+    // T9/S11: sidebar_state_controller re-applies remembered collapsed state
+    // (sections and folders). It sets the class itself — so the state still
+    // lands if this listener is not attached yet — and dispatches this
+    // event so THIS controller keeps the chevron swap logic in one place;
+    // the connect() sync above heals the icons in the other ordering.
+    this.onStateApply = (event) => this.setCollapsed(event.detail.collapsed)
+    this.element.addEventListener("sidebar-state:collapse", this.onStateApply)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("sidebar-state:collapse", this.onStateApply)
   }
 
   toggle() {
     this.element.classList.toggle("collapsed")
+    this.syncChevron()
+  }
+
+  // Public API for sidebar_state_controller (T9/S11): set the collapsed
+  // state through this controller so the chevron swap logic stays here.
+  setCollapsed(collapsed) {
+    this.element.classList.toggle("collapsed", collapsed)
     this.syncChevron()
   }
 
