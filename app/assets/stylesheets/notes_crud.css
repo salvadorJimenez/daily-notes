@@ -180,8 +180,30 @@
 
 .delete-dialog__actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 12px;
+}
+
+/* "No volver a preguntar" (notes only): sits on the left, buttons stay right;
+   wraps onto its own line when the dialog is narrow. */
+.delete-dialog__skip-confirmation {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.delete-dialog__skip-confirmation input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
 }
 
 .delete-dialog__cancel {

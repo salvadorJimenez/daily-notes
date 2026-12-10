@@ -129,6 +129,18 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # notes-sidebar-improvements T5/S4: "No volver a preguntar" on note delete
+  # is a per-user database preference (decision L3/L10), so it must default
+  # to off (every existing user and every new user keeps being asked).
+  describe 'skip_note_delete_confirmation preference' do
+    it 'defaults to false' do
+      user = User.create!(valid_attributes)
+
+      expect(user.skip_note_delete_confirmation).to be(false)
+      expect(user.reload.skip_note_delete_confirmation).to be(false)
+    end
+  end
+
   describe 'multi-user-ready data model' do
     it 'allows a second, independent user to be created without colliding with the first' do
       first_user = User.create!(valid_attributes)

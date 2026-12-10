@@ -7,6 +7,14 @@
   instance (Folder/Note row markup wraps this partial in
   `data-controller="... inline-edit"`) — this partial itself is
   record-agnostic, only `delete_path` differs per call site.
+
+  notes-sidebar-improvements T5/S4: pass `direct_delete_path:` (notes only,
+  the NOTE row partial sets it when the current user opted out of the
+  delete confirmation via PATCH /preferences) to replace the
+  "Eliminar -> confirm_delete dialog" two-step with an immediate button_to
+  DELETE plus a "Pedir confirmación al eliminar" PATCH item that turns the
+  preference back on. Folders/boards/columns/tasks never pass it, so their
+  menu markup is byte-for-byte what it was before.
 %>
 <div class="context-menu" data-controller="popover">
   <button type="button" class="context-menu__trigger" data-action="click->popover#toggle" aria-label="Más opciones">
@@ -19,13 +27,39 @@
         Renombrar
       </button>
     </li>
-    <li>
-      <%= link_to confirm_delete_path,
-            class: 'context-menu__option context-menu__option--destructive',
-            data: { turbo_frame: 'delete-dialog', action: 'click->popover#close' } do %>
-        <%= icon('trash', class: 'context-menu__option-icon') %>
-        Eliminar
-      <% end %>
-    </li>
+    <% if local_assigns[:direct_delete_path] %>
+      <li>
+        <%# Block form: `button_to url, html_options do` — the block content
+            is the submit button's inner content, keeping the same icon +
+            label markup as the dialog link below. %>
+        <%= button_to direct_delete_path, method: :delete,
+              class: 'context-menu__option context-menu__option--destructive',
+              data: { action: 'click->popover#close' } do %>
+          <%= icon('trash', class: 'context-menu__option-icon') %>
+          Eliminar
+        <% end %>
+      </li>
+      <li>
+        <%# Re-enable: back to asking before deleting notes. Turbo Drive
+            follows the redirect and the server-rendered sidebar refresh
+            swaps this menu back to the two-step "Eliminar" link. %>
+        <%= button_to preference_path, method: :patch,
+              params: { preference: { skip_note_delete_confirmation: '0' } },
+              class: 'context-menu__option',
+              data: { action: 'click->popover#close' } do %>
+          <%= icon('triangle-alert', class: 'context-menu__option-icon') %>
+          Pedir confirmación al eliminar
+        <% end %>
+      </li>
+    <% else %>
+      <li>
+        <%= link_to confirm_delete_path,
+              class: 'context-menu__option context-menu__option--destructive',
+              data: { turbo_frame: 'delete-dialog', action: 'click->popover#close' } do %>
+          <%= icon('trash', class: 'context-menu__option-icon') %>
+          Eliminar
+        <% end %>
+      </li>
+    <% end %>
   </ul>
 </div>

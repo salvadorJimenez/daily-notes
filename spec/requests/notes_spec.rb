@@ -333,4 +333,114 @@ RSpec.describe 'Notes', type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  # notes-sidebar-improvements T5/S4: "No volver a preguntar" — the shared
+  # delete dialog offers the opt-out ONLY when the thing being deleted is a
+  # Note; folders/boards/columns/tasks keep asking unconditionally.
+  describe 'GET /notes/:id/confirm_delete — "No volver a preguntar" checkbox (S4)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'renders the checkbox inside the delete form for a note' do
+      get confirm_delete_note_path(note)
+
+      expect(response.body).to include('No volver a preguntar')
+      expect(response.body).to match(/<input[^>]*name="skip_confirmation"[^>]*value="1"[^>]*form="delete-dialog-form"/)
+      expect(response.body).to match(/<form[^>]*id="delete-dialog-form"[^>]*action="#{Regexp.escape(note_path(note))}"/)
+    end
+
+    it 'does not render the checkbox in the FOLDER delete dialog' do
+      get confirm_delete_folder_path(folder)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+
+    it 'does not render the checkbox in the BOARD delete dialog' do
+      board = create(:board, user: user)
+
+      get confirm_delete_board_path(board)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+
+    it 'does not render the checkbox in the COLUMN delete dialog' do
+      board = create(:board, user: user)
+      column = create(:column, board: board)
+
+      get confirm_delete_column_path(column)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+
+    it 'does not render the checkbox in the TASK delete dialog' do
+      board = create(:board, user: user)
+      column = create(:column, board: board)
+      task = create(:task, column: column)
+
+      get confirm_delete_task_path(task)
+
+      expect(response.body).not_to include('No volver a preguntar')
+      expect(response.body).not_to include('name="skip_confirmation"')
+    end
+  end
+
+  # notes-sidebar-improvements T5/S4: DELETE carries skip_confirmation=1
+  # only when the dialog checkbox was ticked; the preference is persisted
+  # for the current user (the note was just deleted by them), never for
+  # anyone else.
+  describe 'DELETE /notes/:id — persists the "No volver a preguntar" preference (S4)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'stores the preference when skip_confirmation=1 was submitted' do
+      expect do
+        delete note_path(note), params: { skip_confirmation: '1' }
+      end.to change(Note, :count).by(-1)
+
+      expect(user.reload.skip_note_delete_confirmation).to be(true)
+    end
+
+    it 'leaves the preference untouched when deleting without the checkbox' do
+      delete note_path(note)
+
+      expect(user.reload.skip_note_delete_confirmation).to be(false)
+    end
+
+    it 'never touches another user\'s preference' do
+      other_user = create(:user, :confirmed)
+
+      delete note_path(note), params: { skip_confirmation: '1' }
+
+      expect(other_user.reload.skip_note_delete_confirmation).to be(false)
+      expect(user.reload.skip_note_delete_confirmation).to be(true)
+    end
+  end
+
+  # notes-sidebar-improvements T5/S4: with the preference on, the NOTE row's
+  # context menu deletes immediately (button_to DELETE) and offers the
+  # re-enable path; other rows (folders) keep the dialog link.
+  describe 'sidebar context menu when the preference is on (S4)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
+
+    it 'renders the direct-delete button and the re-enable item for notes' do
+      user.update!(skip_note_delete_confirmation: true)
+      get note_path(note)
+
+      expect(response.body).to include('Pedir confirmación al eliminar')
+      expect(response.body).to match(/action="#{Regexp.escape(note_path(note))}"[\s\S]{0,400}?value="delete"/)
+      # The confirm_delete -> dialog two-step is gone from the note row.
+      expect(response.body).not_to include(confirm_delete_note_path(note))
+    end
+
+    it 'keeps the dialog link in a folder\'s context menu (notes-only opt-in)' do
+      user.update!(skip_note_delete_confirmation: true)
+      get root_path
+
+      expect(response.body).to include(confirm_delete_folder_path(folder))
+    end
+  end
 end

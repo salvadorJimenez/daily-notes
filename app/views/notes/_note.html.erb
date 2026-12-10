@@ -7,7 +7,18 @@
     <%= icon('file', class: 'note__icon') %>
     <%= link_to note.title, note_path(note), class: 'note__link' %>
     <div class="note__actions">
-      <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_note_path(note) %>
+      <%# notes-sidebar-improvements T5/S4: when the current user opted out
+          of the note delete confirmation (per-user, database-backed), the
+          menu deletes the note immediately and offers "Pedir confirmación
+          al eliminar" to turn the preference back on — the ONLY row type
+          with this opt-in; folders/boards/columns/tasks keep the
+          confirm_delete dialog link. `current_user` is in-memory here, so
+          this adds no query (Bullet-safe).
+          notes only (the shared _context_menu partial is reused by every
+          row type): %>
+      <%= render 'shared/context_menu',
+            confirm_delete_path: confirm_delete_note_path(note),
+            direct_delete_path: (note_path(note) if current_user.skip_note_delete_confirmation?) %>
     </div>
   </div>
   <div class="note__inline-form" data-inline-edit-target="form" hidden>

@@ -65,22 +65,34 @@ class NotesController < ApplicationController
   # spec: notes-crud "Deleting a note shows plain copy" — a Note is always
   # a leaf (no children of its own), so it always gets the plain copy,
   # unlike Folder's contents-aware branch.
+  #
+  # notes-sidebar-improvements T5/S4: notes are the ONLY deletable type that
+  # offers the "No volver a preguntar" opt-out (decision L3/L10), so this is
+  # the only `confirm_delete` that passes the dialog's opt-in local.
   def confirm_delete
     render partial: 'delete_confirmations/dialog',
-           locals: { name: @note.title, body_copy: PLAIN_DELETE_COPY, destroy_url: note_path(@note) }
+           locals: { name: @note.title, body_copy: PLAIN_DELETE_COPY, destroy_url: note_path(@note),
+                     allow_skip_confirmation: true }
   end
 
   # spec: notes-crud "Confirmed delete cascades correctly" — cascade to
   # Blocks is enforced at the model layer (`Note has_many :blocks,
   # dependent: :destroy`, PR1); this action only removes the sidebar row
   # and closes the dialog frame.
+  #
+  # notes-sidebar-improvements T5/S4: `skip_confirmation=1` is submitted by
+  # the dialog's "No volver a preguntar" checkbox (notes only), persisting
+  # the per-user preference AFTER the note is actually destroyed — so a
+  # failed delete never silently switches the preference on. `@note` is
+  # scoped to `current_user.notes` (see `set_note`), so this write can only
+  # ever target the current user, and only for a note they just deleted.
   def destroy
     @note.destroy!
 
-    render turbo_stream: [
-      turbo_stream.remove(@note),
-      turbo_stream.update('delete-dialog', '')
-    ]
+    streams = [turbo_stream.remove(@note), turbo_stream.update('delete-dialog', '')]
+    streams.concat(skip_preference_row_streams) if params[:skip_confirmation] == '1'
+
+    render turbo_stream: streams
   end
 
   private
@@ -104,12 +116,32 @@ class NotesController < ApplicationController
   # WriteFailureHandling#handle_write_failure's `turbo_frame_request?`
   # branch). A Note is always a leaf, so it always gets the plain copy,
   # same as `confirm_delete`.
+
+  # notes-sidebar-improvements T5/S4: the dialog checkbox was ticked —
+  # besides persisting the per-user preference, re-render every remaining
+  # note row so its context menu switches to the immediate (no-dialog)
+  # delete in the SAME response — otherwise the rows already on the page
+  # would keep their stale "Eliminar -> dialog" two-step until a full
+  # reload, and the very next note delete would ask again (the point of
+  # the preference). Rows not on the current page are no-op replaces
+  # (Turbo skips missing targets). One query, then attribute-only renders
+  # — Bullet-safe. Called only after `@note` (scoped to `current_user`)
+  # was actually destroyed, so the write targets the current user only.
+  def skip_preference_row_streams
+    current_user.update!(skip_note_delete_confirmation: true)
+
+    current_user.notes.where.not(id: @note.id).find_each.map do |remaining_note|
+      turbo_stream.replace(remaining_note, partial: 'notes/note',
+                                           locals: { note: remaining_note })
+    end
+  end
+
   def render_write_failure_in_frame
     return super unless action_name == 'destroy'
 
     render partial: 'delete_confirmations/dialog',
            locals: { name: @note.title, body_copy: PLAIN_DELETE_COPY, destroy_url: note_path(@note),
-                     write_failed: true },
+                     allow_skip_confirmation: true, write_failed: true },
            status: :unprocessable_content
   end
 end
