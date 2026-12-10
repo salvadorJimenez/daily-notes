@@ -24,6 +24,22 @@ RSpec.describe 'Searches', type: :request do
     end
   end
 
+  # The embedded macOS web view shows its autocorrect/capitalization bubble
+  # ("Not x") over the search results; a search box must not be "corrected".
+  describe 'the sidebar search input' do
+    it 'opts out of autocorrect, auto-capitalization and spellchecking' do
+      post user_session_path, params: { user: { email: user.email, password: password } }
+      get root_path
+
+      input = response.body[/<input[^>]*sidebar-search__input[^>]*>/m]
+      expect(input).to be_present
+      expect(input).to include('autocorrect="off"')
+      expect(input).to include('autocapitalize="off"')
+      expect(input).to include('spellcheck="false"')
+      expect(input).to include('autocomplete="off"')
+    end
+  end
+
   describe 'GET /search (signed in)' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
     let!(:titled) { create(:note, folder: folder, title: 'Reporte trimestral') }
