@@ -117,6 +117,20 @@
   font-size: 1.25rem;
 }
 
+/* Save status (continuous-editor T2a): the small line under the document
+   reporting Guardando…/Guardado or the retry-on-failure message. Hidden
+   until the first save; the error variant recolors the failure text
+   (same token the sortable-error banner uses). */
+.note-editor__save-status {
+  margin: 0;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+}
+
+.note-editor__save-status--error {
+  color: var(--color-error);
+}
+
 .note-editor__blocks {
   display: flex;
   flex-direction: column;
