@@ -9,21 +9,38 @@ module Notes
   #
   # The allowlist is deliberately tiny for this first slice (S3 narrowed
   # the engine to headings H1-H3 + normal text; lists/code/callouts
-  # arrive in T3/T4) and later slices extend it, so it stays a single
-  # obvious constant pair. Structure-only rules: anything not explicitly
-  # allowed here is rejected — unknown node types, unknown mark types,
-  # unknown/extra attribute keys, non-String `text`, oversized payloads
-  # and runaway nesting.
+  # arrive in T3/T4) and later slices extend it, so it stays a set of
+  # single obvious constants. Structure rules (T2a/S1): anything not
+  # explicitly allowed here is rejected — unknown node types, unknown mark
+  # types, unknown/extra attribute keys, nodes in a place their type does
+  # not allow, non-String `text`, oversized payloads and runaway nesting.
   class Document
     include ActiveModel::Validations
+
+    attr_reader :document
 
     ALLOWED_NODE_TYPES = %w[doc paragraph text heading hardBreak].freeze
     ALLOWED_MARK_TYPES = %w[bold italic strike].freeze
 
-    # `heading` is the only node that carries attrs, and only
-    # `{"level": 1..3}` (S3: headings H1-H3, no free font sizes).
     MAX_SERIALIZED_BYTES = 1.megabyte
     MAX_DEPTH = 20
+
+    # T2a/S1 parent/child rules as single obvious constants — later slices
+    # (lists, tables, callouts in T3/T4) extend these and the two maps
+    # below: `doc` holds only block nodes; block nodes hold only inline
+    # nodes; inline nodes are leaves with no content of their own; and
+    # only `text` carries marks (its ALLOWED_NODE_KEYS entry is the only
+    # one listing `marks`).
+    BLOCK_NODE_TYPES = %w[paragraph heading].freeze
+    INLINE_NODE_TYPES = %w[text hardBreak].freeze
+
+    # Children each container node may hold. A node type missing here is a
+    # leaf: it may not carry content at all.
+    ALLOWED_CHILD_NODE_TYPES = {
+      'doc' => BLOCK_NODE_TYPES,
+      'paragraph' => INLINE_NODE_TYPES,
+      'heading' => INLINE_NODE_TYPES
+    }.freeze
 
     # Only these top-level keys exist per node type — any extra key is an
     # unknown attribute and is rejected.
@@ -35,8 +52,6 @@ module Notes
       'hardBreak' => %w[type]
     }.freeze
 
-    attr_reader :document
-
     TOO_LARGE_MESSAGE = 'is too large (1 MB maximum)'
     NOT_A_DOC_MESSAGE = 'must be a valid Tiptap document ({"type":"doc"})'
     INVALID_NODE_MESSAGE = 'contains a node, mark or attribute that is not allowed'
@@ -45,14 +60,19 @@ module Notes
       @document = document
     end
 
-    private
-
     validate :serialized_size_within_cap
     validate :document_is_a_doc, unless: :too_large?
     validate :tree_is_allowed, unless: :root_invalid?
 
+    private
+
+    # T2a: consulted by two callbacks above, so the document is serialized
+    # ONCE per validation and the result is memoized (the document itself
+    # is immutable).
     def too_large?
-      document.to_json.bytesize > MAX_SERIALIZED_BYTES
+      return @too_large if defined?(@too_large)
+
+      @too_large = document.to_json.bytesize > MAX_SERIALIZED_BYTES
     end
 
     def root_invalid?
@@ -85,9 +105,21 @@ module Notes
     def valid_tree?(node, depth)
       return false unless valid_node?(node, depth)
 
-      return false unless node.fetch('content', []).is_a?(Array)
+      # T2a/S1: a child must be a node type the parent's place allows —
+      # e.g. text/hardBreak under doc, or a paragraph/heading inside a
+      # paragraph, are rejected here. Leaf nodes (no entry in
+      # ALLOWED_CHILD_NODE_TYPES) carry no content of their own.
+      allowed_children = ALLOWED_CHILD_NODE_TYPES[node['type']]
+      return true if allowed_children.nil?
 
-      node.fetch('content', []).all? { |child| valid_tree?(child, depth + 1) }
+      children = node.fetch('content', [])
+      return false unless children.is_a?(Array)
+
+      children.all? do |child|
+        child.is_a?(Hash) &&
+          allowed_children.include?(child['type']) &&
+          valid_tree?(child, depth + 1)
+      end
     end
 
     def valid_node?(node, depth)
@@ -112,6 +144,8 @@ module Notes
       end
     end
 
+    # `heading` is the only node that carries attrs, and only
+    # `{"level": 1..3}` (S3: headings H1-H3, no free font sizes).
     def valid_heading_attrs?(attrs)
       attrs.is_a?(Hash) &&
         attrs.keys.sort == %w[level] &&

@@ -35,11 +35,13 @@ class Note < ApplicationRecord
 
   validates :title, presence: true
 
-  # continuous-editor T1/S7: the ONE continuous rich-text document stored
+  # continuous-editor T1/S7, T2a: the ONE continuous rich-text document stored
   # as Tiptap/ProseMirror JSON. Shape rules live in Notes::Document (see
   # app/models/notes/document.rb); an invalid body makes the whole Note
   # invalid so the controller answers 422 and nothing bad reaches the DB.
-  validates :body, 'notes/document': true
+  # T2a: only validated when the body CHANGES — a title-only autosave (the
+  # common case) skips the document walk and its serialization entirely.
+  validates :body, 'notes/document': true, if: :will_save_change_to_body?
 
   # notes-sidebar-improvements T7/S7 (sidebar search box, GET /search):
   # matches the term against the title OR against at least one STRING value

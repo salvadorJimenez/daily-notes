@@ -2,17 +2,23 @@
 
 require 'rails_helper'
 
-# continuous-editor T1/S7: `Notes::Document` validates the Note's ONE
+# continuous-editor T1/S7 + T2a: `Notes::Document` validates the Note's ONE
 # continuous rich-text document stored as Tiptap/ProseMirror JSON on
 # `notes.body`. The allowlist is deliberately tiny for this slice (doc,
 # paragraph, text, heading 1-3, hardBreak + bold/italic/strike marks) and
-# will grow in later slices (lists, code, callouts — S4/S6), so it stays a
-# single obvious constant pair. A rejected document must never reach the
-# database: the Note model is invalid, the controller answers 422, and the
-# stored data is unchanged.
+# will grow in later slices (lists, code, callouts — S4/S6), so it stays
+# single obvious constants. Since T2a the allowlist also enforces
+# parent/child STRUCTURE: doc holds only block nodes, block nodes hold
+# only inline nodes, leaves carry no content and only text carries marks.
+# A rejected document must never reach the database: the Note model is
+# invalid, the controller answers 422, and the stored data is unchanged.
 RSpec.describe Notes::Document, type: :model do
   def paragraph(text)
     { 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => text }] }
+  end
+
+  def paragraph_with(*children)
+    { 'type' => 'paragraph', 'content' => children }
   end
 
   def doc(*nodes)
@@ -27,12 +33,11 @@ RSpec.describe Notes::Document, type: :model do
     expect(described_class.new(doc(paragraph('Hola mundo')))).to be_valid
   end
 
-  it 'accepts every allowed node type' do
+  it 'accepts every allowed node type in its allowed place (T2a parent/child rules)' do
     document = doc(
       { 'type' => 'paragraph', 'content' => [] },
       { 'type' => 'heading', 'attrs' => { 'level' => 1 }, 'content' => [] },
-      { 'type' => 'hardBreak' },
-      { 'type' => 'text', 'text' => 'suelto' }
+      paragraph_with({ 'type' => 'hardBreak' }, { 'type' => 'text', 'text' => 'suelto' })
     )
 
     expect(described_class.new(document)).to be_valid
@@ -113,8 +118,11 @@ RSpec.describe Notes::Document, type: :model do
     end
 
     it 'accepts every allowed mark type' do
-      document = doc({ 'type' => 'text', 'text' => 'x',
-                       'marks' => [{ 'type' => 'bold' }, { 'type' => 'italic' }, { 'type' => 'strike' }] })
+      # T2a: the text node sits inside a paragraph — doc holds only block
+      # nodes now, so a bare text under doc would (correctly) fail here.
+      document = doc(paragraph_with({ 'type' => 'text', 'text' => 'x',
+                                      'marks' => [{ 'type' => 'bold' },
+                                                  { 'type' => 'italic' }, { 'type' => 'strike' }] }))
 
       expect(described_class.new(document)).to be_valid
     end
@@ -135,6 +143,64 @@ RSpec.describe Notes::Document, type: :model do
     end
   end
 
+  # T2a/S1 parent/child rules. One test per rule (a red run was observed
+  # for each rule that the T1 key allowlist did not already enforce —
+  # see the report: "content on text" and "marks on a non-text node" were
+  # already rejected by ALLOWED_NODE_KEYS, so their tests pin existing
+  # behavior and could not observe a red).
+  describe 'parent/child rules (T2a)' do
+    # DELIBERATE RULE CHANGE (T2a): T1 asserted a bare text node under doc
+    # was valid; doc now holds only block nodes, so inline nodes under it
+    # are rejected.
+    it 'rejects a bare text node directly under doc' do
+      expect(described_class.new(doc({ 'type' => 'text', 'text' => 'suelto' }))).not_to be_valid
+    end
+
+    it 'rejects a hardBreak directly under doc (doc holds only block nodes)' do
+      expect(described_class.new(doc({ 'type' => 'hardBreak' }))).not_to be_valid
+    end
+
+    it 'accepts a heading directly under doc (headings are block nodes)' do
+      heading = { 'type' => 'heading', 'attrs' => { 'level' => 2 }, 'content' => [] }
+
+      expect(described_class.new(doc(heading))).to be_valid
+    end
+
+    it 'rejects a paragraph inside a paragraph' do
+      inner = paragraph('dentro')
+
+      expect(described_class.new(doc(paragraph_with(inner)))).not_to be_valid
+    end
+
+    it 'rejects a heading inside a paragraph' do
+      heading = { 'type' => 'heading', 'attrs' => { 'level' => 2 }, 'content' => [] }
+
+      expect(described_class.new(doc(paragraph_with(heading)))).not_to be_valid
+    end
+
+    it 'rejects content on a text node (text is a leaf)' do
+      expect(described_class.new(doc({ 'type' => 'text', 'text' => 'x', 'content' => [] }))).not_to be_valid
+    end
+
+    it 'rejects marks on a non-text node (marks are text-only)' do
+      expect(described_class.new(doc({ 'type' => 'paragraph', 'marks' => [], 'content' => [] }))).not_to be_valid
+      heading = { 'type' => 'heading', 'attrs' => { 'level' => 1 }, 'marks' => [{ 'type' => 'bold' }], 'content' => [] }
+
+      expect(described_class.new(doc(heading))).not_to be_valid
+    end
+  end
+
+  describe 'performance (T2a)' do
+    it 'serializes the document once per validation' do
+      document = doc(paragraph('hola'))
+      allow(document).to receive(:to_json).and_call_original
+
+      described_class.new(document).valid?
+
+      expect(document).to have_received(:to_json).once
+    end
+  end
+
   describe 'size cap' do
     it 'rejects a document serialized over 1 MB' do
       big_text = 'a' * described_class::MAX_SERIALIZED_BYTES
@@ -152,6 +218,15 @@ RSpec.describe Notes::Document, type: :model do
   end
 
   describe 'depth cap' do
+    # Since T2a the parent/child rules bound every real document to depth 3
+    # (doc > paragraph > text); MAX_DEPTH stays as defense-in-depth for the
+    # nested node types later slices add (lists/tables — T3/T4). These
+    # examples stub the child rules open so the guard itself stays pinned.
+    before do
+      stub_const('Notes::Document::ALLOWED_CHILD_NODE_TYPES',
+                 { 'doc' => %w[paragraph], 'paragraph' => %w[paragraph text] })
+    end
+
     # `depth` counts every node level INCLUDING the doc root and the leaf
     # — the same semantics as the validator's MAX_DEPTH.
     def nested_paragraphs(depth)

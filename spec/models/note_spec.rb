@@ -70,6 +70,30 @@ RSpec.describe Note, type: :model do
     end
   end
 
+  describe 'body validation only when the body changes (continuous-editor T2a)' do
+    # The document rules themselves live in Notes::Document; these pin the
+    # conditional on Note's validation: a title-only autosave (the common
+    # case) must not pay for a document walk/serialization at all, while a
+    # body change must still be validated (exactly once).
+    it 'skips body validation when the body does not change (title-only save)' do
+      note = described_class.create!(folder: folder, title: 'Plan')
+      allow(Notes::Document).to receive(:new).and_call_original
+
+      note.update!(title: 'Nuevo plan')
+
+      expect(Notes::Document).not_to have_received(:new)
+    end
+
+    it 'validates the body when the body changes' do
+      note = described_class.create!(folder: folder, title: 'Plan')
+      allow(Notes::Document).to receive(:new).and_call_original
+
+      note.update!(body: { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [] }] })
+
+      expect(Notes::Document).to have_received(:new).once
+    end
+  end
+
   describe 'default title (spec: notes-crud "Inline note creation inside a folder")' do
     it 'falls back to "Sin título" when created with a blank title' do
       note = described_class.create!(folder: folder, title: '')
