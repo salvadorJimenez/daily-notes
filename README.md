@@ -157,8 +157,8 @@ already in place.
 
 In **development**, `config/environments/development.rb` already sets
 `config.x.registration_open = true`, so you can create a local user at
-`http://localhost:3000/users/sign_up`. There is no seed user
-(`db/seeds.rb` is empty). Production keeps the closed default.
+`http://localhost:3000/users/sign_up`. You can also use the sample account
+created by `db/seeds.rb` (see Quick start). Production keeps the closed default.
 
 ## How this was built
 
