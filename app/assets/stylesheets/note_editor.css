@@ -70,6 +70,53 @@
   overflow-wrap: anywhere;
 }
 
+/* Continuous document editor (continuous-editor T1/S7): a Tiptap
+   (ProseMirror) contenteditable region rendered as PLAIN DOCUMENT TEXT —
+   no input/textarea look (no inset background, no border, no focus
+   ring; the text caret and the text cursor are the only affordances).
+   ProseMirror mounts inside this div and replaces its content, so the
+   div is only a spacing/mount wrapper. */
+.note-editor__document {
+  /* A generous blank area that stays clickable before any text exists. */
+  margin: 16px 0 8px;
+  min-height: 8rem;
+}
+
+.note-editor__document .ProseMirror {
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.6;
+  cursor: text;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.note-editor__document .ProseMirror p {
+  margin: 0 0 0.5em;
+}
+
+.note-editor__document .ProseMirror h1,
+.note-editor__document .ProseMirror h2,
+.note-editor__document .ProseMirror h3 {
+  margin: 0.8em 0 0.3em;
+  color: var(--color-text);
+  font-weight: 700;
+  letter-spacing: -0.25px;
+}
+
+.note-editor__document .ProseMirror h1 {
+  font-size: 1.75rem;
+}
+
+.note-editor__document .ProseMirror h2 {
+  font-size: 1.5rem;
+}
+
+.note-editor__document .ProseMirror h3 {
+  font-size: 1.25rem;
+}
+
 .note-editor__blocks {
   display: flex;
   flex-direction: column;

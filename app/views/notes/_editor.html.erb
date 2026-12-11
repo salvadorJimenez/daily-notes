@@ -17,6 +17,16 @@
     <span class="note-editor__breadcrumb-name"><%= note.folder.name %></span>
   </nav>
   <%= render 'notes/title', note: note %>
+  <%# continuous-editor T1 (S7): the note's ONE continuous rich-text
+      document, edited by editor_controller.js (Tiptap), autosaved as JSON
+      on `notes.body` via PATCH /notes/:id. The initial document is
+      embedded as JSON in the data attribute — ERB escaping makes it safe
+      (never raw HTML, never html_safe on user data). Rendered ABOVE the
+      old block list, which keeps working unchanged until T5 (S8). %>
+  <div class="note-editor__document"
+       data-controller="editor"
+       data-editor-url-value="<%= note_path(note) %>"
+       data-editor-body-value="<%= note.body.to_json %>"></div>
   <div data-controller="sortable" data-sortable-url-value="<%= reorder_note_blocks_path(note) %>">
     <div class="note-editor__blocks" id="note-editor-blocks" data-sortable-target="list">
       <% note.blocks.each do |block| %>
