@@ -191,6 +191,80 @@
   pointer-events: none;
 }
 
+/* --- Continuous-editor T3 (S4, S6): lists, checklist, code block ---
+   Styled with the same --color-* theme tokens as the rest of the editor
+   (no hard-coded colors), so light and dark themes both stay readable. */
+
+/* Bullet list: disc bullets; a FLAT item holds one paragraph, so the
+   paragraph's own bottom margin is dropped inside items. */
+.note-editor__document .ProseMirror ul:not([data-type='taskList']) {
+  margin: 0 0 0.5em;
+  padding-left: 1.4em;
+  list-style: disc;
+}
+
+.note-editor__document .ProseMirror li p {
+  margin: 0;
+}
+
+/* Checklist (taskList): Tiptap's TaskItem node view renders a real
+   checkbox input inside a label, aligned with the first text line of the
+   item's flex row. */
+.note-editor__document .ProseMirror ul[data-type='taskList'] {
+  margin: 0 0 0.5em;
+  padding: 0;
+  list-style: none;
+}
+
+.note-editor__document .ProseMirror ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.note-editor__document .ProseMirror ul[data-type='taskList'] label {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  /* 1.6 line-height: nudge the checkbox down onto the first text line. */
+  margin-top: 0.3em;
+}
+
+.note-editor__document .ProseMirror ul[data-type='taskList'] input[type='checkbox'] {
+  /* Same token the old checklist block's form already uses. */
+  accent-color: var(--color-accent);
+}
+
+/* A checked item reads as "done": muted and struck through (same
+   treatment as the old checklist block). */
+.note-editor__document .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--color-secondary);
+  text-decoration: line-through;
+}
+
+/* Code block: a monospace snippet on a subtle inset background;
+   whitespace, indentation and newlines are preserved verbatim and long
+   lines scroll horizontally instead of wrapping. */
+.note-editor__document .ProseMirror pre {
+  margin: 0 0 0.5em;
+  padding: 8px 12px;
+  overflow-x: auto;
+  color: var(--color-text);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  white-space: pre;
+}
+
+.note-editor__document .ProseMirror pre code {
+  color: inherit;
+  font-size: inherit;
+  background: none;
+}
+
 .note-editor__blocks {
   display: flex;
   flex-direction: column;

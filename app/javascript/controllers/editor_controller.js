@@ -11,12 +11,12 @@ import { Controller } from "@hotwired/stimulus"
 // actually mounts (a board page requests none — pinned by a system spec).
 // disconnect() stays safe if it fires before the import resolves.
 //
-// Deliberately minimal for this slice: StarterKit is limited to what the
-// server-side allowlist (app/models/notes/document.rb: doc, paragraph,
-// text, heading 1-3, hardBreak + bold/italic/strike marks) supports —
-// everything else (lists, code, blockquote, horizontal rule, link,
-// underline, drop/gap cursors, trailing node) is
-// disabled until its slice arrives. No toolbar, no slash menu — T2-T5.
+// Deliberately limited: StarterKit is limited to what the server-side
+// allowlist (app/models/notes/document.rb) supports — doc, paragraph,
+// text, heading 1-3, hardBreak, the flat lists, the checklist and the
+// code block + bold/italic/strike marks; everything else (blockquote,
+// horizontal rule, link, underline, ordered list, drop/gap cursors,
+// trailing node) is disabled until its slice arrives. No slash menu — T4.
 //
 // The initial document is embedded by notes/_editor.html.erb as JSON in a
 // data attribute (never raw HTML) and handed to Tiptap as `content`; on
@@ -45,6 +45,19 @@ import { Controller } from "@hotwired/stimulus"
 // notes/_editor.html.erb; the BubbleMenu view positions it over the
 // selection and shows/hides it (visibility/opacity); the controller only
 // keeps its buttons' aria-pressed state in sync with the document.
+//
+// T3 (S4, S6): the FLAT lists (bullet + checklist) and the code block.
+// The Tiptap item nodes are extended so their content is EXACTLY ONE
+// paragraph — no nesting, no ordered lists, mirroring the server
+// validator — and StarterKit's own bulletList/listKeymap/codeBlock are
+// enabled again (orderedList stays off). The typed shortcuts are Tiptap's
+// own input rules, all default: `- ` or `* ` starts a bullet list,
+// `[ ] `/`[x] ` starts a checklist item, three backticks (+ optional
+// language word, stored in codeBlock attrs.language) start a code block;
+// Enter/Backspace split/lift list items (ListItem + ListKeymap), the
+// checkbox toggles taskItem attrs.checked, and the extra Mod-Shift-8 /
+// Mod-Shift-9 / Mod-Alt-c bindings are Tiptap's own defaults, not
+// invented here.
 const SAVE_DEBOUNCE_MS = 500
 
 // Browsers refuse keepalive request bodies beyond ~64 KB; flushes under
@@ -81,21 +94,33 @@ export default class extends Controller {
       import("@tiptap/core"),
       import("@tiptap/starter-kit"),
       import("@tiptap/extension-bubble-menu"),
-      import("@tiptap/extensions")
+      import("@tiptap/extensions"),
+      // T3 (S4): TaskList/TaskItem are NOT in StarterKit (it only ships
+      // BulletList/ListItem/OrderedList/ListKeymap from this package), and
+      // the item nodes must be extended for the FLAT content rule.
+      import("@tiptap/extension-list")
     ])
       .then(([
         { Editor },
         { default: StarterKit },
         { BubbleMenu },
-        { Placeholder }
+        { Placeholder },
+        { ListItem, TaskList, TaskItem }
       ]) => {
         if (this.tornDown) return
+        // T3 (S4): flat items — exactly ONE paragraph per item, so the
+        // browser can never produce the nested shapes the server rejects.
+        const FlatListItem = ListItem.extend({ content: "paragraph" })
+        const FlatTaskItem = TaskItem.extend({ content: "paragraph" })
         const extensions = [
           StarterKit.configure(this.starterKitOptions()),
           // T2b (S1): the Spanish placeholder in the empty document.
           // StarterKit does NOT include Placeholder — it lives in the
           // separate @tiptap/extensions package.
-          Placeholder.configure({ placeholder: PLACEHOLDER_TEXT })
+          Placeholder.configure({ placeholder: PLACEHOLDER_TEXT }),
+          FlatListItem,
+          TaskList,
+          FlatTaskItem
         ]
         if (this.hasBubbleMenuTarget) {
           extensions.push(BubbleMenu.configure({ element: this.bubbleMenuTarget }))
@@ -154,11 +179,16 @@ export default class extends Controller {
   }
 
   // Keeps every bar button's aria-pressed in sync with the mark/heading
-  // state at the current selection.
+  // state at the current selection, disables any button whose command
+  // cannot apply here (T3: no headings inside list items, task items or
+  // code blocks; no marks inside a code block), and hides the whole bar
+  // inside a code block — no button ever silently does nothing.
   syncBubbleMenuState() {
     if (!this.editor || !this.hasBubbleMenuTarget) return
+    this.bubbleMenuTarget.hidden = this.editor.isActive("codeBlock")
     this.bubbleMenuTarget.querySelectorAll("button[data-format]").forEach((button) => {
       button.setAttribute("aria-pressed", String(this.formatActive(button.dataset.format)))
+      button.toggleAttribute("disabled", !this.formatApplies(button.dataset.format))
     })
   }
 
@@ -174,21 +204,37 @@ export default class extends Controller {
     }
   }
 
+  // T3: schema-driven applicability via editor.can() — inside a list item
+  // the flat content rule makes a heading replacement impossible, inside a
+  // code block the schema allows no marks and no headings.
+  formatApplies(format) {
+    switch (format) {
+      case "bold": return this.editor.can().toggleBold()
+      case "italic": return this.editor.can().toggleItalic()
+      case "strike": return this.editor.can().toggleStrike()
+      case "heading1": return this.editor.can().toggleHeading({ level: 1 })
+      case "heading2": return this.editor.can().toggleHeading({ level: 2 })
+      case "heading3": return this.editor.can().toggleHeading({ level: 3 })
+      default: return this.editor.can().setParagraph()
+    }
+  }
+
   // Everything not in the server allowlist is off; `false` values fully
   // remove those extensions (no node/mark of that type in the schema), so
-  // the browser and the server allowlist can never drift apart.
+  // the browser and the server allowlist can never drift apart. T3 (S4,
+  // S6): bulletList, listKeymap and codeBlock are enabled again (the flat
+  // ListItem is added separately above; codeBlock keeps Tiptap's own
+  // backtick input rule and Mod-Alt-c); orderedList and the inline code
+  // mark stay off.
   starterKitOptions() {
     return {
       blockquote: false,
-      bulletList: false,
       code: false,
-      codeBlock: false,
       dropcursor: false,
       gapcursor: false,
       horizontalRule: false,
       heading: { levels: [1, 2, 3] },
       listItem: false,
-      listKeymap: false,
       link: false,
       orderedList: false,
       trailingNode: false,
