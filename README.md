@@ -1,74 +1,67 @@
 # Daily Todo List
 
-A personal workspace built with Rails 8 and Hotwire: a Notion-style notes
-editor and Trello-style kanban boards, with authentication (Devise) and a
-cookie-based light/dark theme system. UI copy is in Spanish by project
-convention; code, specs and docs are in English.
+A personal workspace built with Rails 8 and Hotwire: a Notion-style **notes
+editor** and Trello-style **kanban boards**, with authentication and a
+server-rendered light/dark theme. No SPA, no separate frontend and no
+JavaScript build step: HTML over the wire with Turbo and Stimulus.
+
+The interface is in Spanish; code, specs and documentation are in English.
+
+| Notes (dark) | Boards (light) | Search |
+|---|---|---|
+| ![A note with its blocks, the sidebar and the search box](docs/screenshots/note-dark.png) | ![A kanban board in the light theme](docs/screenshots/board-light.png) | ![The sidebar filtered in place by a search term](docs/screenshots/search-dark.png) |
 
 ## Features
 
-- **Notes**: Folder → Note → Block hierarchy. Five block types (paragraph,
-  heading, checklist, bulleted list, table), click-to-edit with autosave on
-  blur, inline create/rename, and cascade-delete confirmation.
-- **Boards**: Board → Column → Task kanban with a task detail modal,
-  rename/delete for all three resources, and per-user authorization.
-- **Drag-and-drop reordering**: note blocks, kanban columns, and tasks
-  (within and across columns), using native HTML5 drag-and-drop driven by a
-  single Stimulus controller (`sortable_controller.js`) and persisted via
-  `Positionable#reposition_scope!`.
-- **App shell**: collapsible sidebar (CSS Grid `:has()` reflow) listing
-  folders, notes and boards.
-- **Theming**: light/dark, resolved server-side (see below).
+- **Notes**: Folder → Note → Block. Five block types (paragraph, heading,
+  checklist, bulleted list, table), click-to-edit with autosave, the note's
+  folder shown above its title, and a delete confirmation you can turn off per
+  user.
+- **Search and sorting**: search by title and content; the matching notes are
+  the ones listed in the sidebar (arrow keys and Enter to pick one, and the
+  term stays until you clear it). Sort notes by name, creation or last
+  modification.
+- **Boards**: Board → Column → Task kanban with a task detail modal.
+- **Drag and drop**: reorder blocks, columns and tasks (across columns too),
+  using native HTML5 drag and drop and a single Stimulus controller.
+- **A sidebar that stays put**: fixed NOTAS/TABLEROS sections with sticky
+  headers, the open note or board highlighted, and the scroll position,
+  expanded folders and collapsed sections remembered between pages.
+- **Light and dark theme**, resolved on the server so the first paint is
+  correct (see [Theme system](#theme-system)).
+- **Accounts**: Devise (confirmable, recoverable, rememberable). Sign-up is
+  closed by default (see [Registration](#registration)).
 
-Specs for each capability live in `openspec/specs/`; the history of delivered
-changes is in `openspec/changes/archive/`. The UI design brief is
-`docs/design-brief.md`.
+## Quick start
 
-## Requirements
-
-- Ruby `3.4.13` (see `.ruby-version`)
-- Rails `~> 8.1.3`
-- PostgreSQL running locally (development and test databases)
-
-## Getting started
-
-```bash
-bundle install
-bin/rails db:create
-bin/rails db:migrate
-```
-
-`config/database.yml` uses the default local Unix-socket PostgreSQL
-connection — no extra configuration is needed for a standard Homebrew/local
-PostgreSQL install.
-
-### Boot the app
+Requirements: Ruby `3.4.13` (see `.ruby-version`; [rbenv](https://github.com/rbenv/rbenv)
+or any version manager works), PostgreSQL running locally, and Google Chrome
+if you want to run the system specs.
 
 ```bash
-bin/rails server
+git clone <repository-url> daily-todo-list
+cd daily-todo-list
+bin/setup
 ```
 
-Visit `http://localhost:3000`. Unauthenticated visits to any page redirect
-to the sign-in form (`before_action :authenticate_user!` in
-`ApplicationController`, with no exemptions — Devise's own controllers,
-such as the sign-in page itself, are naturally exempt).
+`bin/setup` installs the gems, creates and migrates the databases, loads the
+development sample data and starts the server at `http://localhost:3000`.
+Use `bin/setup --skip-server` to only prepare the project, then
+`bin/rails server` whenever you want to run it.
 
-For local work there is a development-only sample account, created by
-`bin/rails db:seed` (idempotent, never runs outside `development`):
+Sign in with the development sample account (created by `db/seeds.rb`, only in
+`development`, never touches an account that already has data):
 
 - Email: `dev@example.test`
 - Password: `Test1234`
 
-Confirmation and password-reset emails are delivered via `letter_opener` in
-development, which opens the rendered email directly in your browser
-instead of sending it.
+`config/database.yml` uses the default local Unix-socket PostgreSQL
+connection, so a standard local install needs no configuration. To point the
+app somewhere else, set `DATABASE_URL`.
 
-## Documentation
-
-- [`docs/architecture.md`](docs/architecture.md): stack, system and data-model
-  diagrams, request flows and key design decisions.
-- [`docs/design-brief.md`](docs/design-brief.md): UI/UX design brief.
-- `openspec/specs/`: behavior specs of record.
+Unauthenticated visits to any page redirect to the sign-in form. Confirmation
+and password-reset emails open in your browser in development (`letter_opener`)
+instead of being sent.
 
 ## Running tests
 
@@ -82,20 +75,30 @@ To also generate a SimpleCov coverage report (written to `coverage/`):
 COVERAGE=true bin/rspec
 ```
 
-System specs (Turbo/Stimulus interactions, drag-and-drop, theme toggle) run
-through headless Chrome (`driven_by(:selenium_chrome_headless)`), which
-requires a local Chrome install; Selenium Manager resolves a matching
-`chromedriver` automatically. Chromedriver is occasionally flaky: retry a
-failing system spec once before investigating it as a bug.
+System specs (Turbo/Stimulus interactions, drag and drop, sidebar behavior) run
+through headless Chrome (`driven_by(:selenium_chrome_headless)`), which requires
+a local Chrome install; Selenium Manager resolves a matching `chromedriver`
+automatically. Chromedriver is occasionally flaky: retry a failing system spec
+once before investigating it as a bug.
 
 The test environment enforces N+1 detection (Bullet raises), so an N+1 query
 fails the spec that triggers it.
 
-Lint with:
+The same checks the CI runs:
 
 ```bash
-bundle exec rubocop
+bundle exec rubocop      # style
+bin/brakeman             # static security analysis
+bin/bundler-audit        # vulnerable gems
+bin/importmap audit      # vulnerable JavaScript packages
 ```
+
+## Architecture and documentation
+
+- [`docs/architecture.md`](docs/architecture.md): stack, system and data-model
+  diagrams, request flows and key design decisions.
+- [`docs/design-brief.md`](docs/design-brief.md): UI/UX design brief.
+- [`openspec/specs/`](openspec/specs/): the behavior of each capability, as specs.
 
 ## Theme system
 
@@ -154,5 +157,43 @@ already in place.
 
 In **development**, `config/environments/development.rb` already sets
 `config.x.registration_open = true`, so you can create a local user at
-`http://localhost:3000/users/sign_up`. There is no seed user
-(`db/seeds.rb` is empty). Production keeps the closed default.
+`http://localhost:3000/users/sign_up`. You can also use the sample account
+created by `db/seeds.rb` (see Quick start). Production keeps the closed default.
+
+## How this was built
+
+This project was built by a developer directing an AI coding agent, and the
+working record is part of the repository so you can see how, and so anyone who
+wants to continue the work starts with the full context:
+
+- [`openspec/`](openspec/) holds the **spec-driven** record: the specs of record
+  (`openspec/specs/`) and every delivered change with its proposal, specs,
+  design, tasks and verification report (`openspec/changes/archive/`).
+- [`odd/tasks/`](odd/tasks/) holds the **task-driven** record of the later work:
+  one document per feature with the owner's requests quoted verbatim, numbered
+  specs, the tasks with the commit that delivered each one, and an append-only
+  log of decisions, evidence and corrections. A good one to start with is
+  [`odd/tasks/notes-sidebar-improvements.md`](odd/tasks/notes-sidebar-improvements.md).
+
+The way of working, as the records show it: the human states what is wanted and
+makes the product decisions; the agent explores the code, proposes, and
+implements in small reviewable commits; behavior changes are written
+test-first (watching the test fail for the right reason before making it pass);
+results are checked in a real browser, not only in specs; and a review pass is
+run on risky changes.
+
+To continue development: read the newest document in `odd/tasks/`, then the
+specs in `openspec/specs/` for the behavior you are about to touch, and run the
+checks above before and after your change.
+
+## Security
+
+Please report vulnerabilities privately; see [`SECURITY.md`](SECURITY.md).
+
+## Contributing
+
+Contributions are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## License
+
+Released under the [MIT License](LICENSE).

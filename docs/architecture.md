@@ -3,7 +3,7 @@
 Daily Todo List is a server-rendered Rails 8 application: a Notion-style notes
 editor (Folder → Note → Block) and a Trello-style kanban (Board → Column →
 Task) behind Devise authentication. The browser is driven by Hotwire (Turbo
-+ Stimulus); there is no SPA, no JSON API and no JS build step.
++ Stimulus); there is no SPA, no separate frontend and no JS build step.
 
 ## 1. Stack at a glance
 
