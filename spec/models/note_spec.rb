@@ -43,6 +43,33 @@ RSpec.describe Note, type: :model do
     end
   end
 
+  describe 'body document validation (continuous-editor T1/S7)' do
+    # The document shape rules themselves live in Notes::Document (see
+    # spec/models/notes/document_spec.rb) — this only proves the Note model
+    # wired the validator in: an invalid document body makes the whole
+    # Note invalid (errors on :body), so the controller answers 422 and
+    # nothing invalid ever reaches the database.
+    it 'is invalid when body is not a valid doc document' do
+      note = described_class.new(folder: folder, title: 'Plan', body: { 'type' => 'blockquote', 'content' => [] })
+
+      expect(note).not_to be_valid
+      expect(note.errors[:body]).to be_present
+    end
+
+    it 'is valid with a real document body' do
+      body = { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [] }] }
+      note = described_class.new(folder: folder, title: 'Plan', body: body)
+
+      expect(note).to be_valid
+    end
+
+    it 'defaults body to the empty doc document' do
+      note = described_class.create!(folder: folder, title: 'Plan')
+
+      expect(note.body).to eq({ 'type' => 'doc', 'content' => [] })
+    end
+  end
+
   describe 'default title (spec: notes-crud "Inline note creation inside a folder")' do
     it 'falls back to "Sin título" when created with a blank title' do
       note = described_class.create!(folder: folder, title: '')

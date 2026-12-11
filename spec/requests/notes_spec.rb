@@ -226,6 +226,107 @@ RSpec.describe 'Notes', type: :request do
     end
   end
 
+  # continuous-editor T1/S7: the editor autosaves the ONE continuous
+  # document on `notes.body` through the SAME `PATCH /notes/:id` endpoint
+  # (same authorization as the title: `set_note` scopes to
+  # `current_user.notes`, so another user's note is a 404, never a leak).
+  # The payload is JSON (`{note: {body: {type: 'doc', content: [...]}}}`),
+  # exactly what editor_controller.js sends.
+  describe 'PATCH /notes/:id — body document (continuous-editor T1/S7)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto') }
+
+    def document
+      { 'type' => 'doc',
+        'content' => [{ 'type' => 'paragraph',
+                        'content' => [{ 'type' => 'text', 'text' => 'Hola mundo' }] }] }
+    end
+
+    def patch_body(note, body)
+      patch note_path(note), params: { note: { body: body } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+    end
+
+    it 'stores a valid document body on the current user\'s own note' do
+      patch_body(note, document)
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.body).to eq(document)
+    end
+
+    it 'keeps title-and-body PATCHs working on the same endpoint' do
+      patch note_path(note), params: { note: { title: 'Plan Q3', body: document } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.title).to eq('Plan Q3')
+      expect(note.reload.body).to eq(document)
+    end
+
+    it 'answers 400, not 500, when the note param is not a hash' do
+      patch note_path(note), params: { note: 'foo' }
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it 'treats a blank title sent together with a body exactly like the title-only path' do
+      patch note_path(note), params: { note: { title: '', body: document } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.title).to eq('Sin título')
+      expect(note.reload.body).to eq(document)
+    end
+
+    it 'rejects a non-scalar title sent together with a body and leaves the note unchanged' do
+      before = [note.title, note.body]
+
+      patch note_path(note), params: { note: { title: ['x'], body: document } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+
+      expect(response).to have_http_status(:bad_request)
+      expect([note.reload.title, note.body]).to eq(before)
+    end
+
+    it 'still updates the title on a title-only PATCH (existing behavior intact)' do
+      patch note_path(note), params: { note: { title: 'Plan Q3' } }
+
+      expect(note.reload.title).to eq('Plan Q3')
+      expect(note.reload.body).to eq({ 'type' => 'doc', 'content' => [] })
+    end
+
+    it 'rejects an invalid document with 422 and leaves the stored note unchanged' do
+      original_title = note.title
+      original_body = note.body
+
+      patch_body(note, { 'type' => 'blockquote', 'content' => [] })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(note.reload.title).to eq(original_title)
+      expect(note.reload.body).to eq(original_body)
+    end
+
+    it 'rejects an invalid document with 422 and never touches the note\'s blocks' do
+      create(:block, :paragraph, note: note)
+
+      expect do
+        patch_body(note, { 'type' => 'doc', 'content' => 'no-array' })
+      end.not_to(change { note.blocks.count })
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it 'returns 404 for another user\'s note and leaves it unchanged (same as every note action)' do
+      other_note = create(:note, folder: create(:folder, name: 'Ajena'), title: 'Secreto')
+
+      patch_body(other_note, document)
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_note.reload.title).to eq('Secreto')
+      expect(other_note.reload.body).to eq({ 'type' => 'doc', 'content' => [] })
+    end
+  end
+
   describe 'GET /notes/:id/confirm_delete (spec: notes-crud "Deleting a note shows plain copy")' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
     let!(:note) { create(:note, folder: folder, title: 'Plan Q3') }
