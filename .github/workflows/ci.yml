@@ -103,7 +103,7 @@ jobs:
       # a real Chrome binary is required so selenium-webdriver's Selenium
       # Manager can resolve/download a matching chromedriver.
       - name: Set up Chrome for system specs
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: stable
 
