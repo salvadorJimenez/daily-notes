@@ -43,7 +43,10 @@ gem 'kamal', require: false
 gem 'thruster', require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem 'image_processing', '~> 1.2'
+# 2.x fixes critical RCE advisories (GHSA-jm85-wxjw-3vv5, GHSA-v99p-m5vm-fqqc); 1.x is unpatched.
+gem 'image_processing', '~> 2.0'
+# image_processing 2.x no longer pulls in an image backend; Active Storage variants use libvips (see Dockerfile).
+gem 'ruby-vips', require: false
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
