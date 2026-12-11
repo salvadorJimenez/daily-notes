@@ -33,6 +33,31 @@
        data-editor-url-value="<%= note_path(note) %>"
        data-editor-body-value="<%= note.body.to_json %>">
     <div class="note-editor__document" data-editor-target="surface"></div>
+    <%# continuous-editor T2b (S3): the FLOATING formatting bar. Rendered
+        server-side, positioned over the text selection by the Tiptap
+        BubbleMenu extension (only over a non-empty text selection — its
+        default shouldShow); the buttons carry data-format + data-action and
+        editor_controller.js applies the allowlisted commands and keeps
+        aria-pressed in sync. Hidden until the BubbleMenu view shows it
+        (CSS visibility/opacity — no `hidden` attribute, the view manages
+        the element in and out of the DOM). %>
+    <div class="note-editor__bubble-menu" data-editor-target="bubbleMenu"
+         role="toolbar" aria-label="Formato de texto">
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="bold"
+              data-action="mousedown->editor#keepSelection click->editor#bold" aria-label="Negrita" title="Negrita" aria-pressed="false">N</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="italic"
+              data-action="mousedown->editor#keepSelection click->editor#italic" aria-label="Cursiva" title="Cursiva" aria-pressed="false">C</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="strike"
+              data-action="mousedown->editor#keepSelection click->editor#strike" aria-label="Tachado" title="Tachado" aria-pressed="false">S</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="heading1"
+              data-action="mousedown->editor#keepSelection click->editor#heading1" aria-label="Título 1" title="Título 1" aria-pressed="false">T1</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="heading2"
+              data-action="mousedown->editor#keepSelection click->editor#heading2" aria-label="Título 2" title="Título 2" aria-pressed="false">T2</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="heading3"
+              data-action="mousedown->editor#keepSelection click->editor#heading3" aria-label="Título 3" title="Título 3" aria-pressed="false">T3</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="paragraph"
+              data-action="mousedown->editor#keepSelection click->editor#normalText" aria-label="Texto normal" title="Texto normal" aria-pressed="false">¶</button>
+    </div>
     <p class="note-editor__save-status" data-editor-target="status" aria-live="polite" hidden></p>
   </div>
   <div data-controller="sortable" data-sortable-url-value="<%= reorder_note_blocks_path(note) %>">

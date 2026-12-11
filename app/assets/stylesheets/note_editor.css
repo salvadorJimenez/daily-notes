@@ -77,9 +77,13 @@
    ProseMirror mounts inside this div and replaces its content, so the
    div is only a spacing/mount wrapper. */
 .note-editor__document {
-  /* A generous blank area that stays clickable before any text exists. */
+  /* T2b (S1): the empty document is a compact ~6rem area (placeholder text
+     inside it) that grows with the content — the old block list starts
+     right after it. `position: relative` anchors the floating bar, which
+     the BubbleMenu view appends INSIDE this div when it shows. */
+  position: relative;
   margin: 16px 0 8px;
-  min-height: 8rem;
+  min-height: 6rem;
 }
 
 .note-editor__document .ProseMirror {
@@ -129,6 +133,62 @@
 
 .note-editor__save-status--error {
   color: var(--color-error);
+}
+
+/* Floating formatting bar (continuous-editor T2b, S3). Rendered inside
+   .note-editor__document by notes/_editor.html.erb; the Tiptap BubbleMenu
+   view moves it in/out of the DOM on show/hide and sets its position,
+   visibility and opacity inline. The defaults below keep it invisible
+   before the first show (the view only starts managing those inline
+   styles once it is shown at least once). */
+.note-editor__bubble-menu {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+  visibility: hidden;
+  opacity: 0;
+}
+
+.note-editor__bubble-menu-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.note-editor__bubble-menu-btn:hover {
+  background-color: var(--color-inset);
+}
+
+/* The active mark/heading of the selection (kept in sync via aria-pressed
+   by editor_controller.js) is highlighted with the theme accent. */
+.note-editor__bubble-menu-btn[aria-pressed='true'] {
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
+}
+
+/* Placeholder (continuous-editor T2b, S1): Tiptap's Placeholder extension
+   renders a node decoration with `data-placeholder` + `is-editor-empty`
+   while the document is empty; the ::before pseudo-element paints the gray
+   Spanish prompt without it being real, selectable text. */
+.note-editor__document .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-tertiary);
+  pointer-events: none;
 }
 
 .note-editor__blocks {

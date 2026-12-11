@@ -31,6 +31,20 @@ import { Controller } from "@hotwired/stimulus"
 // the document dirty, so the next edit (or the browser `online` event)
 // retries — the content is never silently dropped. Statuses are rendered
 // in the `status` target next to the document (aria-live="polite").
+//
+// T2b (S3): a FLOATING formatting bar (Tiptap BubbleMenu, like
+// Confluence/Notion) appears over a non-empty text selection — the bar's
+// buttons apply exactly the commands the server allowlist accepts
+// (app/models/notes/document.rb: bold, italic, strike, paragraph, heading
+// 1-3) and nothing else, and Tiptap's default keyboard shortcuts (Mod-b,
+// Mod-i, Mod-Shift-s, Mod-Alt-0/1/2/3) work alongside it because the marks
+// and heading extensions behind them were already enabled by StarterKit.
+// The bubble-menu import is dynamic like the rest of Tiptap (preload:
+// false on its pins — a board page must keep requesting no editor
+// modules). The bar element is rendered server-side by
+// notes/_editor.html.erb; the BubbleMenu view positions it over the
+// selection and shows/hides it (visibility/opacity); the controller only
+// keeps its buttons' aria-pressed state in sync with the document.
 const SAVE_DEBOUNCE_MS = 500
 
 // Browsers refuse keepalive request bodies beyond ~64 KB; flushes under
@@ -43,26 +57,59 @@ const STATUS_SAVING = 'Guardando…'
 const STATUS_SAVED = 'Guardado'
 const STATUS_FAILED = 'No se pudo guardar. Reintentando al seguir escribiendo.'
 
-const EMPTY_DOCUMENT = { type: "doc", content: [] }
+// Placeholder shown in the empty document (Spanish UI, T2b/S1); rendered by
+// Tiptap's Placeholder extension via the `is-editor-empty` CSS class.
+const PLACEHOLDER_TEXT = 'Escribe aquí o selecciona texto para darle formato'
+
+// An empty document is normalized to ONE empty paragraph (Tiptap's own
+// empty-doc shape): T2b's Placeholder decoration attaches to a node, so an
+// empty document must contain a paragraph for the prompt to render
+// against. The server validator accepts a paragraph with no content
+// (app/models/notes/document.rb: paragraph children default to []).
+const EMPTY_DOCUMENT = { type: "doc", content: [{ type: "paragraph" }] }
 
 export default class extends Controller {
   static values = { url: String, body: String }
-  static targets = ["surface", "status"]
+  static targets = ["surface", "status", "bubbleMenu"]
 
   connect() {
     this.tornDown = false
     this.timeout = null
     this.dirty = false
     this.bindLifecycle()
-    Promise.all([import("@tiptap/core"), import("@tiptap/starter-kit")])
-      .then(([{ Editor }, { default: StarterKit }]) => {
+    Promise.all([
+      import("@tiptap/core"),
+      import("@tiptap/starter-kit"),
+      import("@tiptap/extension-bubble-menu"),
+      import("@tiptap/extensions")
+    ])
+      .then(([
+        { Editor },
+        { default: StarterKit },
+        { BubbleMenu },
+        { Placeholder }
+      ]) => {
         if (this.tornDown) return
+        const extensions = [
+          StarterKit.configure(this.starterKitOptions()),
+          // T2b (S1): the Spanish placeholder in the empty document.
+          // StarterKit does NOT include Placeholder — it lives in the
+          // separate @tiptap/extensions package.
+          Placeholder.configure({ placeholder: PLACEHOLDER_TEXT })
+        ]
+        if (this.hasBubbleMenuTarget) {
+          extensions.push(BubbleMenu.configure({ element: this.bubbleMenuTarget }))
+        }
         this.editor = new Editor({
           element: this.surfaceTarget,
-          extensions: [StarterKit.configure(this.starterKitOptions())],
+          extensions,
           content: this.initialDocument()
         })
         this.editor.on("update", () => this.scheduleSave())
+        // T2b: the bar's buttons must reflect the active mark/heading of the
+        // selection (aria-pressed); every transaction that could change it
+        // (doc or selection) re-syncs them.
+        this.editor.on("transaction", () => this.syncBubbleMenuState())
       })
   }
 
@@ -74,6 +121,57 @@ export default class extends Controller {
     this.timeout = null
     this.editor?.destroy()
     this.editor = null
+  }
+
+  // Mousedown is cancelled so pressing a bar button never moves the
+  // caret/clears the text selection (the browser's default would start a
+  // new selection gesture outside the contenteditable) — the command then
+  // applies to the selection the bar is anchored over.
+  keepSelection(event) { event.preventDefault() }
+
+  // T2b (S3): floating-bar actions. `chain().focus()` returns focus to the
+  // document so the selection (and the bar over it) survives the click, and
+  // each command maps to one allowlisted node/mark — there is deliberately
+  // no command here for anything the server validator would reject.
+  bold() { this.runCommand((chain) => chain.toggleBold()) }
+
+  italic() { this.runCommand((chain) => chain.toggleItalic()) }
+
+  strike() { this.runCommand((chain) => chain.toggleStrike()) }
+
+  heading1() { this.runCommand((chain) => chain.toggleHeading({ level: 1 })) }
+
+  heading2() { this.runCommand((chain) => chain.toggleHeading({ level: 2 })) }
+
+  heading3() { this.runCommand((chain) => chain.toggleHeading({ level: 3 })) }
+
+  normalText() { this.runCommand((chain) => chain.setParagraph()) }
+
+  runCommand(build) {
+    if (!this.editor) return
+    build(this.editor.chain().focus()).run()
+    this.syncBubbleMenuState()
+  }
+
+  // Keeps every bar button's aria-pressed in sync with the mark/heading
+  // state at the current selection.
+  syncBubbleMenuState() {
+    if (!this.editor || !this.hasBubbleMenuTarget) return
+    this.bubbleMenuTarget.querySelectorAll("button[data-format]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(this.formatActive(button.dataset.format)))
+    })
+  }
+
+  formatActive(format) {
+    switch (format) {
+      case "bold": return this.editor.isActive("bold")
+      case "italic": return this.editor.isActive("italic")
+      case "strike": return this.editor.isActive("strike")
+      case "heading1": return this.editor.isActive("heading", { level: 1 })
+      case "heading2": return this.editor.isActive("heading", { level: 2 })
+      case "heading3": return this.editor.isActive("heading", { level: 3 })
+      default: return this.editor.isActive("paragraph")
+    }
   }
 
   // Everything not in the server allowlist is off; `false` values fully
@@ -101,7 +199,9 @@ export default class extends Controller {
   initialDocument() {
     try {
       const parsed = JSON.parse(this.bodyValue)
-      return parsed?.type === "doc" ? parsed : EMPTY_DOCUMENT
+      // A stored doc with no content (the DB default) is normalized to the
+      // one-empty-paragraph shape — see EMPTY_DOCUMENT above.
+      return parsed?.type === "doc" && parsed.content?.length ? parsed : EMPTY_DOCUMENT
     } catch {
       return EMPTY_DOCUMENT
     }

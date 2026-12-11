@@ -263,6 +263,35 @@ RSpec.describe 'Notes', type: :request do
       expect(note.reload.body).to eq(document)
     end
 
+    # Every shape the editor can produce through the formatting bar (T2b) must be
+    # accepted and stored exactly as sent.
+    {
+      'the empty document with one empty paragraph' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph' }] },
+      'bold, italic and strike on one text node' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [
+          { 'type' => 'text', 'text' => 'Hola',
+            'marks' => [{ 'type' => 'bold' }, { 'type' => 'italic' }, { 'type' => 'strike' }] }
+        ] }] },
+      'headings of level 1, 2 and 3' =>
+        { 'type' => 'doc', 'content' => [1, 2, 3].map do |level|
+          { 'type' => 'heading', 'attrs' => { 'level' => level },
+            'content' => [{ 'type' => 'text', 'text' => "T#{level}" }] }
+        end },
+      'text, a hard break, then more text' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [
+          { 'type' => 'text', 'text' => 'uno' }, { 'type' => 'hardBreak' },
+          { 'type' => 'text', 'text' => 'dos' }
+        ] }] }
+    }.each do |label, editor_document|
+      it "stores #{label} exactly as the editor sends it" do
+        patch_body(note, editor_document)
+
+        expect(response).to have_http_status(:ok)
+        expect(note.reload.body).to eq(editor_document)
+      end
+    end
+
     it 'answers 400, not 500, when the note param is not a hash' do
       patch note_path(note), params: { note: 'foo' }
 

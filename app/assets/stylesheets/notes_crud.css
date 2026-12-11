@@ -260,6 +260,12 @@
   display: none;
 }
 
+/* T2b (S2, owner: "que no se vea como si fuera un input"): the editing
+   field uses the SAME typography as the h1 and carries NO input chrome —
+   no border, no background, no box-shadow ring. The only focus indication
+   is a subtle 1px bottom line on :focus-visible (theme accent), not a
+   ring. Behavior (click to edit, Enter/blur saves, Escape cancels) is
+   untouched — the shared inline-edit controller is unchanged. */
 .note-editor__title-input {
   width: 100%;
   padding: 0;
@@ -267,14 +273,15 @@
   font: inherit;
   font-size: 2rem;
   font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
   background: none;
-  border: none;
-  border-bottom: 1px solid var(--color-accent);
+  border: 0;
   /* T5/S9: long titles wrap inside the input instead of overflowing. */
   overflow-wrap: anywhere;
 }
 
 .note-editor__title-input:focus-visible {
+  border-bottom: 1px solid var(--color-accent);
   outline: none;
-  box-shadow: 0 0 0 2px var(--color-accent);
 }
