@@ -58,3 +58,19 @@ pin 'prosemirror-view', preload: false # @1.44.2
 pin 'rope-sequence', preload: false # @1.3.4
 pin 'w3c-keyname', preload: false # @2.2.8
 pin '@tiptap/core/jsx-runtime', to: '@tiptap--core--jsx-runtime.js', preload: false # @3.35.2
+# continuous-editor T2b (S3): the floating formatting bar. BubbleMenu
+# overlays the editor with a small bar positioned over the text selection;
+# it depends on floating-ui for the positioning and (via @tiptap/pm/tables)
+# on prosemirror-tables for table-cell awareness — both vendored by the
+# same `bin/importmap pin @tiptap/extension-bubble-menu@3.35.2` run.
+# preload: false everywhere: importmap-rails preloads every pin on every
+# page otherwise, and the editor modules are only ever imported
+# dynamically by editor_controller.js on the note page (pinned by a
+# system spec: a board page requests no tiptap/prosemirror module).
+pin '@tiptap/extension-bubble-menu', to: '@tiptap--extension-bubble-menu.js', preload: false # @3.35.2
+pin '@floating-ui/core', to: '@floating-ui--core.js', preload: false # @1.8.0
+pin '@floating-ui/dom', to: '@floating-ui--dom.js', preload: false # @1.8.0
+pin '@floating-ui/utils', to: '@floating-ui--utils.js', preload: false # @0.2.12
+pin '@floating-ui/utils/dom', to: '@floating-ui--utils--dom.js', preload: false # @0.2.12
+pin '@tiptap/pm/tables', to: '@tiptap--pm--tables.js', preload: false # @3.35.2
+pin 'prosemirror-tables', preload: false # @1.8.5
