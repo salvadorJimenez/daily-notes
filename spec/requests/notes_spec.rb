@@ -282,13 +282,88 @@ RSpec.describe 'Notes', type: :request do
         { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [
           { 'type' => 'text', 'text' => 'uno' }, { 'type' => 'hardBreak' },
           { 'type' => 'text', 'text' => 'dos' }
-        ] }] }
+        ] }] },
+      # T3 (S4, S6): the flat lists, the checklist and the code block — stored
+      # EXACTLY as editor_controller.js serializes them (attrs always present
+      # on taskItem/codeBlock, an EMPTY code block without a `content` key).
+      'a bullet list of flat items' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'bulletList', 'content' => %w[Uno Dos].map do |text|
+            { 'type' => 'listItem', 'content' => [
+              { 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => text }] }
+            ] }
+          end }
+        ] },
+      'a checklist with one checked item' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'taskList', 'content' => [
+            { 'type' => 'taskItem', 'attrs' => { 'checked' => true },
+              'content' => [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'Comprar' }] }] }
+          ] }
+        ] },
+      'an empty task item' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'taskList', 'content' => [
+            { 'type' => 'taskItem', 'attrs' => { 'checked' => false }, 'content' => [{ 'type' => 'paragraph' }] }
+          ] }
+        ] },
+      'a code block with a language and verbatim text' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'codeBlock', 'attrs' => { 'language' => 'ruby' },
+            'content' => [{ 'type' => 'text', 'text' => "def uno\n  dos\nend" }] }
+        ] },
+      'the EMPTY code block exactly as the editor serializes it' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'codeBlock', 'attrs' => { 'language' => nil } }] }
     }.each do |label, editor_document|
       it "stores #{label} exactly as the editor sends it" do
         patch_body(note, editor_document)
 
         expect(response).to have_http_status(:ok)
         expect(note.reload.body).to eq(editor_document)
+      end
+    end
+
+    # T3 (S4, S6): every rejected shape answers 422 and leaves the stored note
+    # unchanged — the same loop the "stores ... exactly" map above uses, in
+    # reverse.
+    {
+      'a listItem with text directly inside' => [
+        { 'type' => 'bulletList', 'content' => [{ 'type' => 'listItem', 'content' => [
+          { 'type' => 'text', 'text' => 'x' }
+        ] }] }
+      ],
+      'a nested bulletList inside a listItem' => [
+        { 'type' => 'bulletList', 'content' => [{ 'type' => 'listItem', 'content' => [
+          { 'type' => 'paragraph', 'content' => [] },
+          { 'type' => 'bulletList', 'content' => [] }
+        ] }] }
+      ],
+      'an orderedList' => [{ 'type' => 'orderedList', 'content' => [] }],
+      'a taskItem with checked "yes"' => [
+        { 'type' => 'taskList', 'content' => [{ 'type' => 'taskItem', 'content' => [
+          { 'type' => 'paragraph', 'content' => [] }
+        ], 'attrs' => { 'checked' => 'yes' } }] }
+      ],
+      'a codeBlock containing a paragraph' => [
+        { 'type' => 'codeBlock', 'attrs' => { 'language' => nil }, 'content' => [{ 'type' => 'paragraph' }] }
+      ],
+      'a codeBlock text with marks' => [
+        { 'type' => 'codeBlock', 'attrs' => { 'language' => nil }, 'content' => [
+          { 'type' => 'text', 'text' => 'x', 'marks' => [{ 'type' => 'bold' }] }
+        ] }
+      ],
+      'a codeBlock language with spaces' => [{ 'type' => 'codeBlock', 'attrs' => { 'language' => 'ruby 2' } }],
+      'a bulletList directly inside a paragraph' => [
+        { 'type' => 'paragraph', 'content' => [{ 'type' => 'bulletList', 'content' => [] }] }
+      ]
+    }.each do |label, invalid_content|
+      it "rejects #{label} with 422 and leaves the note unchanged" do
+        original_body = note.body
+
+        patch_body(note, { 'type' => 'doc', 'content' => invalid_content })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(note.reload.body).to eq(original_body)
       end
     end
 

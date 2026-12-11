@@ -65,7 +65,6 @@ RSpec.describe Notes::Document, type: :model do
 
     it 'rejects an unknown node type' do
       expect(described_class.new(doc({ 'type' => 'blockquote', 'content' => [] }))).not_to be_valid
-      expect(described_class.new(doc({ 'type' => 'codeBlock', 'content' => [] }))).not_to be_valid
       expect(described_class.new(doc({ 'type' => 'image', 'attrs' => { 'src' => 'x' } }))).not_to be_valid
     end
 
@@ -187,6 +186,123 @@ RSpec.describe Notes::Document, type: :model do
       heading = { 'type' => 'heading', 'attrs' => { 'level' => 1 }, 'marks' => [{ 'type' => 'bold' }], 'content' => [] }
 
       expect(described_class.new(doc(heading))).not_to be_valid
+    end
+  end
+
+  # T3/S4+S6: the flat lists (one paragraph per item, no nesting), the
+  # checklist and the code block. The valid "empty" shapes here are EXACTLY
+  # what editor.getJSON() serializes (asserted against the browser in the
+  # system parity specs): Tiptap always carries the attrs of taskItem and
+  # codeBlock, an item always holds exactly one paragraph (whose own
+  # `content` is omitted when empty), and an EMPTY code block serializes
+  # WITHOUT a `content` key at all.
+  describe 'lists, checklist and code block (T3)' do
+    def bullet_list_item(text)
+      { 'type' => 'listItem', 'content' => [paragraph(text)] }
+    end
+
+    def bullet_list(*texts)
+      { 'type' => 'bulletList', 'content' => texts.map { |text| bullet_list_item(text) } }
+    end
+
+    def task_item(checked, text = 'Tarea')
+      { 'type' => 'taskItem', 'attrs' => { 'checked' => checked }, 'content' => [paragraph(text)] }
+    end
+
+    def task_list(*items)
+      { 'type' => 'taskList', 'content' => items }
+    end
+
+    def code_block(language, text = nil, marks = nil)
+      node = { 'type' => 'codeBlock', 'attrs' => { 'language' => language } }
+      node['content'] = [{ 'type' => 'text', 'text' => text }.merge(marks ? { 'marks' => marks } : {})] if text
+      node
+    end
+
+    it 'accepts a bullet list of flat items' do
+      expect(described_class.new(doc(bullet_list('Uno', 'Dos')))).to be_valid
+    end
+
+    it 'accepts a checklist with checked true and checked false' do
+      expect(described_class.new(doc(task_list(task_item(false), task_item(true))))).to be_valid
+    end
+
+    it 'accepts an EMPTY list item exactly as the editor serializes it' do
+      item = { 'type' => 'listItem', 'content' => [{ 'type' => 'paragraph' }] }
+
+      expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [item] }))).to be_valid
+    end
+
+    it 'accepts a code block with plain text and a language' do
+      expect(described_class.new(doc(code_block('ruby', 'x = 1')))).to be_valid
+    end
+
+    it 'accepts every language token the pattern allows' do
+      %w[c c++ c# objective-c .net FSharp_4].each do |language|
+        expect(described_class.new(doc(code_block(language, 'x')))).to be_valid
+      end
+    end
+
+    it 'accepts an EMPTY code block without a content key (the editor shape)' do
+      expect(described_class.new(doc(code_block(nil)))).to be_valid
+    end
+
+    describe 'rejections' do
+      it 'rejects a listItem with text directly inside' do
+        item = { 'type' => 'listItem', 'content' => [{ 'type' => 'text', 'text' => 'x' }] }
+
+        expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [item] }))).not_to be_valid
+      end
+
+      it 'rejects a nested bulletList inside a listItem' do
+        item = { 'type' => 'listItem', 'content' => [paragraph('Uno'), bullet_list('Dos')] }
+
+        expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [item] }))).not_to be_valid
+      end
+
+      it 'rejects an orderedList' do
+        expect(described_class.new(doc({ 'type' => 'orderedList', 'content' => [] }))).not_to be_valid
+      end
+
+      it 'rejects a taskItem whose checked attr is not a boolean' do
+        expect(described_class.new(doc(task_list(task_item('yes'))))).not_to be_valid
+      end
+
+      it 'rejects a taskItem with extra attr keys or without the checked attr' do
+        document = doc(task_list({ 'type' => 'taskItem', 'attrs' => { 'checked' => true, 'label' => 'x' },
+                                   'content' => [paragraph('Tarea')] }))
+        expect(described_class.new(document)).not_to be_valid
+
+        document = doc(task_list({ 'type' => 'taskItem', 'content' => [paragraph('Tarea')] }))
+        expect(described_class.new(document)).not_to be_valid
+      end
+
+      it 'rejects a codeBlock containing a paragraph' do
+        expect(described_class.new(doc({ 'type' => 'codeBlock', 'attrs' => { 'language' => nil },
+                                         'content' => [paragraph('x')] }))).not_to be_valid
+      end
+
+      it 'rejects marks on the text inside a codeBlock' do
+        expect(described_class.new(doc(code_block(nil, 'x', [{ 'type' => 'bold' }])))).not_to be_valid
+      end
+
+      it 'rejects a codeBlock language with spaces or longer than 32 chars' do
+        expect(described_class.new(doc(code_block('ruby 2')))).not_to be_valid
+        expect(described_class.new(doc(code_block('a' * 33)))).not_to be_valid
+      end
+
+      it 'rejects a list directly inside a paragraph' do
+        expect(described_class.new(doc(paragraph_with(bullet_list('x'))))).not_to be_valid
+      end
+
+      it 'rejects hand-crafted list shapes the editor cannot load back' do
+        expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [] }))).not_to be_valid
+        expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [{ 'type' => 'listItem' }] })))
+          .not_to be_valid
+        item = { 'type' => 'listItem', 'content' => [paragraph('a'), paragraph('b')] }
+
+        expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [item] }))).not_to be_valid
+      end
     end
   end
 
