@@ -31,12 +31,16 @@
 //   plugin's own outside-click dismiss only works through its mount
 //   helper, which this renderer does not use), and the menu closes when
 //   nothing matches or the caret leaves the query.
-// - Running a command first deletes the `/query` range, then applies the
-//   command: editor.chain().focus().deleteRange(range).<command>().run().
-// - The menu must NOT open inside a code block, a heading or a list/
-//   checklist item — `allow` only accepts a paragraph whose whole
-//   ancestor chain is doc > paragraph (top-level), mirroring the server
-//   validator's place rules.
+// - Running a command first deletes the `/query` range, then CONVERTS THE
+//   CURRENT BLOCK (T4b): inside a list/checklist item the item is lifted
+//   out of its FLAT list first, a heading becomes a paragraph when the
+//   target needs one, and the target is applied with "set" semantics —
+//   the text the user typed stays (see convertBlock below).
+// - The menu opens inside headings and list/checklist items too (T4b,
+//   owner decision) — `allow` rejects ONLY a code block: the caret's
+//   ancestor chain must contain no codeBlock (the trigger rule itself is
+//   unchanged: the character before `/` must be nothing or whitespace, so
+//   `a/b` and `https://x` never trigger).
 // - Accessibility: role="listbox" with role="option" items, the active
 //   item carries aria-selected="true", the editor surface (.ProseMirror)
 //   gets aria-expanded/aria-controls/aria-activedescendant while the menu
@@ -47,13 +51,13 @@ import { Suggestion, exitSuggestion } from "@tiptap/suggestion"
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
 
 const SLASH_COMMANDS = [
-  { label: "Título 1", keywords: ["h1", "titulo", "encabezado"], apply: (chain) => chain.setHeading({ level: 1 }).run() },
-  { label: "Título 2", keywords: ["h2", "titulo", "encabezado"], apply: (chain) => chain.setHeading({ level: 2 }).run() },
-  { label: "Título 3", keywords: ["h3", "titulo", "encabezado"], apply: (chain) => chain.setHeading({ level: 3 }).run() },
-  { label: "Lista con viñetas", keywords: ["lista", "vinetas", "bullet"], apply: (chain) => chain.toggleBulletList().run() },
-  { label: "Lista de tareas", keywords: ["tareas", "checklist", "todo"], apply: (chain) => chain.toggleTaskList().run() },
-  { label: "Bloque de código", keywords: ["code", "codigo"], apply: (chain) => chain.setCodeBlock().run() },
-  { label: "Texto normal", keywords: ["texto", "parrafo", "normal"], apply: (chain) => chain.setParagraph().run() }
+  { label: "Título 1", keywords: ["h1", "titulo", "encabezado"], target: { type: "heading", level: 1 } },
+  { label: "Título 2", keywords: ["h2", "titulo", "encabezado"], target: { type: "heading", level: 2 } },
+  { label: "Título 3", keywords: ["h3", "titulo", "encabezado"], target: { type: "heading", level: 3 } },
+  { label: "Lista con viñetas", keywords: ["lista", "vinetas", "bullet"], target: { type: "bulletList" } },
+  { label: "Lista de tareas", keywords: ["tareas", "checklist", "todo"], target: { type: "taskList" } },
+  { label: "Bloque de código", keywords: ["code", "codigo"], target: { type: "codeBlock" } },
+  { label: "Texto normal", keywords: ["texto", "parrafo", "normal"], target: { type: "paragraph" } }
 ]
 
 const MENU_ID = "note-slash-menu"
@@ -75,14 +79,71 @@ function filterCommands(query) {
     command.keywords.some((keyword) => normalize(keyword).includes(needle)))
 }
 
-// Only a paragraph whose every ancestor is doc > paragraph: rules out code
-// blocks, headings and list/checklist items in one walk.
-function inTopLevelParagraph({ state }) {
+// T4b (owner decision): the menu now also opens inside headings and
+// list/checklist items — the command CONVERTS the block the caret is in.
+// It still never opens inside a code block. The trigger rule itself is the
+// plugin's default matcher (unchanged): the character before `/` must be
+// nothing or whitespace, so `a/b` and `https://x` never trigger.
+function outsideCodeBlock({ state }) {
   const { $from } = state.selection
   for (let depth = $from.depth; depth > 0; depth -= 1) {
-    if ($from.node(depth).type.name !== "paragraph") return false
+    if ($from.node(depth).type.name === "codeBlock") return false
   }
   return true
+}
+
+// T4b: running a command CONVERTS THE CURRENT BLOCK, keeping the text the
+// user already typed in it. Order: delete the /query first, then
+// normalize, then apply the target — with "set" semantics, never toggles
+// that would undo (/h2 in a level-1 heading makes it level 2, in a
+// level-2 heading it keeps it; /lista in a bullet item changes nothing).
+// Inside a list/checklist item the item is first lifted out of its FLAT
+// list (`liftListItem` splits the list in two when the item is in the
+// middle, which is valid), and a heading becomes a paragraph first when
+// the target needs one. A code block target needs NO mark strip of its
+// own: the codeBlock node declares `marks: ''`, so setCodeBlock drops
+// every mark from the converted text itself (the server rejects marks
+// inside a codeBlock, app/models/notes/document.rb) AND keeps the caret
+// collapsed at the end — an explicit strip over a selected range would
+// leave the WHOLE block selected, so the next key typed replaced the
+// user's text (regression pinned by the typing-after examples in
+// note_editor_slash_menu_spec.rb).
+function convertBlock(editor, range, target) {
+  // The plugin's range is pre-transaction, so the deletion runs alone.
+  editor.chain().focus().deleteRange(range).run()
+
+  const { $from } = editor.state.selection
+  const parentName = $from.parent.type.name
+  const grandparentName = $from.node($from.depth - 1).type.name
+  const item = ["listItem", "taskItem"].includes(grandparentName) ? grandparentName : null
+
+  let chain = editor.chain().focus()
+  // Already the target list: set semantics — nothing else to change.
+  if (target.type === "bulletList" && item === "listItem") return chain.run()
+  if (target.type === "taskList" && item === "taskItem") return chain.run()
+  if (item) chain = chain.liftListItem(item)
+
+  switch (target.type) {
+    case "heading":
+      chain.setHeading({ level: target.level }).run()
+      break
+    case "paragraph":
+      // After a lift the block already IS a paragraph; only a heading
+      // needs converting down.
+      if (parentName === "heading") chain.setParagraph().run()
+      else chain.run()
+      break
+    case "bulletList":
+    case "taskList":
+      // wrapInList builds the item the schema requires around the block
+      // (a plain wrapIn could not put a paragraph into a taskList).
+      if (parentName === "heading") chain.setParagraph()
+      chain.wrapInList(target.type).run()
+      break
+    case "codeBlock":
+      chain.setCodeBlock().run()
+      break
+  }
 }
 
 // The suggestion renderer: builds the DOM menu, keeps the ARIA contract in
@@ -296,7 +357,7 @@ const SlashCommands = Extension.create({
         // No visible highlight: keep the query decoration unstyled.
         decorationClass: "note-editor__slash-query",
         items: ({ query }) => filterCommands(query),
-        allow: inTopLevelParagraph,
+        allow: outsideCodeBlock,
         // Escape/outside-click stickiness is the plugin's OWN default: its
         // dismissed-range rule keeps the menu closed while the current
         // match starts at the same `/` as the dismissed query (the query
@@ -307,8 +368,9 @@ const SlashCommands = Extension.create({
         // plus {editor, state, match, transaction, allowSpaces} — there is
         // no `dismissedRange` key, so any callback that reads it always
         // resets and Escape stops sticking.
-        // First delete the /query text, then apply the command.
-        command: ({ editor, range, props }) => props.apply(editor.chain().focus().deleteRange(range)),
+        // First delete the /query text, then convert the current block to
+        // the command's target (convertBlock above).
+        command: ({ editor, range, props }) => convertBlock(editor, range, props.target),
         render: slashMenuRenderer
       })
     ]

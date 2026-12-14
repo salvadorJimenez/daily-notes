@@ -220,26 +220,43 @@ RSpec.describe 'Note editor formatting (continuous-editor T2b)', type: :system d
   end
 
   describe 'title without input look (S2)' do
-    it 'renders the editing field with plain heading typography and no input chrome' do
+    # T4b (owner: "Title look. I want no underline"): asserted WHILE the
+    # field is focused, on computed style and geometry — the caret is the
+    # accepted focus cue, and no border on any side, no outline, no shadow
+    # and no background tint may show in any state. The field must also be
+    # the SAME HEIGHT as the h1 (the old 1px focus underline made it jump).
+    it 'renders the editing field with plain heading typography and no chrome while focused' do
       visit note_path(note)
+      # The h1 is hidden while the field is edited, so its height is
+      # measured BEFORE the click (the field must match it while focused).
+      heading_height = page.evaluate_script(
+        "document.querySelector('.note-editor__title').getBoundingClientRect().height"
+      )
       find('.note-editor__title').click
       find('.note-editor__title-input')
+      # The inline-edit controller focuses the field on activation — the
+      # assertions below are the FOCUSED state.
+      expect(page.evaluate_script('document.activeElement.className')).to eq('note-editor__title-input')
 
       heading = computed_style('.note-editor__title', %w[fontSize fontWeight])
       style = computed_style('.note-editor__title-input',
                              %w[fontSize fontWeight borderTopWidth borderRightWidth
-                                borderLeftWidth borderBottomWidth backgroundColor boxShadow])
+                                borderLeftWidth borderBottomWidth backgroundColor boxShadow
+                                outlineStyle outlineWidth])
+      input_height = page.evaluate_script(
+        "document.querySelector('.note-editor__title-input').getBoundingClientRect().height"
+      )
 
       expect(style['fontSize']).to eq(heading['fontSize'])
       expect(style['fontWeight']).to eq(heading['fontWeight'])
       expect(style['borderTopWidth']).to eq('0px')
       expect(style['borderRightWidth']).to eq('0px')
       expect(style['borderLeftWidth']).to eq('0px')
-      # While the field is focused the only indication is the subtle bottom
-      # line (:focus-visible) — not a ring, not a full border.
-      expect(style['borderBottomWidth']).to eq('1px')
+      expect(style['borderBottomWidth']).to eq('0px')
       expect(style['backgroundColor']).to eq('rgba(0, 0, 0, 0)')
       expect(style['boxShadow']).to eq('none')
+      expect(style['outlineStyle'] == 'none' || style['outlineWidth'] == '0px').to be(true)
+      expect(input_height).to eq(heading_height)
     end
   end
 

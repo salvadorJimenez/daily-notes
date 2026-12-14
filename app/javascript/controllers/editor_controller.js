@@ -130,10 +130,19 @@ export default class extends Controller {
           // StarterKit does NOT include Placeholder — it lives in the
           // separate @tiptap/extensions package.
           Placeholder.configure({ placeholder: PLACEHOLDER_TEXT }),
-          SlashCommands,
           FlatListItem,
           TaskList,
-          FlatTaskItem
+          FlatTaskItem,
+          // T4b: the `/` slash menu must be the LAST extension — Tiptap
+          // builds the plugin list in REVERSED extension order (equal
+          // priorities keep it), and ListItem/TaskItem bind Enter to
+          // splitListItem: with the menu earlier in the array their keymap
+          // ran first and swallowed the Enter that runs a command from
+          // inside a list/task item (the menu closed and the item just
+          // split instead). Last here = its suggestion plugin is FIRST for
+          // keydowns; while no query is active it lets every key fall
+          // through, so nothing else changes.
+          SlashCommands
         ]
         if (this.hasBubbleMenuTarget) {
           extensions.push(BubbleMenu.configure({ element: this.bubbleMenuTarget }))

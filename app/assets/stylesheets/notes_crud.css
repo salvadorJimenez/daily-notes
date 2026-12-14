@@ -262,10 +262,9 @@
 
 /* T2b (S2, owner: "que no se vea como si fuera un input"): the editing
    field uses the SAME typography as the h1 and carries NO input chrome —
-   no border, no background, no box-shadow ring. The only focus indication
-   is a subtle 1px bottom line on :focus-visible (theme accent), not a
-   ring. Behavior (click to edit, Enter/blur saves, Escape cancels) is
-   untouched — the shared inline-edit controller is unchanged. */
+   no border, no background, no box-shadow ring. Behavior (click to edit,
+   Enter/blur saves, Escape cancels) is untouched — the shared
+   inline-edit controller is unchanged. */
 .note-editor__title-input {
   width: 100%;
   padding: 0;
@@ -277,11 +276,21 @@
   line-height: 1.2;
   background: none;
   border: 0;
+  /* T4b (owner: "Title look. I want no underline"): no chrome in ANY
+     state — idle, hover, focus or focus-visible: no border on any side,
+     no outline, no shadow. The caret is the accepted focus cue, and the
+     field now stays the SAME HEIGHT as the h1 in every state (the old 1px
+     :focus-visible underline made it jump while editing). */
+  outline: none;
+  box-shadow: none;
   /* T5/S9: long titles wrap inside the input instead of overflowing. */
   overflow-wrap: anywhere;
 }
 
 .note-editor__title-input:focus-visible {
-  border-bottom: 1px solid var(--color-accent);
+  /* Kept ONLY to beat application.css's shared keyboard-focus ring
+     (`input:focus-visible { outline: 2px ... }` — a bare class rule loses
+     to that element+pseudo-class rule), so the title field shows no ring
+     while focused: the caret is the cue (T4b owner decision). */
   outline: none;
 }
