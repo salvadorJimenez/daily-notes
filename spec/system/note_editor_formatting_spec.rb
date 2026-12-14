@@ -202,7 +202,7 @@ RSpec.describe 'Note editor formatting (continuous-editor T2b)', type: :system d
       visit note_path(note)
       # The editor mounts after the dynamic tiptap imports resolve.
       expect(page).to have_selector('.note-editor__document .ProseMirror')
-      expect(placeholder_content).to eq('"Escribe aquí o selecciona texto para darle formato"')
+      expect(placeholder_content).to eq('"Escribe aquí, usa / para insertar o selecciona texto para darle formato"')
 
       find('.note-editor__document .ProseMirror').send_keys('Hola')
 
@@ -260,19 +260,20 @@ RSpec.describe 'Note editor formatting (continuous-editor T2b)', type: :system d
   # Several updates can queue SEPARATE saves (a selection change already
   # schedules one before the command's toggle), so waiting for one settled
   # fetch is not enough — this loops (still only on real fetches, no fixed
-  # sleeps) until the STORED document satisfies the block, and falls
-  # through to the caller's final assertion on timeout.
+  # sleeps) until the STORED document satisfies the block. The deadline is
+  # checked BETWEEN Selenium calls (never with Timeout.timeout, which would
+  # interrupt an in-flight driver request and corrupt the session) and a
+  # timeout RAISES instead of falling through vacuously.
   def wait_for_stored_state
-    Timeout.timeout(8) do
-      loop do
-        install_fetch_tracker
-        fetches_before = page.evaluate_script('window.__fetchTracker.started')
-        wait_for_fetch_settle(fetches_before)
-        break if yield
-      end
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 8
+    loop do
+      raise 'timed out waiting for the stored document state' if deadline_passed?(deadline)
+
+      install_fetch_tracker
+      fetches_before = page.evaluate_script('window.__fetchTracker.started')
+      wait_for_fetch_settle(fetches_before)
+      return if yield
     end
-  rescue Timeout::Error
-    nil
   end
 
   def expect_stored_mark(type, present:)

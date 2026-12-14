@@ -1,0 +1,318 @@
+// continuous-editor T4 (S6): the `/` slash menu, Confluence-like and
+// keyboard driven. Built on the official @tiptap/suggestion plugin
+// (vendored, exact version — see config/importmap.rb) so the trigger,
+// the query tracking and the Escape/dismiss lifecycle are Tiptap's own.
+//
+// This module is ONLY imported dynamically by editor_controller.js inside
+// its async mount (its pins carry preload: false), so no other page ever
+// downloads it or its tiptap/prosemirror dependencies.
+//
+// Commands: exactly what already exists after T3 (headings 1-3, bullet
+// list, checklist, code block) plus "Texto normal" to go back to a
+// paragraph — only Tiptap commands the server allowlist accepts
+// (app/models/notes/document.rb). Tables, callouts and emojis arrive later
+// (T5/T6) and get their own commands there.
+//
+// Behavior contract (each rule pinned by
+// spec/system/note_editor_slash_menu_spec.rb):
+// - Typing `/` at the start of an empty top-level paragraph or after a
+//   space opens the menu at the caret (the plugin's default matcher: the
+//   character before `/` must be nothing or whitespace, so `a/b` and
+//   `https://x` never trigger); what is typed after `/` filters the list,
+//   case- and accent-insensitively, matching a label OR a keyword.
+// - ArrowUp/ArrowDown move the active item (wrapping around), Enter runs
+//   the active one, Escape closes the menu and leaves the typed text in
+//   place (the plugin's own dismissed-range lifecycle: the menu stays
+//   closed while the caret stays inside the SAME query — the query may
+//   keep growing or shrinking — and re-arms when the caret leaves that
+//   query or a new `/` is typed elsewhere), clicking an item runs it
+//   (mousedown is cancelled so the click never steals the caret), a click
+//   OUTSIDE the editor dismisses it like Escape (exitSuggestion, since the
+//   plugin's own outside-click dismiss only works through its mount
+//   helper, which this renderer does not use), and the menu closes when
+//   nothing matches or the caret leaves the query.
+// - Running a command first deletes the `/query` range, then applies the
+//   command: editor.chain().focus().deleteRange(range).<command>().run().
+// - The menu must NOT open inside a code block, a heading or a list/
+//   checklist item — `allow` only accepts a paragraph whose whole
+//   ancestor chain is doc > paragraph (top-level), mirroring the server
+//   validator's place rules.
+// - Accessibility: role="listbox" with role="option" items, the active
+//   item carries aria-selected="true", the editor surface (.ProseMirror)
+//   gets aria-expanded/aria-controls/aria-activedescendant while the menu
+//   is open, the active item scrolls into view, and Tab is NOT intercepted
+//   (no trap — every other key falls through untouched).
+import { Extension } from "@tiptap/core"
+import { Suggestion, exitSuggestion } from "@tiptap/suggestion"
+import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
+
+const SLASH_COMMANDS = [
+  { label: "Título 1", keywords: ["h1", "titulo", "encabezado"], apply: (chain) => chain.setHeading({ level: 1 }).run() },
+  { label: "Título 2", keywords: ["h2", "titulo", "encabezado"], apply: (chain) => chain.setHeading({ level: 2 }).run() },
+  { label: "Título 3", keywords: ["h3", "titulo", "encabezado"], apply: (chain) => chain.setHeading({ level: 3 }).run() },
+  { label: "Lista con viñetas", keywords: ["lista", "vinetas", "bullet"], apply: (chain) => chain.toggleBulletList().run() },
+  { label: "Lista de tareas", keywords: ["tareas", "checklist", "todo"], apply: (chain) => chain.toggleTaskList().run() },
+  { label: "Bloque de código", keywords: ["code", "codigo"], apply: (chain) => chain.setCodeBlock().run() },
+  { label: "Texto normal", keywords: ["texto", "parrafo", "normal"], apply: (chain) => chain.setParagraph().run() }
+]
+
+const MENU_ID = "note-slash-menu"
+const MENU_LABEL = "Comandos"
+const PLACEMENT = "bottom-start"
+const PLACEMENT_GAP_PX = 4
+// Floor for the viewport-driven max-height (the size middleware clamps the
+// list to whatever fits; below this the list scrolls instead).
+const MENU_MIN_MAX_HEIGHT = 120
+
+// Case- and accent-insensitive substring match against the label and the
+// keywords ("vinetas" finds "viñetas", "h2" finds its keyword).
+const normalize = (text) => text.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")
+
+function filterCommands(query) {
+  const needle = normalize(query.trim())
+  if (!needle) return SLASH_COMMANDS
+  return SLASH_COMMANDS.filter((command) => normalize(command.label).includes(needle) ||
+    command.keywords.some((keyword) => normalize(keyword).includes(needle)))
+}
+
+// Only a paragraph whose every ancestor is doc > paragraph: rules out code
+// blocks, headings and list/checklist items in one walk.
+function inTopLevelParagraph({ state }) {
+  const { $from } = state.selection
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    if ($from.node(depth).type.name !== "paragraph") return false
+  }
+  return true
+}
+
+// The suggestion renderer: builds the DOM menu, keeps the ARIA contract in
+// sync and positions the popup with floating-ui over a virtual element
+// built from the suggestion's clientRect (the decoration around the query).
+function slashMenuRenderer() {
+  let props = null
+  let menu = null
+  let stopPositioning = null
+  let activeIndex = 0
+
+  const editorDom = () => props?.editor?.view?.dom
+
+  // Caret rect: the plugin hands the decoration's clientRect as a FUNCTION
+  // (it re-reads the decoration's bounding box on every call); fall back to
+  // the caret coords when the decoration is not rendered yet.
+  const referenceRect = () => {
+    const candidate = props?.clientRect
+    const rect = typeof candidate === "function" ? candidate() : candidate
+    if (rect) return rect
+    const dom = editorDom()
+    if (!dom || !props) return null
+    return props.editor.view.coordsAtPos(props.range.from)
+  }
+
+  const position = () => {
+    if (!menu || !props) return
+    computePosition({ getBoundingClientRect: referenceRect, contextElement: editorDom() }, menu, {
+      placement: PLACEMENT,
+      strategy: "fixed",
+      middleware: [offset(PLACEMENT_GAP_PX), flip(), shift()]
+    }).then(({ x, y }) => {
+      if (!menu) return
+      menu.style.left = `${x}px`
+      menu.style.top = `${y}px`
+      // Clamp the list to the viewport ourselves: flip picks the roomiest
+      // side and shift keeps it on screen; the height budget is whatever is
+      // left between the anchor and the viewport edge (with a floor, the
+      // list scrolls inside).
+      const anchor = referenceRect()
+      if (anchor) {
+        const below = window.innerHeight - anchor.bottom - PLACEMENT_GAP_PX
+        const above = anchor.top - PLACEMENT_GAP_PX
+        menu.style.maxHeight = `${Math.max(MENU_MIN_MAX_HEIGHT, below, above)}px`
+      }
+    })
+  }
+
+  const setEditorAria = () => {
+    const dom = editorDom()
+    if (!dom) return
+    dom.setAttribute("aria-expanded", "true")
+    dom.setAttribute("aria-controls", MENU_ID)
+    dom.setAttribute("aria-activedescendant", optionId(activeIndex))
+  }
+
+  const clearEditorAria = () => {
+    const dom = editorDom()
+    dom?.removeAttribute("aria-expanded")
+    dom?.removeAttribute("aria-controls")
+    dom?.removeAttribute("aria-activedescendant")
+  }
+
+  const optionId = (index) => `${MENU_ID}-option-${index}`
+
+  // Renders/replaces the option elements and marks the active one.
+  const renderOptions = () => {
+    menu.textContent = ""
+    props.items.forEach((item, index) => {
+      const option = document.createElement("div")
+      option.id = optionId(index)
+      option.className = "note-editor__slash-option"
+      option.setAttribute("role", "option")
+      option.setAttribute("aria-selected", String(index === activeIndex))
+      option.dataset.index = String(index)
+      option.textContent = item.label
+      menu.appendChild(option)
+    })
+    setEditorAria()
+    menu.children[activeIndex]?.scrollIntoView({ block: "nearest" })
+  }
+
+  const destroy = () => {
+    stopPositioning?.()
+    stopPositioning = null
+    menu?.remove()
+    menu = null
+    if (onOutsideMousedown) {
+      document.removeEventListener("mousedown", onOutsideMousedown, true)
+      onOutsideMousedown = null
+    }
+    clearEditorAria()
+    props = null
+  }
+
+  // Outside click = Escape (same dismissed-range semantics: the query text
+  // stays and the menu stays closed while the caret remains in it).
+  // exitSuggestion needs the view, so it is resolved before destroy().
+  const dismissFromOutside = () => {
+    const view = props?.editor?.view
+    if (view) exitSuggestion(view)
+    destroy()
+  }
+
+  let onOutsideMousedown = null
+
+  // Deletes the /query text first (command is pre-bound to the range), then
+  // applies the item's own command; destroying first makes the click/Enter
+  // path idempotent and tears the menu down before the plugin exit cycle.
+  const run = (index) => {
+    const { command, items } = props
+    destroy()
+    command(items[index])
+  }
+
+  const buildMenu = () => {
+    menu = document.createElement("div")
+    menu.id = MENU_ID
+    menu.className = "note-editor__slash-menu"
+    menu.setAttribute("role", "listbox")
+    menu.setAttribute("aria-label", MENU_LABEL)
+    // position: fixed inline as a safety net — the stylesheet is the
+    // source of truth, but the popup must never fall back to static flow
+    // if the stylesheet failed to load.
+    menu.style.position = "fixed"
+    // Pressing an item must not move the caret or blur the editor.
+    menu.addEventListener("mousedown", (event) => event.preventDefault())
+    menu.addEventListener("click", (event) => {
+      const option = event.target.closest('[role="option"]')
+      if (option) run(Number(option.dataset.index))
+    })
+    document.body.appendChild(menu)
+    // A mousedown outside the menu and outside the editor dismisses the
+    // menu (capture so it wins over any other handler); clicks inside the
+    // editor are left to the plugin's own caret-leave rule.
+    onOutsideMousedown = (event) => {
+      if (!menu || !props) return
+      if (!(event.target instanceof Node)) return
+      if (menu.contains(event.target)) return
+      if (editorDom()?.contains(event.target)) return
+      dismissFromOutside()
+    }
+    document.addEventListener("mousedown", onOutsideMousedown, true)
+    // autoUpdate keeps the popup anchored over the caret through scrolls
+    // (the virtual reference carries contextElement = the editor DOM, so
+    // its scroll ancestors — the inner .main-panel — are observed) and
+    // resizes while the menu is open.
+    stopPositioning = autoUpdate({ getBoundingClientRect: referenceRect, contextElement: editorDom() }, menu, position)
+    position()
+  }
+
+  return {
+    onStart(next) { renderMenu(next) },
+    onUpdate(next) { renderMenu(next) },
+    onExit() { destroy() },
+    onKeyDown({ event }) {
+      if (!menu || !props?.items.length) return false
+      switch (event.key) {
+        case "ArrowDown":
+          moveActive(1)
+          return true
+        case "ArrowUp":
+          moveActive(-1)
+          return true
+        case "Enter":
+          run(activeIndex)
+          return true
+        default:
+          return false // Escape is the plugin's own exit; Tab must not trap
+      }
+    }
+  }
+
+  function moveActive(step) {
+    const count = props.items.length
+    activeIndex = (activeIndex + step + count) % count
+    menu.querySelectorAll('[role="option"]').forEach((option, index) => {
+      option.setAttribute("aria-selected", String(index === activeIndex))
+    })
+    const active = menu.children[activeIndex]
+    active?.scrollIntoView({ block: "nearest" })
+    setEditorAria()
+  }
+
+  function renderMenu(next) {
+    props = next
+    // While the plugin's item fetch is in flight it hands over EMPTY items
+    // (initialItems default); rendering that would flicker the menu away
+    // and back on every keystroke/arrow — keep the last rendered state
+    // until the real items for the new query arrive.
+    if (props.loading) return
+    // Nothing matches: the menu closes (the plugin stays armed for a new
+    // `/` and recreates it if the query matches again).
+    if (!props.items.length) { destroy(); return }
+    if (!menu) buildMenu()
+    activeIndex = 0
+    renderOptions()
+  }
+}
+
+const SlashCommands = Extension.create({
+  name: "slashCommands",
+  addProseMirrorPlugins() {
+    return [
+      Suggestion({
+        editor: this.editor,
+        // pluginKey omitted: the plugin's default SuggestionPluginKey instance
+        // (this plugin does not wrap a string into a PluginKey, unlike
+        // bubble-menu — a plain string would crash its own decoration prop).
+        char: "/",
+        // No visible highlight: keep the query decoration unstyled.
+        decorationClass: "note-editor__slash-query",
+        items: ({ query }) => filterCommands(query),
+        allow: inTopLevelParagraph,
+        // Escape/outside-click stickiness is the plugin's OWN default: its
+        // dismissed-range rule keeps the menu closed while the current
+        // match starts at the same `/` as the dismissed query (the query
+        // may grow or shrink) and re-arms for a match that starts
+        // elsewhere or when the caret leaves the query (no match clears
+        // the dismissal). A custom shouldResetDismissed was tried and
+        // REMOVED: its callback receives the dismissed range as `range`
+        // plus {editor, state, match, transaction, allowSpaces} — there is
+        // no `dismissedRange` key, so any callback that reads it always
+        // resets and Escape stops sticking.
+        // First delete the /query text, then apply the command.
+        command: ({ editor, range, props }) => props.apply(editor.chain().focus().deleteRange(range)),
+        render: slashMenuRenderer
+      })
+    ]
+  }
+})
+
+export default SlashCommands

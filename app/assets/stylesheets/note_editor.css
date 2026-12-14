@@ -191,6 +191,41 @@
   pointer-events: none;
 }
 
+/* --- Continuous-editor T4 (S6): the `/` slash menu. The popup element is
+   built by editor/slash_commands.js and appended to document.body with
+   position: fixed inline; the theme tokens keep it readable in both
+   themes, and the z-index sits ABOVE the floating bar (z-index 30).
+   NOTE: comments here MUST be block comments — CSS has no `//` line
+   comments, and a `//` line is a parse error whose recovery silently
+   dropped this whole rule (guarded by spec/assets/stylesheet_comments_spec.rb). */
+.note-editor__slash-menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 220px;
+  max-height: 16rem;
+  padding: 4px;
+  overflow-y: auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+}
+
+.note-editor__slash-option {
+  padding: 8px 8px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Hover and the keyboard-active item (kept in sync via aria-selected by
+   editor/slash_commands.js) share the inset tint, like the bar buttons. */
+.note-editor__slash-option:hover,
+.note-editor__slash-option[aria-selected='true'] {
+  background-color: var(--color-inset);
+}
+
 /* --- Continuous-editor T3 (S4, S6): lists, checklist, code block ---
    Styled with the same --color-* theme tokens as the rest of the editor
    (no hard-coded colors), so light and dark themes both stay readable. */

@@ -16,7 +16,8 @@ import { Controller } from "@hotwired/stimulus"
 // text, heading 1-3, hardBreak, the flat lists, the checklist and the
 // code block + bold/italic/strike marks; everything else (blockquote,
 // horizontal rule, link, underline, ordered list, drop/gap cursors,
-// trailing node) is disabled until its slice arrives. No slash menu — T4.
+// trailing node) is disabled until its slice arrives. The `/` slash menu
+// (T4) is its own module: editor/slash_commands.js.
 //
 // The initial document is embedded by notes/_editor.html.erb as JSON in a
 // data attribute (never raw HTML) and handed to Tiptap as `content`; on
@@ -58,6 +59,13 @@ import { Controller } from "@hotwired/stimulus"
 // checkbox toggles taskItem attrs.checked, and the extra Mod-Shift-8 /
 // Mod-Shift-9 / Mod-Alt-c bindings are Tiptap's own defaults, not
 // invented here.
+//
+// T4 (S6): the `/` slash menu (Confluence-like). The command list and the
+// suggestion wiring live in editor/slash_commands.js (its own module so
+// this controller stays readable); it is imported DYNAMICALLY here with
+// the rest of the editor and pushed as one more extension — its pins
+// carry preload: false, so a board page keeps requesting no editor
+// modules (pinned by a system spec).
 const SAVE_DEBOUNCE_MS = 500
 
 // Browsers refuse keepalive request bodies beyond ~64 KB; flushes under
@@ -70,9 +78,10 @@ const STATUS_SAVING = 'Guardando…'
 const STATUS_SAVED = 'Guardado'
 const STATUS_FAILED = 'No se pudo guardar. Reintentando al seguir escribiendo.'
 
-// Placeholder shown in the empty document (Spanish UI, T2b/S1); rendered by
-// Tiptap's Placeholder extension via the `is-editor-empty` CSS class.
-const PLACEHOLDER_TEXT = 'Escribe aquí o selecciona texto para darle formato'
+// Placeholder shown in the empty document (Spanish UI, T2b/S1 + T4/S6:
+// mentions the / menu); rendered by Tiptap's Placeholder extension via the
+// `is-editor-empty` CSS class.
+const PLACEHOLDER_TEXT = 'Escribe aquí, usa / para insertar o selecciona texto para darle formato'
 
 // An empty document is normalized to ONE empty paragraph (Tiptap's own
 // empty-doc shape): T2b's Placeholder decoration attaches to a node, so an
@@ -98,14 +107,17 @@ export default class extends Controller {
       // T3 (S4): TaskList/TaskItem are NOT in StarterKit (it only ships
       // BulletList/ListItem/OrderedList/ListKeymap from this package), and
       // the item nodes must be extended for the FLAT content rule.
-      import("@tiptap/extension-list")
+      import("@tiptap/extension-list"),
+      // T4 (S6): the `/` slash menu — see editor/slash_commands.js.
+      import("editor/slash_commands")
     ])
       .then(([
         { Editor },
         { default: StarterKit },
         { BubbleMenu },
         { Placeholder },
-        { ListItem, TaskList, TaskItem }
+        { ListItem, TaskList, TaskItem },
+        { default: SlashCommands }
       ]) => {
         if (this.tornDown) return
         // T3 (S4): flat items — exactly ONE paragraph per item, so the
@@ -118,6 +130,7 @@ export default class extends Controller {
           // StarterKit does NOT include Placeholder — it lives in the
           // separate @tiptap/extensions package.
           Placeholder.configure({ placeholder: PLACEHOLDER_TEXT }),
+          SlashCommands,
           FlatListItem,
           TaskList,
           FlatTaskItem

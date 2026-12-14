@@ -74,3 +74,18 @@ pin '@floating-ui/utils', to: '@floating-ui--utils.js', preload: false # @0.2.12
 pin '@floating-ui/utils/dom', to: '@floating-ui--utils--dom.js', preload: false # @0.2.12
 pin '@tiptap/pm/tables', to: '@tiptap--pm--tables.js', preload: false # @3.35.2
 pin 'prosemirror-tables', preload: false # @1.8.5
+# continuous-editor T4 (S6): the `/` slash menu. @tiptap/suggestion is the
+# official Tiptap autocomplete plugin (same pin discipline: exact version,
+# `preload: false` — every editor import stays dynamic, see
+# editor_controller.js). Its runtime imports (@tiptap/core,
+# @tiptap/pm/state, @tiptap/pm/view, @floating-ui/dom) are all vendored
+# already. NOTE: `bin/importmap pin` re-resolves EVERY transitive pin and
+# rewrites config/importmap.rb, so the pin line below is kept by hand
+# (jspm re-resolution bumped prosemirror-transform/view to newer patch
+# versions and stripped `preload: false` — restored; the vendored file
+# itself came from the exact URL in its header).
+pin '@tiptap/suggestion', to: '@tiptap--suggestion.js', preload: false # @3.35.2
+# The slash-command module (app/javascript/editor/slash_commands.js) is
+# imported dynamically by editor_controller.js — preload: false keeps the
+# whole editor bundle off every other page.
+pin_all_from 'app/javascript/editor', under: 'editor', preload: false
