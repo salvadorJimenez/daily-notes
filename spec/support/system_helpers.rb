@@ -17,6 +17,14 @@ module SystemHelpers
     # post-login marker makes every subsequent step deterministic.
     expect(page).to have_content('NOTAS')
   end
+
+  # True once the monotonic deadline has passed. Deadline checks in wait
+  # helpers must run BETWEEN Selenium calls — Timeout.timeout would
+  # interrupt an in-flight driver HTTP request mid-call and corrupt the
+  # browser session for the rest of the run.
+  def deadline_passed?(deadline)
+    Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+  end
 end
 
 RSpec.configure do |config|

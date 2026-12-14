@@ -130,19 +130,18 @@ RSpec.describe 'Note editor lists and code block (continuous-editor T3)', type: 
   # Several updates can queue SEPARATE saves (e.g. the checkbox toggle and
   # the click's focus transaction), so waiting for one settled fetch is not
   # enough — this loops (only on real fetches, no fixed sleeps) until the
-  # STORED document satisfies the block, and falls through to the caller's
-  # final assertion on timeout.
+  # STORED document satisfies the block. The deadline is checked BETWEEN
+  # Selenium calls and a timeout RAISES with a clear message.
   def wait_for_stored_state
-    Timeout.timeout(8) do
-      loop do
-        install_fetch_tracker
-        fetches_before = page.evaluate_script('window.__fetchTracker.started')
-        wait_for_fetch_settle(fetches_before)
-        break if yield
-      end
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 8
+    loop do
+      raise 'timed out waiting for the stored document state' if deadline_passed?(deadline)
+
+      install_fetch_tracker
+      fetches_before = page.evaluate_script('window.__fetchTracker.started')
+      wait_for_fetch_settle(fetches_before)
+      return if yield
     end
-  rescue Timeout::Error
-    nil
   end
 
   def select_backwards(editor, chars)
