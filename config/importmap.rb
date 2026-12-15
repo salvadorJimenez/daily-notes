@@ -85,6 +85,15 @@ pin 'prosemirror-tables', preload: false # @1.8.5
 # versions and stripped `preload: false` — restored; the vendored file
 # itself came from the exact URL in its header).
 pin '@tiptap/suggestion', to: '@tiptap--suggestion.js', preload: false # @3.35.2
+# continuous-editor T5a (S4): the official Tiptap table extension (same pin
+# discipline: exact version, `preload: false` — every editor import stays
+# dynamic, see editor_controller.js). Its runtime imports (@tiptap/core,
+# @tiptap/pm/state, @tiptap/pm/tables) are all vendored already. NOTE: the
+# `bin/importmap pin` run re-resolves EVERY transitive pin and rewrites
+# config/importmap.rb (it bumped prosemirror versions and stripped
+# `preload: false` on the T4 run), so the file was downloaded through a
+# scratch Importmap::Packager copy and the pin line below is kept by hand.
+pin '@tiptap/extension-table', to: '@tiptap--extension-table.js', preload: false # @3.35.2
 # The slash-command module (app/javascript/editor/slash_commands.js) is
 # imported dynamically by editor_controller.js — preload: false keeps the
 # whole editor bundle off every other page.
