@@ -6,6 +6,12 @@ require 'rails_helper'
 # gets a development sample account WITH sample content, so the app is not an
 # empty shell. Seeds must be development-only (the password is public), idempotent,
 # and must never add content to an account that already has data.
+#
+# continuous-editor T7c: sample note content is ONE notes.body Tiptap
+# document per note — covering paragraph, heading, bullet list, checklist,
+# table, callout and code block — valid under Notes::Document (the notes
+# would not even save otherwise, but these examples pin it down). The old
+# per-note Block rows are no longer created; the boards are untouched.
 RSpec.describe 'db/seeds.rb' do
   def run_seeds_in(environment)
     allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new(environment))
@@ -22,16 +28,18 @@ RSpec.describe 'db/seeds.rb' do
       expect(dev_user.valid_password?('Test1234')).to be(true)
     end
 
-    it 'fills an empty account with folders, notes covering every block type, and a populated board' do
+    it 'fills an empty account with folders, notes whose documents cover every node type, and a populated board' do
       run_seeds_in('development')
 
       expect(dev_user.folders.count).to be >= 2
       expect(dev_user.notes.count).to be >= 3
-      expect(dev_user.blocks.distinct.pluck(:block_type))
-        .to match_array(%w[paragraph heading checklist bulleted_list table])
       expect(dev_user.boards.count).to be >= 1
       expect(dev_user.tasks.count).to be >= 4
       expect(dev_user.boards.first.columns.map { |column| column.tasks.count }).to all(be >= 1)
+
+      node_types = dev_user.notes.flat_map { |note| note.body['content'] || [] }.pluck('type').uniq
+      expect(node_types)
+        .to include('heading', 'paragraph', 'taskList', 'bulletList', 'table', 'callout', 'codeBlock')
     end
 
     it 'is idempotent: running it again changes no rows and leaves the account untouched' do
@@ -39,7 +47,7 @@ RSpec.describe 'db/seeds.rb' do
       account_before = dev_user.reload.attributes.slice('encrypted_password', 'updated_at')
 
       expect { run_seeds_in('development') }
-        .not_to(change { [User.count, Folder.count, Note.count, Block.count, Board.count, Column.count, Task.count] })
+        .not_to(change { [User.count, Folder.count, Note.count, Board.count, Column.count, Task.count] })
       expect(dev_user.reload.attributes.slice('encrypted_password', 'updated_at')).to eq(account_before)
     end
 
