@@ -306,6 +306,131 @@ RSpec.describe Notes::Document, type: :model do
     end
   end
 
+  # T5a (S4): tables. The accepted shapes here are EXACTLY what
+  # editor.getJSON() serializes for an inserted table (measured in the
+  # browser; the system specs pin the same shapes): a table holds rows,
+  # a row holds cells, and a cell ALWAYS carries the three attrs
+  # {colspan, rowspan, colwidth} (ProseMirror serializes every declared
+  # attr, like taskItem's checked) and holds one or more paragraphs (an
+  # empty paragraph serializes WITHOUT a `content` key). A cell/header
+  # without attrs is a shape the editor could not have produced.
+  describe 'tables (T5a)' do
+    def header_cell
+      { 'type' => 'tableHeader', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+        'content' => [{ 'type' => 'paragraph' }] }
+    end
+
+    def cell(attrs = { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil }, paragraphs = nil)
+      paragraphs ||= [{ 'type' => 'paragraph' }]
+      { 'type' => 'tableCell', 'attrs' => attrs, 'content' => paragraphs }
+    end
+
+    def table_row(*cells)
+      { 'type' => 'tableRow', 'content' => cells }
+    end
+
+    def table(*table_rows)
+      { 'type' => 'table', 'content' => table_rows }
+    end
+
+    it 'accepts a 3x3 table with a header row exactly as the editor serializes it' do
+      body_table = table(
+        table_row(header_cell, header_cell, header_cell),
+        table_row(cell, cell, cell),
+        table_row(cell, cell, cell)
+      )
+
+      expect(described_class.new(doc(body_table, { 'type' => 'paragraph' }))).to be_valid
+    end
+
+    it 'accepts spans, a colwidth array and more than one paragraph in a cell' do
+      wide = cell({ 'colspan' => 2, 'rowspan' => 1, 'colwidth' => [120, 130] },
+                  [paragraph('Ancho'), paragraph('Segunda')])
+      tall = cell({ 'colspan' => 1, 'rowspan' => 2, 'colwidth' => nil })
+
+      expect(described_class.new(doc(table(table_row(header_cell, header_cell), table_row(wide, tall))))).to be_valid
+    end
+
+    it 'accepts a 100x20 table under the 1 MB cap' do
+      rows = Array.new(20) do |row_index|
+        table_row(*Array.new(100) { row_index.zero? ? header_cell : cell })
+      end
+      document = doc(table(*rows), { 'type' => 'paragraph' })
+
+      expect(document.to_json.bytesize).to be < described_class::MAX_SERIALIZED_BYTES
+      expect(described_class.new(document)).to be_valid
+    end
+
+    describe 'rejections' do
+      it 'rejects a table with text directly inside' do
+        expect(described_class.new(doc(table({ 'type' => 'text', 'text' => 'x' })))).not_to be_valid
+      end
+
+      it 'rejects a row holding a paragraph' do
+        expect(described_class.new(doc(table(table_row(paragraph('x')))))).not_to be_valid
+      end
+
+      it 'rejects a cell holding a list, a heading, bare text or a code block' do
+        [{ 'type' => 'bulletList', 'content' => [] },
+         { 'type' => 'heading', 'attrs' => { 'level' => 1 }, 'content' => [] },
+         { 'type' => 'text', 'text' => 'x' },
+         { 'type' => 'codeBlock', 'attrs' => { 'language' => nil } }].each do |child|
+          expect(described_class.new(doc(table(table_row(cell(nil, [child])))))).not_to be_valid
+        end
+      end
+
+      it 'rejects an empty table, a row without cells and a cell without a paragraph' do
+        expect(described_class.new(doc(table))).not_to be_valid
+        expect(described_class.new(doc(table(table_row)))).not_to be_valid
+        expect(described_class.new(doc(table(table_row(cell(nil, [])))))).not_to be_valid
+      end
+
+      it 'rejects a table inside a cell and a table inside a list item' do
+        nested = table(table_row(cell))
+        expect(described_class.new(doc(table(table_row(cell(nil, [nested])))))).not_to be_valid
+
+        item = { 'type' => 'listItem', 'content' => [paragraph('x'), nested] }
+        expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [item] }))).not_to be_valid
+      end
+
+      it 'rejects colspan/rowspan outside 1..50 or not a positive integer' do
+        [{ 'colspan' => 0, 'rowspan' => 1, 'colwidth' => nil },
+         { 'colspan' => '2', 'rowspan' => 1, 'colwidth' => nil },
+         { 'colspan' => 1.5, 'rowspan' => 1, 'colwidth' => nil },
+         { 'colspan' => 51, 'rowspan' => 1, 'colwidth' => nil },
+         { 'colspan' => 1, 'rowspan' => 0, 'colwidth' => nil },
+         { 'colspan' => 1, 'rowspan' => 2.5, 'colwidth' => nil }].each do |attrs|
+          expect(described_class.new(doc(table(table_row(cell(attrs)))))).not_to be_valid
+        end
+      end
+
+      it 'rejects colwidth values that are not arrays of positive integers under 4000' do
+        attrs = { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil }
+        expect(described_class.new(doc(table(table_row(cell(attrs)))))).to be_valid
+
+        [%w[a], [0], [4001], [120, 'x'], 120].each do |colwidth|
+          attrs = { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => colwidth }
+          expect(described_class.new(doc(table(table_row(cell(attrs)))))).not_to be_valid
+        end
+      end
+
+      it 'rejects extra attr keys and a cell without the attrs key' do
+        extra = { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil, 'align' => 'left' }
+        expect(described_class.new(doc(table(table_row(cell(extra)))))).not_to be_valid
+
+        plain = { 'type' => 'tableCell', 'content' => [{ 'type' => 'paragraph' }] }
+        expect(described_class.new(doc(table(table_row(plain))))).not_to be_valid
+      end
+
+      it 'rejects marks on non-text table nodes (marks stay text-only)' do
+        marked = cell.merge('marks' => [])
+        expect(described_class.new(doc(table(table_row(marked))))).not_to be_valid
+
+        expect(described_class.new(doc(table.merge('marks' => [])))).not_to be_valid
+      end
+    end
+  end
+
   describe 'performance (T2a)' do
     it 'serializes the document once per validation' do
       document = doc(paragraph('hola'))

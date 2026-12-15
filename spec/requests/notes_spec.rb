@@ -367,6 +367,122 @@ RSpec.describe 'Notes', type: :request do
       end
     end
 
+    # T5a (S4): the table shapes, stored EXACTLY as editor.getJSON()
+    # serializes them (attrs always present on cells, an empty cell
+    # paragraph without a `content` key), and every hand-crafted table
+    # shape the editor cannot produce, rejected with 422. The builders are
+    # lambdas: the maps below are evaluated in the example-group scope,
+    # where instance helper methods are not available.
+    cell_attrs = { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil }.freeze
+
+    cell_paragraph = lambda do |text = nil|
+      text ? { 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => text }] } : { 'type' => 'paragraph' }
+    end
+
+    header_cell = lambda do |text = nil|
+      { 'type' => 'tableHeader', 'attrs' => cell_attrs, 'content' => [cell_paragraph.call(text)] }
+    end
+
+    body_cell = lambda do |text = nil, attrs = cell_attrs|
+      { 'type' => 'tableCell', 'attrs' => attrs, 'content' => [cell_paragraph.call(text)] }
+    end
+
+    stored_table_row = ->(*cells) { { 'type' => 'tableRow', 'content' => cells } }
+
+    stored_table = ->(*rows) { { 'type' => 'table', 'content' => rows } }
+
+    it 'stores a 3x3 table with a header row exactly as the editor serializes it' do
+      editor_document = { 'type' => 'doc', 'content' => [
+        stored_table.call(
+          stored_table_row.call(header_cell.call, header_cell.call, header_cell.call),
+          stored_table_row.call(body_cell.call, body_cell.call, body_cell.call),
+          stored_table_row.call(body_cell.call, body_cell.call, body_cell.call)
+        ),
+        { 'type' => 'paragraph' }
+      ] }
+
+      patch_body(note, editor_document)
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.body).to eq(editor_document)
+    end
+
+    it 'stores a table with spans, a colwidth array, cell text and a two-paragraph cell' do
+      editor_document = { 'type' => 'doc', 'content' => [
+        stored_table.call(
+          stored_table_row.call(header_cell.call('Uno'), header_cell.call('Dos')),
+          stored_table_row.call(body_cell.call('Ancho', cell_attrs.merge('colspan' => 2, 'colwidth' => [120, 130]))),
+          stored_table_row.call(
+            body_cell.call(nil, cell_attrs.merge('rowspan' => 2)),
+            { 'type' => 'tableCell', 'attrs' => cell_attrs,
+              'content' => [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'a' }] },
+                            { 'type' => 'paragraph' }] }
+          )
+        )
+      ] }
+
+      patch_body(note, editor_document)
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.body).to eq(editor_document)
+    end
+
+    bad_cell = lambda do |children = nil|
+      { 'type' => 'tableCell', 'attrs' => cell_attrs, 'content' => children || [{ 'type' => 'paragraph' }] }
+    end
+    cell_holding = ->(children = nil) { stored_table.call(stored_table_row.call(bad_cell.call(children))) }
+    span_bad = lambda do |overrides|
+      stored_table.call(stored_table_row.call(body_cell.call(nil, cell_attrs.merge(overrides))))
+    end
+
+    {
+      'a table with text directly inside' => [stored_table.call({ 'type' => 'text', 'text' => 'x' })],
+      'a row holding a paragraph' => [stored_table.call(stored_table_row.call({ 'type' => 'paragraph' }))],
+      'a cell holding a list' => [cell_holding.call([{ 'type' => 'bulletList', 'content' => [] }])],
+      'a cell holding a heading' => [cell_holding.call(
+        [{ 'type' => 'heading', 'attrs' => { 'level' => 1 }, 'content' => [] }]
+      )],
+      'a cell holding bare text' => [cell_holding.call([{ 'type' => 'text', 'text' => 'x' }])],
+      'a cell holding a code block' => [cell_holding.call(
+        [{ 'type' => 'codeBlock', 'attrs' => { 'language' => nil } }]
+      )],
+      'an empty table' => [stored_table.call],
+      'a row without cells' => [stored_table.call({ 'type' => 'tableRow', 'content' => [] })],
+      'a cell without a paragraph' => [cell_holding.call([])],
+      'a table inside a cell' => [cell_holding.call(
+        [stored_table.call(stored_table_row.call(body_cell.call))]
+      )],
+      'a table inside a list item' => [
+        { 'type' => 'bulletList', 'content' => [
+          { 'type' => 'listItem', 'content' => [{ 'type' => 'paragraph' },
+                                                stored_table.call(stored_table_row.call(body_cell.call))] }
+        ] }
+      ],
+      'a cell with colspan 0' => [span_bad.call('colspan' => 0)],
+      'a cell with colspan "2"' => [span_bad.call('colspan' => '2')],
+      'a cell with colspan 1.5' => [span_bad.call('colspan' => 1.5)],
+      'a cell with rowspan 51' => [span_bad.call('rowspan' => 51)],
+      'a cell with colwidth ["a"]' => [span_bad.call('colwidth' => ['a'])],
+      'a cell with a colwidth entry over the cap' => [span_bad.call('colwidth' => [4001])],
+      'a cell with extra attr keys' => [span_bad.call('align' => 'left')],
+      'a cell without the attrs key' => [stored_table.call(stored_table_row.call(
+                                                             { 'type' => 'tableCell',
+                                                               'content' => [{ 'type' => 'paragraph' }] }
+                                                           ))],
+      'marks on a table cell' => [stored_table.call(stored_table_row.call(
+                                                      bad_cell.call.merge('marks' => [])
+                                                    ))]
+    }.each do |label, invalid_content|
+      it "rejects #{label} with 422 and leaves the note unchanged" do
+        original_body = note.body
+
+        patch_body(note, { 'type' => 'doc', 'content' => invalid_content })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(note.reload.body).to eq(original_body)
+      end
+    end
+
     it 'answers 400, not 500, when the note param is not a hash' do
       patch note_path(note), params: { note: 'foo' }
 

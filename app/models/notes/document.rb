@@ -21,43 +21,45 @@ module Notes
 
     ALLOWED_NODE_TYPES = %w[
       doc paragraph text heading hardBreak bulletList listItem taskList taskItem codeBlock
+      table tableRow tableCell tableHeader
     ].freeze
     ALLOWED_MARK_TYPES = %w[bold italic strike].freeze
 
     MAX_SERIALIZED_BYTES = 1.megabyte
     MAX_DEPTH = 20
 
-    # T3 (S6): the `codeBlock` language token the backtick input rule stores.
-    LANGUAGE_PATTERN = /\A[A-Za-z0-9_+#.-]+\z/
-
     # T2a/S1 parent/child rules as single obvious constants — later slices
-    # (tables, callouts in T5/T6) extend these and the maps below: `doc`
-    # holds only block nodes; inline nodes are leaves with no content of
-    # their own; and only `text` carries marks — NONE inside a codeBlock
-    # (checked in valid_tree?, it holds only plain text).
-    BLOCK_NODE_TYPES = %w[paragraph heading bulletList taskList codeBlock].freeze
+    # (tables T5a, callouts T6) extend these and the maps below: `doc`
+    # holds only block nodes; inline nodes are leaves; only `text` carries
+    # marks — NONE inside a codeBlock (checked in valid_child?).
+    BLOCK_NODE_TYPES = %w[paragraph heading bulletList taskList codeBlock table].freeze
     INLINE_NODE_TYPES = %w[text hardBreak].freeze
 
     # Children each container node may hold. A node type missing here is a
     # leaf: it may not carry content at all. T3 (S4): flat by construction —
     # a bulletList holds only listItems, a taskList only taskItems, and an
-    # item holds ONLY one paragraph (no nesting, no ordered lists; the
-    # Tiptap item nodes' `content` is configured to the same single
-    # paragraph so the browser can never produce more than this accepts).
+    # item holds ONLY one paragraph (the Tiptap item nodes' `content` is
+    # configured to the same single paragraph). T5a (S4): a table holds
+    # only rows, a row only cells/headers (at least one of each) and a
+    # cell/header holds one or more paragraphs ONLY — the Tiptap cell nodes
+    # are extended to `content: 'paragraph+'` so lists, headings and code
+    # blocks can never be produced inside a cell, and a table inside a
+    # cell or a list item is rejected by these rules.
     ALLOWED_CHILD_NODE_TYPES = {
       'doc' => BLOCK_NODE_TYPES, 'paragraph' => INLINE_NODE_TYPES, 'heading' => INLINE_NODE_TYPES,
       'bulletList' => %w[listItem], 'listItem' => %w[paragraph],
-      'taskList' => %w[taskItem], 'taskItem' => %w[paragraph], 'codeBlock' => %w[text]
+      'taskList' => %w[taskItem], 'taskItem' => %w[paragraph], 'codeBlock' => %w[text],
+      'table' => %w[tableRow], 'tableRow' => %w[tableCell tableHeader],
+      'tableCell' => %w[paragraph], 'tableHeader' => %w[paragraph]
     }.freeze
 
     # Tiptap always serializes a list WITH its item(s) and an item WITH its
-    # one paragraph (the schema requires them), so an empty list, an item
-    # without its paragraph, or an item with more than one is a hand-crafted
+    # one paragraph, so anything outside [minimum, maximum] is a hand-made
     # shape the editor could not load back — rejected. A codeBlock may be
-    # empty: the editor serializes an empty one WITHOUT a `content` key
-    # (the system parity specs assert that browser shape).
+    # empty (the editor serializes it WITHOUT a `content` key).
     CHILD_COUNT_RULES = {
-      'bulletList' => [1, nil], 'listItem' => [1, 1], 'taskList' => [1, nil], 'taskItem' => [1, 1]
+      'bulletList' => [1, nil], 'listItem' => [1, 1], 'taskList' => [1, nil], 'taskItem' => [1, 1],
+      'table' => [1, nil], 'tableRow' => [1, nil], 'tableCell' => [1, nil], 'tableHeader' => [1, nil]
     }.freeze
 
     # Only these top-level keys exist per node type — any extra key is an
@@ -66,7 +68,9 @@ module Notes
       'doc' => %w[type content], 'paragraph' => %w[type content], 'text' => %w[type text marks],
       'heading' => %w[type attrs content], 'hardBreak' => %w[type],
       'bulletList' => %w[type content], 'listItem' => %w[type content], 'taskList' => %w[type content],
-      'taskItem' => %w[type attrs content], 'codeBlock' => %w[type attrs content]
+      'taskItem' => %w[type attrs content], 'codeBlock' => %w[type attrs content],
+      'table' => %w[type content], 'tableRow' => %w[type content],
+      'tableCell' => %w[type attrs content], 'tableHeader' => %w[type attrs content]
     }.freeze
 
     TOO_LARGE_MESSAGE = 'is too large (1 MB maximum)'
@@ -155,37 +159,12 @@ module Notes
     def valid_node_shape?(node, type)
       case type
       when 'text' then node['text'].is_a?(String)
-      when 'heading' then valid_heading_attrs?(node['attrs'])
-      when 'taskItem' then valid_task_item_attrs?(node['attrs'])
-      when 'codeBlock' then valid_code_block_attrs?(node['attrs'])
+      when 'heading' then NodeAttrs.valid_heading?(node['attrs'])
+      when 'taskItem' then NodeAttrs.valid_task_item?(node['attrs'])
+      when 'codeBlock' then NodeAttrs.valid_code_block?(node['attrs'])
+      when 'tableCell', 'tableHeader' then CellAttrs.valid?(node['attrs'])
       else true
       end
-    end
-
-    # `heading` is the only node that carries attrs, and only
-    # `{"level": 1..3}` (S3: headings H1-H3, no free font sizes).
-    def valid_heading_attrs?(attrs)
-      attrs.is_a?(Hash) && attrs.keys.sort == %w[level] &&
-        attrs['level'].is_a?(Integer) && (1..3).cover?(attrs['level'])
-    end
-
-    # T3 (S4): `taskItem` carries only {"checked" => true|false} — exactly
-    # that key, a real boolean. Tiptap always serializes the attr, so a
-    # missing one is a hand-crafted shape and is rejected.
-    def valid_task_item_attrs?(attrs)
-      attrs.is_a?(Hash) && attrs.keys.sort == %w[checked] && [true, false].include?(attrs['checked'])
-    end
-
-    # T3 (S6): `codeBlock` carries only {"language" => ...} — nil (the
-    # editor's default for ```) or a 1..32 char token such as `ruby`,
-    # `c++`, `c#` or `.net`, matching the language word the backtick input
-    # rule stores. Tiptap always serializes the attr.
-    def valid_code_block_attrs?(attrs)
-      return false unless attrs.is_a?(Hash) && attrs.keys.sort == %w[language]
-
-      language = attrs['language']
-      language.nil? ||
-        (language.is_a?(String) && (1..32).cover?(language.length) && language.match?(LANGUAGE_PATTERN))
     end
 
     def valid_marks?(marks)
