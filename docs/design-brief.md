@@ -4,7 +4,7 @@
 
 A personal productivity webapp built primarily in Rails (Hotwire: Stimulus + Turbo Streams + SortableJS), combining:
 
-- A **Notion-style block-based note editor** — notes organized in flat folders, each note built from reorderable blocks (paragraph, heading, checklist, bulleted list, table).
+- A **Notion-style continuous note editor** — notes organized in flat folders, each note ONE continuous rich-text document (headings, paragraphs, bullet lists, checklists, tables, colored callouts and code blocks, driven by a `/` command menu), with no draggable or reorderable sections: moving content is cut and paste inside the document.
 - A **Trello-style kanban task tracker** — multiple boards, each with user-defined, unlimited, addable/reorderable columns (e.g. To Do / In Progress / Done as a starting example, not a fixed set) and draggable task cards.
 
 Target platform: **webapp, desktop-first** (single user today, multi-user-ready data model).
@@ -87,7 +87,9 @@ App
 │   └── Tableros (section)
 │       └── Board (flat list)
 ├── Note Editor (main panel when a note is selected)
-│   └── Blocks: paragraph | heading | checklist | bulleted-list | table
+│   └── ONE continuous document: title + rich text
+│       (headings · paragraphs · lists · checklists · tables ·
+│        callouts · code blocks, via the / command menu)
 └── Board View (main panel when a board is selected)
     └── Columns: To Do | In Progress | Done → Task cards
         └── Task Detail (modal, on card click)
@@ -112,13 +114,15 @@ App
 - **Root frame**: `Note Editor`, 900×0 (auto-height), vertical layout, padding 32/36.
 - **Sections**:
   1. `Header` — note title as large bold text (Title 1/Display scale), editable-looking (no visible input chrome, just large text).
-  2. `Blocks` — vertical stack, gap 4-8px between blocks, each block row = `grip-vertical` drag-handle icon (left, muted color, 16px) + block content:
-     - Paragraph block: body-sized placeholder text (2-3 lines)
-     - Heading block: bold, larger text (Title 2 scale)
-     - Checklist block: 3 rows, each with a checkbox icon (`square` unchecked / `square-check-big` checked — 1 checked, 2 unchecked) + label text (checked item uses strikethrough + muted color)
-     - Bulleted list block: 3 items, each with a bullet dot + text
-     - Table block: 3 columns × 2 rows, inset-surface cell backgrounds, thin borders, plain text per cell
-  3. `Add Block Affordance` — subtle row with `plus` icon (16px, tertiary color) + "Agregar bloque" text, low-contrast/ghost styling.
+  2. `Continuous document` — one rich-text surface (Tiptap/ProseMirror), vertical flow of blocks with no drag handles and no per-block chrome:
+     - Paragraphs: body-sized text.
+     - Headings: bold, larger text (H1-H3 only, no free font sizes).
+     - Checklist: rows with a real checkbox each (checked item uses strikethrough + muted color).
+     - Bullet list: disc bullets.
+     - Table: 3×3 grid, inset header cells, thin borders, Tab between cells.
+     - Callout: full-width colored panel (info/success/warning/error) with an emoji in a left gutter.
+     - Code block: monospace snippet on an inset background, whitespace preserved.
+  3. `Command affordances` — a floating formatting bar over a text selection (Negrita/Cursiva/Tachado, Título 1-3, Texto normal) and a `/`-triggered command menu (Título 1-3, Texto normal, Lista con viñetas, Lista de tareas, Bloque de código, Tabla, /info /exito /advertencia /error, /emoji). No "+ Agregar bloque" picker and no drag handles — the note has no reorderable sections.
 
 ### Screen 3 — Kanban Board
 - **Root frame**: `Kanban Board`, 1200×0, horizontal layout, padding 32/36, gap 24.
@@ -196,7 +200,7 @@ A small ghost icon button — `sun` icon in light mode / `moon` icon in dark mod
 | Component | Used in |
 |---|---|
 | Sidebar nav row (icon + label + optional chevron) | Screen 1 |
-| Block row (drag handle + content) | Screen 2 |
+| Editor floating bars (formatting bar over a selection; table controls in a table; `/` command menu) | Screen 2 |
 | Task card | Screens 3 |
 | Column dropdown/select | Screen 4 |
 | Primary/secondary button | Screen 4, Screens 5-9 |
@@ -211,7 +215,7 @@ A small ghost icon button — `sun` icon in light mode / `moon` icon in dark mod
 
 ## 7. Implementation workflow (OpenPencil MCP)
 
-For each screen: `design_skeleton` (root + sections, with the style guide above) → `design_content` per section (using the content spec in §5/§8) → `design_refine` on the full tree. Keep each section to ~10-30 nodes per the tool's own planning guidance; the Kanban columns and Note blocks are already split into per-column/self-contained sections to stay under that limit.
+For each screen: `design_skeleton` (root + sections, with the style guide above) → `design_content` per section (using the content spec in §5/§8) → `design_refine` on the full tree. Keep each section to ~10-30 nodes per the tool's own planning guidance; the Kanban columns and the note document's blocks are already split into per-column/self-contained sections to stay under that limit.
 
 ## 8. Create / Edit / Delete patterns
 

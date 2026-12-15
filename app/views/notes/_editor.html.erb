@@ -1,15 +1,9 @@
-<%# Note Editor (spec: note-editor, block-reorder). Each block's
-    `_show`/`_form` partial self-wraps in a Turbo Frame (see
-    app/controllers/blocks_controller.rb), and `blocks/_row` wraps THAT in
-    the shared `.block-row` drag-handle wrapper (WU2 block-reorder-ui) — so
-    `#note-editor-blocks`'s direct children are `.block-row` divs, one per
-    Block regardless of type — click-to-edit still swaps a single block's
-    inner Turbo Frame in place, and `blocks#create` appends a new row here
-    via turbo_stream. The outer `data-controller="sortable"` div mounts
-    `sortable_controller.js` against `PATCH /notes/:note_id/blocks/reorder`;
-    `.sortable-error` is the hidden-by-default banner it reveals on a
-    failed reorder (mirrors `dialog_controller.js`'s error-banner pattern).
-    Note title inline-editing: `notes/_title` (task 5.11). %>
+<%# Note Editor (spec: note-editor, continuous-editor). ONE continuous
+    rich-text document (Tiptap/ProseMirror) — the note has NO draggable or
+    reorderable sections (continuous-editor S5): moving content is done by
+    cut and paste inside the document (the old block list was removed in
+    T7b; SortableJS stays for board columns and tasks). Note title
+    inline-editing: `notes/_title` (task 5.11). %>
 <article class="note-editor note-editor--<%= note.font_family %>">
   <%# S13: which folder this note lives in, for context only (not a link). %>
   <nav class="note-editor__breadcrumb" aria-label="Carpeta de la nota">
@@ -17,13 +11,91 @@
     <span class="note-editor__breadcrumb-name"><%= note.folder.name %></span>
   </nav>
   <%= render 'notes/title', note: note %>
-  <div data-controller="sortable" data-sortable-url-value="<%= reorder_note_blocks_path(note) %>">
-    <div class="note-editor__blocks" id="note-editor-blocks" data-sortable-target="list">
-      <% note.blocks.each do |block| %>
-        <%= render 'blocks/row', block: block %>
-      <% end %>
+  <%# continuous-editor T1 (S7) + T2a: the note's ONE continuous rich-text
+      document, edited by editor_controller.js (Tiptap), autosaved as JSON
+      on `notes.body` via PATCH /notes/:id. The initial document is
+      embedded as JSON in the data attribute — ERB escaping makes it safe
+      (never raw HTML, never html_safe on user data). The controller mounts
+      Tiptap into the `surface` target (the document div — Tiptap replaces
+      its content, which is why the status paragraph lives outside it as a
+      sibling inside the controller's own element) and reports
+      Guardando…/Guardado/failure in it (aria-live="polite", hidden until
+      the first save). This is the note's ONLY content surface: the old
+      block list was removed in T7b (S5) — the note page shows just the
+      title and this document. %>
+  <div class="note-editor__document-group"
+       data-controller="editor"
+       data-editor-url-value="<%= note_path(note) %>"
+       data-editor-body-value="<%= note.body.to_json %>">
+    <div class="note-editor__document" data-editor-target="surface"></div>
+    <%# continuous-editor T2b (S3): the FLOATING formatting bar. Rendered
+        server-side, positioned over the text selection by the Tiptap
+        BubbleMenu extension (only over a non-empty text selection — its
+        default shouldShow); the buttons carry data-format + data-action and
+        editor_controller.js applies the allowlisted commands and keeps
+        aria-pressed in sync. Hidden until the BubbleMenu view shows it
+        (CSS visibility/opacity — no `hidden` attribute, the view manages
+        the element in and out of the DOM). %>
+    <div class="note-editor__bubble-menu" data-editor-target="bubbleMenu"
+         role="toolbar" aria-label="Formato de texto">
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="bold"
+              data-action="mousedown->editor#keepSelection click->editor#bold" aria-label="Negrita" title="Negrita" aria-pressed="false">N</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="italic"
+              data-action="mousedown->editor#keepSelection click->editor#italic" aria-label="Cursiva" title="Cursiva" aria-pressed="false">C</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="strike"
+              data-action="mousedown->editor#keepSelection click->editor#strike" aria-label="Tachado" title="Tachado" aria-pressed="false">S</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="heading1"
+              data-action="mousedown->editor#keepSelection click->editor#heading1" aria-label="Título 1" title="Título 1" aria-pressed="false">T1</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="heading2"
+              data-action="mousedown->editor#keepSelection click->editor#heading2" aria-label="Título 2" title="Título 2" aria-pressed="false">T2</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="heading3"
+              data-action="mousedown->editor#keepSelection click->editor#heading3" aria-label="Título 3" title="Título 3" aria-pressed="false">T3</button>
+      <button type="button" class="note-editor__bubble-menu-btn" data-format="paragraph"
+              data-action="mousedown->editor#keepSelection click->editor#normalText" aria-label="Texto normal" title="Texto normal" aria-pressed="false">¶</button>
     </div>
-    <p class="sortable-error" hidden aria-live="polite">No se pudo reordenar. Inténtalo de nuevo.</p>
+    <%# continuous-editor T5b (S4): the TABLE CONTROLS bar. Rendered
+        server-side like the formatting bar, hidden by CSS
+        (visibility/opacity) and shown/positioned by editor_controller.js
+        only while the editor HAS focus and the caret is inside a table
+        cell, anchored to the caret's CELL with the already vendored
+        @floating-ui/dom (below the active row, flipping above it near the
+        viewport bottom, clamped inside the viewport).
+        role="toolbar": reachable WITHOUT a mouse — the key is
+        platform-specific (⌘⌥T on macOS, Ctrl+Alt+T elsewhere) and is
+        written into the hint by editor_controller.js from
+        navigator.platform (the static text below is the no-JS fallback);
+        the shortcut focuses the bar, Tab moves between its buttons,
+        Enter/Space activate, Escape closes it and returns the focus to
+        the cell, and the focus leaving the bar hides it. Buttons carry
+        data-table-action; editor_controller.js applies the matching
+        Tiptap table command in ONE transaction (one undo step) and
+        re-places the caret collapsed at the end of a sensible cell's
+        text. %>
+    <div class="note-editor__table-controls" data-editor-target="tableControls"
+         role="toolbar" aria-label="Controles de tabla">
+      <span class="note-editor__table-controls-hint">Tabla</span>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addRowBefore"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar fila arriba" title="Agregar fila arriba">Fila arriba</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addRowAfter"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar fila abajo" title="Agregar fila abajo">Fila abajo</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addColumnBefore"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar columna a la izquierda" title="Agregar columna a la izquierda">Columna izquierda</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addColumnAfter"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar columna a la derecha" title="Agregar columna a la derecha">Columna derecha</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="deleteRow"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Eliminar fila" title="Eliminar fila">Eliminar fila</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="deleteColumn"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Eliminar columna" title="Eliminar columna">Eliminar columna</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="deleteTable"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Eliminar tabla" title="Eliminar tabla">Eliminar tabla</button>
+    </div>
+    <p class="note-editor__save-status" data-editor-target="status" aria-live="polite" hidden></p>
   </div>
-  <%= render 'notes/add_block', note: note %>
 </article>

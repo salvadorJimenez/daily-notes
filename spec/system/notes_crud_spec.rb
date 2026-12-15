@@ -234,9 +234,9 @@ RSpec.describe 'Notes CRUD (inline create/rename, delete confirmation)', type: :
       expect(note.reload.title).to eq('Plan de proyecto')
     end
 
-    # WARNING: the title field reuses the same `autosave` controller PR4
-    # fixed for blocks, but that reuse was never directly tested on the
-    # title field itself.
+    # WARNING: the title field reuses the same `autosave` Stimulus
+    # controller as the old per-block edit forms did, but that reuse was
+    # never directly tested on the title field itself.
     it 'does not submit or persist a change when the title field is blurred unmodified' do
       visit note_path(note)
 

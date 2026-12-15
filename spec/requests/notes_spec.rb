@@ -67,21 +67,21 @@ RSpec.describe 'Notes', type: :request do
     end
   end
 
-  describe 'GET /notes/:id (spec: note-editor "Blocks render in position order")' do
+  # continuous-editor T7b (S5): the note page renders ONLY the continuous
+  # editor — the old block rows are no longer rendered, even though the
+  # blocks stay in the database until the discard step (T7e/S8).
+  describe 'GET /notes/:id (spec: note-editor, continuous-editor)' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
     let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto', font_family: :serif) }
-    # Created out of position order on purpose: creation order must not
-    # determine render order, only the stored `position` does.
     let!(:heading) { create(:block, :heading, note: note, position: 1) }
     let!(:paragraph) { create(:block, :paragraph, note: note, position: 0) }
 
-    it 'renders the blocks in ascending position order regardless of creation order' do
+    it 'renders no old block content, and keeps the blocks in the database' do
       get note_path(note)
 
-      paragraph_index = response.body.index(paragraph.content['text'])
-      heading_index = response.body.index(heading.content['text'])
-
-      expect(paragraph_index).to be < heading_index
+      expect(response.body).not_to include(paragraph.content['text'])
+      expect(response.body).not_to include(heading.content['text'])
+      expect(note.blocks.count).to eq(2)
     end
 
     it "applies the note's font_family" do
@@ -223,6 +223,327 @@ RSpec.describe 'Notes', type: :request do
 
       expect(note.reload.title).to eq('Sin título')
       expect(response.body).to include('Sin título')
+    end
+  end
+
+  # continuous-editor T1/S7: the editor autosaves the ONE continuous
+  # document on `notes.body` through the SAME `PATCH /notes/:id` endpoint
+  # (same authorization as the title: `set_note` scopes to
+  # `current_user.notes`, so another user's note is a 404, never a leak).
+  # The payload is JSON (`{note: {body: {type: 'doc', content: [...]}}}`),
+  # exactly what editor_controller.js sends.
+  describe 'PATCH /notes/:id — body document (continuous-editor T1/S7)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto') }
+
+    def document
+      { 'type' => 'doc',
+        'content' => [{ 'type' => 'paragraph',
+                        'content' => [{ 'type' => 'text', 'text' => 'Hola mundo' }] }] }
+    end
+
+    def patch_body(note, body)
+      patch note_path(note), params: { note: { body: body } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+    end
+
+    it 'stores a valid document body on the current user\'s own note' do
+      patch_body(note, document)
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.body).to eq(document)
+    end
+
+    it 'keeps title-and-body PATCHs working on the same endpoint' do
+      patch note_path(note), params: { note: { title: 'Plan Q3', body: document } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.title).to eq('Plan Q3')
+      expect(note.reload.body).to eq(document)
+    end
+
+    # Every shape the editor can produce through the formatting bar (T2b) must be
+    # accepted and stored exactly as sent.
+    {
+      'the empty document with one empty paragraph' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph' }] },
+      'bold, italic and strike on one text node' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [
+          { 'type' => 'text', 'text' => 'Hola',
+            'marks' => [{ 'type' => 'bold' }, { 'type' => 'italic' }, { 'type' => 'strike' }] }
+        ] }] },
+      'headings of level 1, 2 and 3' =>
+        { 'type' => 'doc', 'content' => [1, 2, 3].map do |level|
+          { 'type' => 'heading', 'attrs' => { 'level' => level },
+            'content' => [{ 'type' => 'text', 'text' => "T#{level}" }] }
+        end },
+      'text, a hard break, then more text' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [
+          { 'type' => 'text', 'text' => 'uno' }, { 'type' => 'hardBreak' },
+          { 'type' => 'text', 'text' => 'dos' }
+        ] }] },
+      # T3 (S4, S6): the flat lists, the checklist and the code block — stored
+      # EXACTLY as editor_controller.js serializes them (attrs always present
+      # on taskItem/codeBlock, an EMPTY code block without a `content` key).
+      'a bullet list of flat items' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'bulletList', 'content' => %w[Uno Dos].map do |text|
+            { 'type' => 'listItem', 'content' => [
+              { 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => text }] }
+            ] }
+          end }
+        ] },
+      'a checklist with one checked item' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'taskList', 'content' => [
+            { 'type' => 'taskItem', 'attrs' => { 'checked' => true },
+              'content' => [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'Comprar' }] }] }
+          ] }
+        ] },
+      'an empty task item' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'taskList', 'content' => [
+            { 'type' => 'taskItem', 'attrs' => { 'checked' => false }, 'content' => [{ 'type' => 'paragraph' }] }
+          ] }
+        ] },
+      'a code block with a language and verbatim text' =>
+        { 'type' => 'doc', 'content' => [
+          { 'type' => 'codeBlock', 'attrs' => { 'language' => 'ruby' },
+            'content' => [{ 'type' => 'text', 'text' => "def uno\n  dos\nend" }] }
+        ] },
+      'the EMPTY code block exactly as the editor serializes it' =>
+        { 'type' => 'doc', 'content' => [{ 'type' => 'codeBlock', 'attrs' => { 'language' => nil } }] }
+    }.each do |label, editor_document|
+      it "stores #{label} exactly as the editor sends it" do
+        patch_body(note, editor_document)
+
+        expect(response).to have_http_status(:ok)
+        expect(note.reload.body).to eq(editor_document)
+      end
+    end
+
+    # T3 (S4, S6): every rejected shape answers 422 and leaves the stored note
+    # unchanged — the same loop the "stores ... exactly" map above uses, in
+    # reverse.
+    {
+      'a listItem with text directly inside' => [
+        { 'type' => 'bulletList', 'content' => [{ 'type' => 'listItem', 'content' => [
+          { 'type' => 'text', 'text' => 'x' }
+        ] }] }
+      ],
+      'a nested bulletList inside a listItem' => [
+        { 'type' => 'bulletList', 'content' => [{ 'type' => 'listItem', 'content' => [
+          { 'type' => 'paragraph', 'content' => [] },
+          { 'type' => 'bulletList', 'content' => [] }
+        ] }] }
+      ],
+      'an orderedList' => [{ 'type' => 'orderedList', 'content' => [] }],
+      'a taskItem with checked "yes"' => [
+        { 'type' => 'taskList', 'content' => [{ 'type' => 'taskItem', 'content' => [
+          { 'type' => 'paragraph', 'content' => [] }
+        ], 'attrs' => { 'checked' => 'yes' } }] }
+      ],
+      'a codeBlock containing a paragraph' => [
+        { 'type' => 'codeBlock', 'attrs' => { 'language' => nil }, 'content' => [{ 'type' => 'paragraph' }] }
+      ],
+      'a codeBlock text with marks' => [
+        { 'type' => 'codeBlock', 'attrs' => { 'language' => nil }, 'content' => [
+          { 'type' => 'text', 'text' => 'x', 'marks' => [{ 'type' => 'bold' }] }
+        ] }
+      ],
+      'a codeBlock language with spaces' => [{ 'type' => 'codeBlock', 'attrs' => { 'language' => 'ruby 2' } }],
+      'a bulletList directly inside a paragraph' => [
+        { 'type' => 'paragraph', 'content' => [{ 'type' => 'bulletList', 'content' => [] }] }
+      ]
+    }.each do |label, invalid_content|
+      it "rejects #{label} with 422 and leaves the note unchanged" do
+        original_body = note.body
+
+        patch_body(note, { 'type' => 'doc', 'content' => invalid_content })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(note.reload.body).to eq(original_body)
+      end
+    end
+
+    # T5a (S4): the table shapes, stored EXACTLY as editor.getJSON()
+    # serializes them (attrs always present on cells, an empty cell
+    # paragraph without a `content` key), and every hand-crafted table
+    # shape the editor cannot produce, rejected with 422. The builders are
+    # lambdas: the maps below are evaluated in the example-group scope,
+    # where instance helper methods are not available.
+    cell_attrs = { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil }.freeze
+
+    cell_paragraph = lambda do |text = nil|
+      text ? { 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => text }] } : { 'type' => 'paragraph' }
+    end
+
+    header_cell = lambda do |text = nil|
+      { 'type' => 'tableHeader', 'attrs' => cell_attrs, 'content' => [cell_paragraph.call(text)] }
+    end
+
+    body_cell = lambda do |text = nil, attrs = cell_attrs|
+      { 'type' => 'tableCell', 'attrs' => attrs, 'content' => [cell_paragraph.call(text)] }
+    end
+
+    stored_table_row = ->(*cells) { { 'type' => 'tableRow', 'content' => cells } }
+
+    stored_table = ->(*rows) { { 'type' => 'table', 'content' => rows } }
+
+    it 'stores a 3x3 table with a header row exactly as the editor serializes it' do
+      editor_document = { 'type' => 'doc', 'content' => [
+        stored_table.call(
+          stored_table_row.call(header_cell.call, header_cell.call, header_cell.call),
+          stored_table_row.call(body_cell.call, body_cell.call, body_cell.call),
+          stored_table_row.call(body_cell.call, body_cell.call, body_cell.call)
+        ),
+        { 'type' => 'paragraph' }
+      ] }
+
+      patch_body(note, editor_document)
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.body).to eq(editor_document)
+    end
+
+    it 'stores a table with spans, a colwidth array, cell text and a two-paragraph cell' do
+      editor_document = { 'type' => 'doc', 'content' => [
+        stored_table.call(
+          stored_table_row.call(header_cell.call('Uno'), header_cell.call('Dos')),
+          stored_table_row.call(body_cell.call('Ancho', cell_attrs.merge('colspan' => 2, 'colwidth' => [120, 130]))),
+          stored_table_row.call(
+            body_cell.call(nil, cell_attrs.merge('rowspan' => 2)),
+            { 'type' => 'tableCell', 'attrs' => cell_attrs,
+              'content' => [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'a' }] },
+                            { 'type' => 'paragraph' }] }
+          )
+        )
+      ] }
+
+      patch_body(note, editor_document)
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.body).to eq(editor_document)
+    end
+
+    bad_cell = lambda do |children = nil|
+      { 'type' => 'tableCell', 'attrs' => cell_attrs, 'content' => children || [{ 'type' => 'paragraph' }] }
+    end
+    cell_holding = ->(children = nil) { stored_table.call(stored_table_row.call(bad_cell.call(children))) }
+    span_bad = lambda do |overrides|
+      stored_table.call(stored_table_row.call(body_cell.call(nil, cell_attrs.merge(overrides))))
+    end
+
+    {
+      'a table with text directly inside' => [stored_table.call({ 'type' => 'text', 'text' => 'x' })],
+      'a row holding a paragraph' => [stored_table.call(stored_table_row.call({ 'type' => 'paragraph' }))],
+      'a cell holding a list' => [cell_holding.call([{ 'type' => 'bulletList', 'content' => [] }])],
+      'a cell holding a heading' => [cell_holding.call(
+        [{ 'type' => 'heading', 'attrs' => { 'level' => 1 }, 'content' => [] }]
+      )],
+      'a cell holding bare text' => [cell_holding.call([{ 'type' => 'text', 'text' => 'x' }])],
+      'a cell holding a code block' => [cell_holding.call(
+        [{ 'type' => 'codeBlock', 'attrs' => { 'language' => nil } }]
+      )],
+      'an empty table' => [stored_table.call],
+      'a row without cells' => [stored_table.call({ 'type' => 'tableRow', 'content' => [] })],
+      'a cell without a paragraph' => [cell_holding.call([])],
+      'a table inside a cell' => [cell_holding.call(
+        [stored_table.call(stored_table_row.call(body_cell.call))]
+      )],
+      'a table inside a list item' => [
+        { 'type' => 'bulletList', 'content' => [
+          { 'type' => 'listItem', 'content' => [{ 'type' => 'paragraph' },
+                                                stored_table.call(stored_table_row.call(body_cell.call))] }
+        ] }
+      ],
+      'a cell with colspan 0' => [span_bad.call('colspan' => 0)],
+      'a cell with colspan "2"' => [span_bad.call('colspan' => '2')],
+      'a cell with colspan 1.5' => [span_bad.call('colspan' => 1.5)],
+      'a cell with rowspan 51' => [span_bad.call('rowspan' => 51)],
+      'a cell with colwidth ["a"]' => [span_bad.call('colwidth' => ['a'])],
+      'a cell with a colwidth entry over the cap' => [span_bad.call('colwidth' => [4001])],
+      'a cell with extra attr keys' => [span_bad.call('align' => 'left')],
+      'a cell without the attrs key' => [stored_table.call(stored_table_row.call(
+                                                             { 'type' => 'tableCell',
+                                                               'content' => [{ 'type' => 'paragraph' }] }
+                                                           ))],
+      'marks on a table cell' => [stored_table.call(stored_table_row.call(
+                                                      bad_cell.call.merge('marks' => [])
+                                                    ))]
+    }.each do |label, invalid_content|
+      it "rejects #{label} with 422 and leaves the note unchanged" do
+        original_body = note.body
+
+        patch_body(note, { 'type' => 'doc', 'content' => invalid_content })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(note.reload.body).to eq(original_body)
+      end
+    end
+
+    it 'answers 400, not 500, when the note param is not a hash' do
+      patch note_path(note), params: { note: 'foo' }
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it 'treats a blank title sent together with a body exactly like the title-only path' do
+      patch note_path(note), params: { note: { title: '', body: document } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.title).to eq('Sin título')
+      expect(note.reload.body).to eq(document)
+    end
+
+    it 'rejects a non-scalar title sent together with a body and leaves the note unchanged' do
+      before = [note.title, note.body]
+
+      patch note_path(note), params: { note: { title: ['x'], body: document } }.to_json,
+                             headers: { 'CONTENT_TYPE' => 'application/json' }
+
+      expect(response).to have_http_status(:bad_request)
+      expect([note.reload.title, note.body]).to eq(before)
+    end
+
+    it 'still updates the title on a title-only PATCH (existing behavior intact)' do
+      patch note_path(note), params: { note: { title: 'Plan Q3' } }
+
+      expect(note.reload.title).to eq('Plan Q3')
+      expect(note.reload.body).to eq({ 'type' => 'doc', 'content' => [] })
+    end
+
+    it 'rejects an invalid document with 422 and leaves the stored note unchanged' do
+      original_title = note.title
+      original_body = note.body
+
+      patch_body(note, { 'type' => 'blockquote', 'content' => [] })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(note.reload.title).to eq(original_title)
+      expect(note.reload.body).to eq(original_body)
+    end
+
+    it 'rejects an invalid document with 422 and never touches the note\'s blocks' do
+      create(:block, :paragraph, note: note)
+
+      expect do
+        patch_body(note, { 'type' => 'doc', 'content' => 'no-array' })
+      end.not_to(change { note.blocks.count })
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it 'returns 404 for another user\'s note and leaves it unchanged (same as every note action)' do
+      other_note = create(:note, folder: create(:folder, name: 'Ajena'), title: 'Secreto')
+
+      patch_body(other_note, document)
+
+      expect(response).to have_http_status(:not_found)
+      expect(other_note.reload.title).to eq('Secreto')
+      expect(other_note.reload.body).to eq({ 'type' => 'doc', 'content' => [] })
     end
   end
 

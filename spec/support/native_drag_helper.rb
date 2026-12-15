@@ -127,18 +127,19 @@ module NativeDragHelper
   # Not every drag necessarily fires a request (e.g. a genuine no-op drop);
   # the timeout is a ceiling, not an expected wait — real assertions in the
   # calling spec surface a stalled/failed request as their own failure
-  # instead of this helper hanging indefinitely.
+  # instead of this helper hanging indefinitely. The deadline is checked
+  # BETWEEN Selenium calls (never with Timeout.timeout: firing it mid-call
+  # interrupts an in-flight driver HTTP request and corrupts the whole
+  # session for the rest of the run).
   def wait_for_fetch_settle(fetches_before, timeout: 5)
-    Timeout.timeout(timeout) do
-      loop do
-        state = page.evaluate_script('window.__fetchTracker')
-        break if state['started'] > fetches_before && state['pending'].zero?
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    loop do
+      state = page.evaluate_script('window.__fetchTracker')
+      return if state['started'] > fetches_before && state['pending'].zero?
+      return if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
-        sleep 0.02
-      end
+      sleep 0.02
     end
-  rescue Timeout::Error
-    nil
   end
 
   def dispatch_pointerdown(source)

@@ -33,18 +33,19 @@ Rails.application.routes.draw do
     member { get :confirm_delete }
   end
 
-  # block reorder (drag-and-drop-reorder WU2, spec: block-reorder,
-  # reorder-persistence): `PATCH /notes/:note_id/blocks/reorder` is a
-  # collection route (no single :id target — it renumbers the whole
-  # sibling scope from a synthetic `ids[]` order), nested alongside
-  # `create` under its Note.
+  # folder/note CRUD (notes-core WU5, spec: notes-crud): `POST
+  # /folders/:id/notes` is deep-nested for create only (shallow, so it does
+  # not also generate a redundant top-level alias since only :create is
+  # nested); `confirm_delete` is a member route rendering the contents-aware
+  # Delete Confirmation Dialog before the real `DELETE`.
+  # continuous-editor T7b (S5): the note's block routes (nested block
+  # create/reorder and the shallow block edit/update) were REMOVED with the
+  # old block UI — the note is one continuous document, so there are no
+  # block CRUD endpoints anymore. The `blocks` TABLE and the Block model
+  # stay (the irreversible discard step T7e/S8 needs them later).
   resources :notes, only: %i[show update destroy] do
-    resources :blocks, only: [:create] do
-      collection { patch :reorder }
-    end
     member { get :confirm_delete }
   end
-  resources :blocks, only: %i[edit update]
 
   # Per-user UI preferences (notes-sidebar-improvements T5/S4, decision
   # L3/L10 "por usuario, solo notas, se puede reactivar"): a single `update`

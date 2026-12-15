@@ -2,9 +2,7 @@
 
 # Shared error handling for FoldersController/NotesController/TasksController's
 # `create!`/`update!`/`destroy!` write actions (WU5 notes-crud, WU3
-# task-detail). Unlike BlocksController#save_block (which uses a non-bang
-# `#update` + a 422 re-render, because its Turbo Frame swap always has one
-# obvious re-render target), most Folder/Note/Board/Column write actions
+# task-detail). Most Folder/Note/Board/Column write actions
 # render *multiple* turbo_stream targets spread across the sidebar and main
 # panel, so there is no single "form" to re-render on failure — a flash +
 # redirect (same pattern as

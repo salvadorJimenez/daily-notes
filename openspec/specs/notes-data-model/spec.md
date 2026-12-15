@@ -6,6 +6,12 @@ Defines the persisted Folder → Note → Block domain: schema, associations,
 enums, and user-scoping guarantees that every other notes-core capability
 builds on.
 
+Continuous-editor (odd/tasks/continuous-editor.md): a note's real content is
+now its `body` jsonb — ONE Tiptap/ProseMirror document validated by
+`Notes::Document`. The legacy `blocks` table and its rows STAY (with their
+Positionable ordering) until the irreversible content discard step (T7e/S8)
+runs; they are not rendered or editable anywhere.
+
 ## Requirements
 
 ### Requirement: Folder ownership and note collection
@@ -27,11 +33,14 @@ Blocks). A Folder MUST require a non-blank `name`.
 - THEN both Notes are destroyed
 - AND all Blocks belonging to those Notes are destroyed
 
-### Requirement: Note belongs to a folder and owns blocks
+### Requirement: Note belongs to a folder, owns blocks, and carries its own document
 
 A Note MUST belong to exactly one Folder and MUST have many Blocks.
 Deleting a Note MUST cascade-delete its Blocks. A Note MUST require a
-non-blank `title`.
+non-blank `title`. A Note MUST also carry a `body` jsonb document (default
+`{"type":"doc","content":[]}`), validated on every change by
+`Notes::Document` — an invalid document makes the whole Note invalid, so a
+rejected save answers 422 and nothing invalid reaches the database.
 
 #### Scenario: Note without a title is invalid
 
@@ -62,12 +71,16 @@ defaulting to `sans` when not explicitly set.
 - WHEN it is validated
 - THEN the assignment is rejected (not one of the allowed enum values)
 
-### Requirement: Block belongs to a note with a typed enum
+### Requirement: Block belongs to a note with a typed enum (legacy, kept for the discard step)
 
 A Block MUST belong to exactly one Note and MUST have a `block_type` enum
 restricted to `paragraph`, `heading`, `checklist`, `bulleted_list`, `table`.
 The field is named `block_type`, not `type` — Rails reserves `type` for
-Single Table Inheritance, and `Block` is not an STI hierarchy.
+Single Table Inheritance, and `Block` is not an STI hierarchy. Blocks are a
+LEGACY surface since the continuous editor: nothing renders, edits or
+creates them anymore, and their content is discarded (never the notes or
+folders) by an explicit, owner-confirmed discard step (T7e/S8) after a
+database backup.
 
 #### Scenario: Block requires a valid block_type
 

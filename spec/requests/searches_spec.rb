@@ -5,9 +5,10 @@ require 'rails_helper'
 # notes-sidebar-improvements T10/S12: GET /search answers JSON
 # `{"note_ids": [...], "short": true|false}` and the client filters the
 # NOTAS tree in place from those ids (the dropdown Turbo Frame from T7 was
-# removed). Matching itself stays server-side, scoped to current_user.notes,
-# title AND block string values (see Note.matching and
-# spec/models/note_spec.rb for the matching matrix).
+# removed). Matching itself stays server-side, scoped to current_user.notes:
+# title AND the continuous document's text (continuous-editor T7a), plus
+# the legacy block string values until the block discard step (T7e/S8)
+# runs (see Note.matching and spec/models/note_spec.rb for the matrix).
 RSpec.describe 'Searches', type: :request do
   let(:password) { 'correct-horse-1' }
   let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }

@@ -33,6 +33,20 @@ RSpec.describe 'Note search in the sidebar', type: :system do
     find('.sidebar-search__input')
   end
 
+  # Waits for the manual fetch queue to reach `count` in-flight entries.
+  # The deadline is checked BETWEEN Selenium calls (never with
+  # Timeout.timeout: firing it mid-call interrupts an in-flight driver
+  # request and corrupts the session) and a timeout RAISES with a clear
+  # message.
+  def wait_for_pending_fetches(count)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
+    until page.evaluate_script('window.__pendingFetches.length') >= count
+      raise "timed out waiting for #{count} pending fetch(es)" if deadline_passed?(deadline)
+
+      sleep 0.05
+    end
+  end
+
   describe 'the sidebar search input' do
     # The embedded macOS web view shows its autocorrect/capitalization bubble
     # over the search; a search box must not be "corrected" (T7b, kept).
@@ -229,9 +243,9 @@ RSpec.describe 'Note search in the sidebar', type: :system do
     JS
 
     input_element.set('trimestral')
-    Timeout.timeout(10) { sleep 0.05 until page.evaluate_script('window.__pendingFetches.length >= 1') }
+    wait_for_pending_fetches(1)
     input_element.set('cora')
-    Timeout.timeout(10) { sleep 0.05 until page.evaluate_script('window.__pendingFetches.length >= 2') }
+    wait_for_pending_fetches(2)
 
     # Resolve the NEWER request first, then the stale one.
     page.execute_script(<<~JS, bitacora.id, plan.id)

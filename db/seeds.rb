@@ -22,53 +22,187 @@ if Rails.env.development?
     dev_user.save!
   end
 
-  # Sample content so a fresh clone is not an empty shell: it covers every block
-  # type and a populated board. It is only added while the account is empty, so
+  # Sample content so a fresh clone is not an empty shell: it covers every
+  # node type of the continuous document editor (continuous-editor T7c) and
+  # a populated board. It is only added while the account is empty, so
   # re-running the seeds (or running them against an account you already use)
   # never adds or changes anything. It is created in one transaction, so a failure
   # cannot leave a half-seeded account that later runs would skip.
+  #
+  # Note content lives entirely on `notes.body` — ONE Tiptap/ProseMirror
+  # document per note, validated by Notes::Document (see
+  # app/models/notes/document.rb). Every shape below is exactly what the
+  # editor itself serializes: text nodes carry plain strings, a list item
+  # holds exactly one paragraph, a taskItem carries `checked`, cells carry
+  # the three attrs the editor always serializes, a callout carries
+  # variant+emoji, and a codeBlock holds unmarked plain text.
   if dev_user.folders.none? && dev_user.boards.none?
     # rubocop:disable Metrics/BlockLength -- a seed script is a flat list of records
     ActiveRecord::Base.transaction(requires_new: true) do
       welcome = dev_user.folders.create!(name: 'Primeros pasos')
       projects = dev_user.folders.create!(name: 'Proyectos')
 
-      tour = welcome.notes.create!(title: 'Bienvenida a Daily Todo List')
-      tour.blocks.create!(block_type: 'heading', content: { 'text' => 'Notas y tableros en un solo lugar' })
-      tour.blocks.create!(block_type: 'paragraph',
-                          content: { 'text' => 'Escribe notas con bloques y organiza tus tareas en tableros kanban. ' \
-                                               'Haz clic en cualquier bloque para editarlo; se guarda solo.' })
-      tour.blocks.create!(block_type: 'checklist',
-                          content: { 'items' => [{ 'text' => 'Explorar esta nota', 'checked' => true },
-                                                 { 'text' => 'Reordenar un bloque arrastrándolo', 'checked' => false },
-                                                 { 'text' => 'Mover una tarjeta en el tablero "Mi semana"',
-                                                   'checked' => false }] })
-      tour.blocks.create!(block_type: 'bulleted_list',
-                          content: { 'items' => ['Arrastra y suelta bloques, columnas y tarjetas',
-                                                 'Busca en el título y en el contenido de tus notas',
-                                                 'Ordena las notas y cambia entre tema claro y oscuro'] })
+      # Small helpers so every note body reads as a document, not as nested
+      # hashes. `text` = a plain text node; `paragraph` = one paragraph of
+      # text; `heading` = a level 1-3 heading.
+      text = ->(value) { { 'type' => 'text', 'text' => value } }
+      paragraph = ->(value) { { 'type' => 'paragraph', 'content' => [text.call(value)] } }
+      heading = lambda do |level, value|
+        { 'type' => 'heading', 'attrs' => { 'level' => level }, 'content' => [text.call(value)] }
+      end
 
-      tips = welcome.notes.create!(title: 'Atajos y consejos')
-      tips.blocks.create!(block_type: 'heading', content: { 'text' => 'Cosas útiles' })
-      tips.blocks.create!(block_type: 'table',
-                          content: { 'columns' => %w[Acción Cómo],
-                                     'rows' => [['Buscar una nota', 'Escribe en el buscador de la barra lateral'],
-                                                ['Ordenar las notas', 'Botón de ordenar junto a NOTAS'],
-                                                ['Cambiar el tema', 'Botón de sol/luna arriba a la derecha']] })
+      welcome.notes.create!(
+        title: 'Bienvenida a Daily Todo List',
+        body: {
+          'type' => 'doc',
+          'content' => [
+            heading.call(2, 'Notas y tableros en un solo lugar'),
+            paragraph.call('Escribe notas en un único documento y organiza tus tareas en tableros kanban. ' \
+                           'Todo se guarda solo mientras escribes.'),
+            heading.call(3, 'Para empezar'),
+            {
+              'type' => 'taskList',
+              'content' => [
+                { 'type' => 'taskItem', 'attrs' => { 'checked' => true },
+                  'content' => [paragraph.call('Explorar esta nota')] },
+                { 'type' => 'taskItem', 'attrs' => { 'checked' => false },
+                  'content' => [paragraph.call('Probar la barra de formato y el menú con /')] },
+                { 'type' => 'taskItem', 'attrs' => { 'checked' => false },
+                  'content' => [paragraph.call('Mover una tarjeta en el tablero "Mi semana"')] }
+              ]
+            },
+            heading.call(3, 'Atajos del editor'),
+            {
+              'type' => 'bulletList',
+              'content' => [
+                { 'type' => 'listItem',
+                  'content' => [paragraph.call('Busca en el título y en el contenido de tus notas')] },
+                { 'type' => 'listItem',
+                  'content' => [paragraph.call('Ordena las notas y cambia entre tema claro y oscuro')] },
+                { 'type' => 'listItem',
+                  'content' => [paragraph.call('Corta y pega dentro del documento para mover una parte')] }
+              ]
+            },
+            {
+              'type' => 'callout', 'attrs' => { 'variant' => 'info', 'emoji' => 'ℹ️' },
+              'content' => [paragraph.call(
+                'Escribe / en una línea vacía para insertar títulos, listas, tablas, código y más.'
+              )]
+            }
+          ]
+        }
+      )
 
-      plan = projects.notes.create!(title: 'Plan del trimestre')
-      plan.blocks.create!(block_type: 'heading', content: { 'text' => 'Objetivos' })
-      plan.blocks.create!(block_type: 'table',
-                          content: { 'columns' => %w[Objetivo Estado],
-                                     'rows' => [['Publicar la primera versión', 'En curso'],
-                                                ['Escribir la documentación', 'Pendiente'],
-                                                ['Recoger comentarios', 'Pendiente']] })
+      welcome.notes.create!(
+        title: 'Atajos y consejos',
+        body: {
+          'type' => 'doc',
+          'content' => [
+            heading.call(2, 'Cosas útiles'),
+            {
+              'type' => 'table',
+              'content' => [
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableHeader', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Acción')] },
+                  { 'type' => 'tableHeader', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Cómo')] }
+                ] },
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Buscar una nota')] },
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Escribe en el buscador de la barra lateral')] }
+                ] },
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Ordenar las notas')] },
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Botón de ordenar junto a NOTAS')] }
+                ] },
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Cambiar el tema')] },
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Botón de sol/luna arriba a la derecha')] }
+                ] }
+              ]
+            },
+            {
+              'type' => 'callout', 'attrs' => { 'variant' => 'exito', 'emoji' => '✅' },
+              'content' => [paragraph.call(
+                'Las notas se guardan automáticamente: escribe y cierra la pestaña sin miedo.'
+              )]
+            }
+          ]
+        }
+      )
 
-      ideas = projects.notes.create!(title: 'Ideas')
-      ideas.blocks.create!(block_type: 'paragraph', content: { 'text' => 'Cosas que quiero probar más adelante.' })
-      ideas.blocks.create!(block_type: 'bulleted_list',
-                           content: { 'items' => ['Etiquetas para las notas', 'Recordatorios con fecha',
-                                                  'Exportar una nota a Markdown'] })
+      projects.notes.create!(
+        title: 'Plan del trimestre',
+        body: {
+          'type' => 'doc',
+          'content' => [
+            heading.call(2, 'Objetivos'),
+            {
+              'type' => 'table',
+              'content' => [
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableHeader', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Objetivo')] },
+                  { 'type' => 'tableHeader', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Estado')] }
+                ] },
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Publicar la primera versión')] },
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('En curso')] }
+                ] },
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Escribir la documentación')] },
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Pendiente')] }
+                ] },
+                { 'type' => 'tableRow', 'content' => [
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Recoger comentarios')] },
+                  { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                    'content' => [paragraph.call('Pendiente')] }
+                ] }
+              ]
+            },
+            heading.call(3, 'Notas del sprint'),
+            {
+              'type' => 'codeBlock', 'attrs' => { 'language' => 'ruby' },
+              'content' => [text.call('def priorities\n  %w[lanzar medir aprender]\nend')]
+            },
+            {
+              'type' => 'callout', 'attrs' => { 'variant' => 'advertencia', 'emoji' => '⚠️' },
+              'content' => [paragraph.call('No abrir el registro antes de tener la primera versión lista.')]
+            }
+          ]
+        }
+      )
+
+      projects.notes.create!(
+        title: 'Ideas',
+        body: {
+          'type' => 'doc',
+          'content' => [
+            paragraph.call('Cosas que quiero probar más adelante.'),
+            {
+              'type' => 'bulletList',
+              'content' => [
+                { 'type' => 'listItem', 'content' => [paragraph.call('Etiquetas para las notas')] },
+                { 'type' => 'listItem', 'content' => [paragraph.call('Recordatorios con fecha')] },
+                { 'type' => 'listItem', 'content' => [paragraph.call('Exportar una nota a Markdown')] }
+              ]
+            }
+          ]
+        }
+      )
 
       week = dev_user.boards.create!(name: 'Mi semana')
       todo, doing, done = week.columns.first(3)

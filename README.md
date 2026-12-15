@@ -7,23 +7,31 @@ JavaScript build step: HTML over the wire with Turbo and Stimulus.
 
 The interface is in Spanish; code, specs and documentation are in English.
 
-| Notes (dark) | Boards (light) | Search |
-|---|---|---|
-| ![A note with its blocks, the sidebar and the search box](docs/screenshots/note-dark.png) | ![A kanban board in the light theme](docs/screenshots/board-light.png) | ![The sidebar filtered in place by a search term](docs/screenshots/search-dark.png) |
+| Boards (light) | Search |
+|---|---|
+| ![A kanban board in the light theme](docs/screenshots/board-light.png) | ![The sidebar filtered in place by a search term](docs/screenshots/search-dark.png) |
+
+<!-- The old notes screenshot (docs/screenshots/note-dark.png) showed the
+     removed per-block editor; a new screenshot of the continuous document
+     editor is pending. -->
 
 ## Features
 
-- **Notes**: Folder → Note → Block. Five block types (paragraph, heading,
-  checklist, bulleted list, table), click-to-edit with autosave, the note's
-  folder shown above its title, and a delete confirmation you can turn off per
-  user.
-- **Search and sorting**: search by title and content; the matching notes are
-  the ones listed in the sidebar (arrow keys and Enter to pick one, and the
-  term stays until you clear it). Sort notes by name, creation or last
-  modification.
+- **Notes**: Folder → Note. Each note is ONE continuous rich-text document
+  (Tiptap/ProseMirror, stored as validated JSON): headings H1-H3, bold,
+  italic and strikethrough from a floating bar, bullet lists and clickable
+  checklists, tables with row and column controls, colored callouts, code
+  blocks, and a `/` command menu in Spanish. No draggable sections — moving
+  content is cut and paste. The note's folder is shown above its title, and
+  deletion can be confirmed per user (or turned off).
+- **Search and sorting**: search by title and by the text of your notes;
+  the matching notes are the ones listed in the sidebar (arrow keys and
+  Enter to pick one, and the term stays until you clear it). Sort notes by
+  name, creation or last modification.
 - **Boards**: Board → Column → Task kanban with a task detail modal.
-- **Drag and drop**: reorder blocks, columns and tasks (across columns too),
-  using native HTML5 drag and drop and a single Stimulus controller.
+- **Drag and drop**: reorder columns and tasks (across columns too), using
+  native HTML5 drag and drop and a single Stimulus controller.
+
 - **A sidebar that stays put**: fixed NOTAS/TABLEROS sections with sticky
   headers, the open note or board highlighted, and the scroll position,
   expanded folders and collapsed sections remembered between pages.

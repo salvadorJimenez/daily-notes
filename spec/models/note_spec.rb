@@ -43,6 +43,57 @@ RSpec.describe Note, type: :model do
     end
   end
 
+  describe 'body document validation (continuous-editor T1/S7)' do
+    # The document shape rules themselves live in Notes::Document (see
+    # spec/models/notes/document_spec.rb) — this only proves the Note model
+    # wired the validator in: an invalid document body makes the whole
+    # Note invalid (errors on :body), so the controller answers 422 and
+    # nothing invalid ever reaches the database.
+    it 'is invalid when body is not a valid doc document' do
+      note = described_class.new(folder: folder, title: 'Plan', body: { 'type' => 'blockquote', 'content' => [] })
+
+      expect(note).not_to be_valid
+      expect(note.errors[:body]).to be_present
+    end
+
+    it 'is valid with a real document body' do
+      body = { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [] }] }
+      note = described_class.new(folder: folder, title: 'Plan', body: body)
+
+      expect(note).to be_valid
+    end
+
+    it 'defaults body to the empty doc document' do
+      note = described_class.create!(folder: folder, title: 'Plan')
+
+      expect(note.body).to eq({ 'type' => 'doc', 'content' => [] })
+    end
+  end
+
+  describe 'body validation only when the body changes (continuous-editor T2a)' do
+    # The document rules themselves live in Notes::Document; these pin the
+    # conditional on Note's validation: a title-only autosave (the common
+    # case) must not pay for a document walk/serialization at all, while a
+    # body change must still be validated (exactly once).
+    it 'skips body validation when the body does not change (title-only save)' do
+      note = described_class.create!(folder: folder, title: 'Plan')
+      allow(Notes::Document).to receive(:new).and_call_original
+
+      note.update!(title: 'Nuevo plan')
+
+      expect(Notes::Document).not_to have_received(:new)
+    end
+
+    it 'validates the body when the body changes' do
+      note = described_class.create!(folder: folder, title: 'Plan')
+      allow(Notes::Document).to receive(:new).and_call_original
+
+      note.update!(body: { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph', 'content' => [] }] })
+
+      expect(Notes::Document).to have_received(:new).once
+    end
+  end
+
   describe 'default title (spec: notes-crud "Inline note creation inside a folder")' do
     it 'falls back to "Sin título" when created with a blank title' do
       note = described_class.create!(folder: folder, title: '')
@@ -91,9 +142,11 @@ RSpec.describe Note, type: :model do
     end
   end
 
-  # notes-sidebar-improvements T7/S7: title-AND-content matching used by
+  # continuous-editor T7a (S5): title AND document-text matching used by
   # SearchesController (GET /search). See the scope's own comments in
-  # app/models/note.rb for the JSON-path semantics these specs pin down.
+  # app/models/note.rb for the JSON-path semantics these specs pin down;
+  # the legacy block-content examples below still hold until the block
+  # discard step (T7e/S8) runs.
   describe '.matching' do
     def matches(term)
       user.notes.matching(term).to_a
@@ -113,6 +166,78 @@ RSpec.describe Note, type: :model do
 
       expect(matches('secreto')).to include(note)
       expect(matches('REUNIÓN')).to include(note)
+    end
+
+    # continuous-editor T7a (S5): the note's ONE continuous document
+    # (notes.body) is searchable by the TEXT its text nodes carry — never by
+    # node type names ("paragraph", "callout"), attribute values ("info",
+    # "bold") or structure keys.
+    describe 'matching the continuous document body' do
+      def note_with_body(content)
+        described_class.create!(folder: folder, title: 'Documento', body: { 'type' => 'doc', 'content' => content })
+      end
+
+      def paragraph_with_text
+        lambda do |value|
+          { 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => value }] }
+        end
+      end
+
+      it 'matches the text carried by the document text nodes' do
+        note = note_with_body(
+          [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'El plan secreto del proyecto' }] }]
+        )
+
+        expect(matches('secreto')).to include(note)
+        expect(matches('SECRETO')).to include(note)
+      end
+
+      it 'matches text inside a callout, a table cell and a code block' do
+        note = note_with_body(
+          [
+            { 'type' => 'callout', 'attrs' => { 'variant' => 'info', 'emoji' => nil },
+              'content' => [paragraph_with_text.call('cuidado con el foso')] },
+            { 'type' => 'table',
+              'content' => [
+                { 'type' => 'tableRow',
+                  'content' => [
+                    { 'type' => 'tableHeader', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                      'content' => [paragraph_with_text.call('Objetivo')] }
+                  ] }
+              ] },
+            { 'type' => 'codeBlock', 'attrs' => { 'language' => nil },
+              'content' => [{ 'type' => 'text', 'text' => 'puts :secreto_en_el_codigo' }] }
+          ]
+        )
+
+        expect(matches('foso')).to include(note)
+        expect(matches('objetivo')).to include(note)
+        expect(matches('secreto_en_el_codigo')).to include(note)
+      end
+
+      # RED observed before the fix: `.matching` walked EVERY string value of
+      # the body JSON, so the stored node type names ("paragraph",
+      # "callout"), the callout variant ("info") and the mark types ("bold")
+      # all matched, and a document with only a callout was found by
+      # searching "paragraph".
+      it 'never matches node type names, attribute values or mark types' do
+        note_with_body(
+          [
+            { 'type' => 'callout', 'attrs' => { 'variant' => 'info', 'emoji' => nil },
+              'content' => [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'solo texto' }] }] },
+            { 'type' => 'paragraph',
+              'content' => [{ 'type' => 'text', 'marks' => [{ 'type' => 'bold' }], 'text' => 'negrita' }] }
+          ]
+        )
+
+        # "text" itself cannot be listed here: it is a substring of the
+        # sample text ("texto"), so any search would hit it.
+        %w[paragraph callout info bold heading].each do |structure_word|
+          message = "searching \"#{structure_word}\" matched a node name, attribute value or mark type"
+          expect(matches(structure_word)).to be_empty, message
+        end
+        expect(matches('solo texto')).to be_present
+      end
     end
 
     it 'matches checklist item texts' do

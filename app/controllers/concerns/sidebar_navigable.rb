@@ -27,7 +27,7 @@ module SidebarNavigable
   # a note (a full page visit) never collapses its own folder. Everything else
   # keeps the collapsed-by-default render. Only sidebar-rendering requests
   # have a layout: the write actions that also set `@note` (create/update/
-  # destroy, and BlocksController's block partials) answer with turbo_stream
+  # destroy, and the note title/body writes) answer with turbo_stream
   # fragments that never call this helper. `folder_id` is an already-loaded
   # attribute of `@note` — no extra query, so Bullet stays quiet.
   def sidebar_folder_open?(folder)

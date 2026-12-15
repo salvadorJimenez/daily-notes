@@ -3,8 +3,8 @@
 # Root landing page (notes-core WU2 app-shell): renders the persistent
 # sidebar (via SidebarNavigable/layout) plus an empty main panel until a
 # Note or Board is selected (spec: app-shell "Main panel shows an empty
-# state with nothing selected"). Real note content (position-ordered
-# blocks) arrives via #show/#create.
+# state with nothing selected"). Real note content (the continuous
+# document editor) arrives via #show/#create.
 #
 # `create`/`update` never actually fail validation in practice —
 # `Note#default_title` (before_validation) defaults a blank/missing title
@@ -21,13 +21,14 @@ class NotesController < ApplicationController
 
   def index; end
 
-  # note-editor read-only (WU3, spec: note-editor "Blocks render in
-  # position order"). Scoped to `current_user.notes` so requesting another
-  # user's note raises `ActiveRecord::RecordNotFound` (404, see
+  # note-editor read-only (WU3, spec: note-editor). Scoped to
+  # `current_user.notes` so requesting another user's note raises
+  # `ActiveRecord::RecordNotFound` (404, see
   # ApplicationController#render_not_found), never leaking cross-user data.
-  # `@note.blocks` is a single query (Note#blocks is already ordered by
-  # `position`) — no per-block association is touched by the show partials,
-  # so no `.includes` is needed to avoid an N+1 here.
+  # The editor partial reads `note.body` (an already-loaded attribute — no
+  # extra query, so Bullet stays quiet); the note's legacy blocks are NO
+  # LONGER rendered (continuous-editor T7b/S5) but stay in the database
+  # until the discard step (T7e/S8).
   def show
     @note = current_user.notes.find(params.expect(:id))
   end
@@ -57,7 +58,19 @@ class NotesController < ApplicationController
   # currently rendered on the page is a harmless no-op (Turbo silently
   # skips a `replace` whose target id isn't found), so one action correctly
   # serves either caller without needing to know which one triggered it.
+  #
+  # continuous-editor T1/S7: the same endpoint now also accepts
+  # `body` — the note's ONE continuous rich-text document, sent as JSON
+  # by editor_controller.js's debounced autosave. Authorization is
+  # identical to the title path (`set_note` scopes to `current_user.notes`,
+  # so another user's note is a 404, same as every other note action).
+  # The `body` document is validated by Notes::Document; a rejected
+  # document answers 422 and leaves the stored note untouched
+  # untouched. A request WITHOUT `body` takes the exact pre-existing
+  # title-only path below — unchanged behavior.
   def update
+    return update_body if body_submitted?
+
     @note.update!(note_params)
 
     render turbo_stream: [
@@ -111,6 +124,56 @@ class NotesController < ApplicationController
 
   def note_params
     params.expect(note: [:title])
+  end
+
+  # continuous-editor T1/S7: the body branch of `update`. Attributes are
+  # assigned, NOT bang-saved: a rejected document (Notes::Document
+  # validation) answers 422 with the model untouched — no WriteFailure
+  # redirect, no partial write. The editor only acts on the status code.
+  # Success renders the same streams as the title path (harmless no-op
+  # replaces for targets not on the page).
+  def update_body
+    attributes = { body: document_param }
+    # A title sent with the body goes through the SAME strong params as the
+    # title-only path (blank => default title, non-scalar => 400).
+    attributes.merge!(note_params.to_h) if params[:note].key?(:title)
+
+    @note.assign_attributes(attributes)
+    return render_body_rejected unless @note.save
+
+    render turbo_stream: [
+      turbo_stream.replace(@note, partial: 'notes/note', locals: { note: @note }),
+      turbo_stream.replace("note-title-#{@note.id}", partial: 'notes/title', locals: { note: @note })
+    ]
+  end
+
+  # Only a real `note` hash can carry a body; anything else (e.g. `note=foo`)
+  # falls through to the title path, which answers 400 as it always did.
+  def body_submitted?
+    params[:note].is_a?(ActionController::Parameters) && params[:note].key?(:body)
+  end
+
+  def render_body_rejected
+    render json: { errors: @note.errors.full_messages_for(:body) }, status: :unprocessable_content
+  end
+
+  # `body` arrives as a nested Parameters object (JSON PATCH, the
+  # editor's own payload) or as a JSON string (form-encoded clients).
+  # Both become a plain string-keyed Hash before assignment — symbol or
+  # mixed keys would fail the Notes::Document key checks. An unparseable
+  # string is passed through AS the string: it fails the "must be a Hash"
+  # rule and the request answers 422 instead of raising a 500.
+  def document_param
+    raw = params.dig(:note, :body)
+    if raw.is_a?(ActionController::Parameters)
+      raw.to_unsafe_h.deep_stringify_keys
+    elsif raw.is_a?(String)
+      JSON.parse(raw)
+    else
+      raw
+    end
+  rescue JSON::ParserError
+    raw
   end
 
   # `destroy` is the only frame-scoped write action here — its confirm

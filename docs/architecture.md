@@ -1,16 +1,17 @@
 # Architecture
 
 Daily Todo List is a server-rendered Rails 8 application: a Notion-style notes
-editor (Folder → Note → Block) and a Trello-style kanban (Board → Column →
-Task) behind Devise authentication. The browser is driven by Hotwire (Turbo
-+ Stimulus); there is no SPA, no separate frontend and no JS build step.
+editor (Folder → Note, one continuous rich-text document per note) and a
+Trello-style kanban (Board → Column → Task) behind Devise authentication. The
+browser is driven by Hotwire (Turbo + Stimulus); there is no SPA, no separate
+frontend and no JS build step.
 
 ## 1. Stack at a glance
 
 | Layer | Technology |
 |---|---|
 | Runtime | Ruby 3.4.13, Rails 8.1.4.1, Puma (Thruster/Kamal for deployment) |
-| Database | PostgreSQL (`jsonb` for block content) |
+| Database | PostgreSQL (`jsonb` for the note documents and legacy block content) |
 | Auth | Devise: database_authenticatable, registerable (closed by default), validatable, recoverable, rememberable, confirmable; `letter_opener` in development |
 | Front end | Turbo (Drive, Frames, Streams) + Stimulus, importmap, Propshaft, plain CSS files (no bundler) |
 | Observability | `Log` helper + `JsonLogFormatter` (JSON lines in production), Warden auth hooks, Bullet (raises on N+1 in test) |
@@ -23,14 +24,14 @@ Task) behind Devise authentication. The browser is driven by Hotwire (Turbo
 flowchart TB
   subgraph Browser
     TD[Turbo Drive / Frames / Streams]
-    ST[Stimulus controllers<br/>autosave · collapse · dialog · inline_edit<br/>popover · sortable · theme · password_visibility]
+    ST[Stimulus controllers<br/>editor · autosave · collapse · dialog · inline_edit<br/>popover · sortable · theme · password_visibility]
   end
 
   subgraph Rails["Rails application"]
     direction TB
     AC[ApplicationController<br/>authenticate_user! · Themeable · SidebarNavigable]
     subgraph Controllers
-      NC[Notes / Folders / Blocks]
+      NC[Notes / Folders]
       BC[Boards / Columns / Tasks]
       DV[Devise + Users::RegistrationsController]
     end
@@ -40,13 +41,13 @@ flowchart TB
       PR[PositionRetryable]
     end
     subgraph Domain["Models and POROs"]
-      M1[User · Folder · Note · Block]
+      M1[User · Folder · Note · Block legacy]
       M2[Board · Column · Task]
       PO[Positionable concern]
-      BCt[Blocks::Content::*<br/>per-type JSONB validators]
+      BCt[Notes::Document<br/>Tiptap JSON document validator]
       TP[Theming::Preference]
     end
-    V[Views: layouts · shared sidebar · per-resource partials<br/>blocks/type · delete_confirmations · icons]
+    V[Views: layouts · shared sidebar · per-resource partials<br/>delete_confirmations · icons]
   end
 
   DB[(PostgreSQL)]
@@ -71,23 +72,23 @@ indexes.
 erDiagram
   USERS ||--o{ FOLDERS : owns
   USERS ||--o{ NOTES : owns
-  USERS ||--o{ BLOCKS : owns
   USERS ||--o{ BOARDS : owns
   USERS ||--o{ COLUMNS : owns
   USERS ||--o{ TASKS : owns
   FOLDERS ||--o{ NOTES : contains
-  NOTES ||--o{ BLOCKS : "ordered blocks"
+  NOTES ||--o{ BLOCKS : "legacy rows (discarded later)"
   BOARDS ||--o{ COLUMNS : "ordered columns"
   COLUMNS ||--o{ TASKS : "ordered tasks"
   BOARDS ||--o{ TASKS : "denormalized board_id"
 
   BLOCKS {
-    string block_type "paragraph heading checklist bulleted_list table"
+    string block_type "legacy: paragraph heading checklist bulleted_list table"
     jsonb content "shape validated per type"
     int position
   }
   NOTES {
     string title
+    jsonb body "ONE Tiptap document, validated by Notes::Document"
     int position
   }
   FOLDERS {
@@ -109,37 +110,41 @@ erDiagram
 ```
 
 Notes always live inside a folder (`notes.folder_id` is `NOT NULL`). Deleting a
-parent destroys its children (`dependent: :destroy`).
+parent destroys its children (`dependent: :destroy`). A note's content is its
+`body` document — the legacy `blocks` rows stay in the database until the
+explicit discard step (continuous-editor T7e/S8) runs.
 
 ## 4. Request flows
 
-### Editing a block (click-to-edit, autosave)
+### Editing a note (continuous document, autosave)
 
 ```mermaid
 sequenceDiagram
   participant U as User
-  participant T as Turbo Frame (block)
-  participant C as BlocksController
-  participant V as Blocks::Content::*
+  participant E as editor_controller.js (Tiptap)
+  participant C as NotesController
+  participant V as Notes::Document
   participant DB as PostgreSQL
-  U->>T: click paragraph
-  T->>C: GET /blocks/:id/edit
-  C-->>T: blocks/paragraph/_form (inside the same frame)
-  U->>T: type, then blur (autosave_controller, 300 ms)
-  T->>C: PATCH /blocks/:id
-  C->>V: validate content shape for block_type
+  U->>E: type in the document
+  E->>C: PATCH /notes/:id (debounced JSON body)
+  C->>V: validate the document allowlist
   V-->>C: valid / errors
-  C->>DB: UPDATE blocks SET content
-  C-->>T: blocks/paragraph/_show (frame swapped, or 422 + form with error)
+  C->>DB: UPDATE notes SET body
+  C-->>E: 200 turbo_stream (or 422 + visible status)
 ```
 
-### Reordering (blocks, columns, tasks)
+Leaving the note flushes a pending save; a failed save shows a visible
+status and the next edit retries.
+
+### Reordering (columns, tasks)
 
 `sortable_controller.js` (native HTML5 drag-and-drop) sends
 `PATCH .../reorder` (or `PATCH /tasks/:id/move` across columns). The server
 renumbers the whole sibling scope with `Positionable#reposition_scope!`
 (two-phase renumber under a row lock). `PositionRetryable` retries a create
-once when two concurrent inserts compute the same next position.
+once when two concurrent inserts compute the same next position. Note blocks
+are no longer reorderable (continuous-editor T7b/S5): the note is one
+continuous document and content is moved by cut and paste.
 
 ### Sidebar rendering and navigation
 
@@ -148,10 +153,11 @@ request so the persistent sidebar (`shared/_sidebar`) renders without N+1
 queries. Opening a note is a normal page visit; the sidebar is re-rendered
 server-side each time (the current note's folder is rendered open). The
 sidebar search box is an in-place filter, not a dropdown: `GET /search?q=`
-answers JSON `{"note_ids": [...], "short": true|false}` (title OR block
-string values, scoped to the current user) and the `search` Stimulus
-controller hides every note/folder row not in the id set, restoring the full
-tree when the query is cleared.
+answers JSON `{"note_ids": [...], "short": true|false}` (title OR the text
+of the note's document — and, until the legacy block discard step runs, the
+old block contents too — scoped to the current user) and the `search`
+Stimulus controller hides every note/folder row not in the id set, restoring
+the full tree when the query is cleared.
 
 ### Delete confirmation
 
@@ -166,7 +172,7 @@ contents-aware (`DeleteConfirmable`). Failures go through
 |---|---|
 | Auth | `app/models/user.rb`, `app/controllers/users/registrations_controller.rb`, `app/views/devise/**`, `config/initializers/devise.rb`, `config/initializers/warden_logging.rb` |
 | Registration guard | `config.x.registration_open` (`config/application.rb`, opened in `development.rb`) |
-| Notes domain | `app/models/{folder,note,block}.rb`, `app/models/blocks/content/*`, `app/controllers/{folders,notes,blocks}_controller.rb`, `app/views/{folders,notes,blocks}/**` |
+| Notes domain | `app/models/{folder,note}.rb`, `app/models/notes/**` (the Tiptap document validator), `app/models/block.rb` + `app/models/blocks/**` (legacy, kept for the discard step), `app/controllers/{folders,notes}_controller.rb`, `app/views/{folders,notes}/**` |
 | Boards domain | `app/models/{board,column,task}.rb`, `app/controllers/{boards,columns,tasks}_controller.rb`, `app/views/{boards,columns,tasks}/**` |
 | Ordering | `app/models/concerns/positionable.rb`, `app/controllers/concerns/position_retryable.rb`, `app/javascript/controllers/sortable_controller.js` |
 | Shared UI | `app/views/layouts/application.html.erb`, `app/views/shared/{_sidebar,_context_menu}`, `app/views/delete_confirmations/_dialog`, `app/views/icons/*` (inline SVG via `icon()` helper) |
@@ -180,14 +186,21 @@ contents-aware (`DeleteConfirmable`). Failures go through
 
 - **Hotwire only.** HTML over the wire; Turbo Frames for in-place editing,
   Turbo Streams for multi-target updates, Stimulus for small behaviors. No
-  client-side state store.
+  client-side state store. The note editor is the one rich-text surface:
+  Tiptap/ProseMirror vendored through the importmap (no build step), storing
+  validated JSON on `notes.body`.
 - **Server-rendered theme.** The `theme` cookie is read on every request by
   `Themeable` → `Theming::Preference`, and the layout emits `data-theme` on
   `<html>`, so the first paint is correct (no flash). CSS custom properties
   hold the color tokens; `prefers-color-scheme` is the fallback.
-- **Typed JSONB blocks.** `blocks.content` is validated by one PORO per
-  `block_type` (`Blocks::Content::*`), keeping the table schemaless without
-  letting malformed content in.
+- **One validated document per note.** `notes.body` is a Tiptap/ProseMirror
+  JSON document; `Notes::Document` allowlists every node type, mark,
+  attribute and parent/child relation, so a hand-crafted document can never
+  reach the database (a rejected save answers 422 and changes nothing).
+- **Legacy blocks, pending discard.** The old per-block note UI (typed JSONB
+  `blocks.content`, drag handles, click-to-edit frames) was removed by the
+  continuous editor; the table and rows stay until the owner-confirmed
+  discard step (with a database backup first) runs.
 - **Denormalized ownership.** `user_id` on every table (and `board_id` on
   tasks) keeps authorization scoping and the sidebar queries join-free.
 - **Positions are first-class.** One concern owns ordering; the database
