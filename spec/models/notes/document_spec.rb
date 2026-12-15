@@ -431,6 +431,68 @@ RSpec.describe Notes::Document, type: :model do
     end
   end
 
+  # T6 (S4): colored callouts. A callout holds one or more paragraphs and
+  # carries EXACTLY {variant, emoji}: variant is one of the four statuses,
+  # emoji is nil or a 1..2 character String (what the editor serializes).
+  describe 'callouts (T6)' do
+    def callout(attrs, *content)
+      { 'type' => 'callout', 'attrs' => attrs, 'content' => content.presence || [paragraph('aviso')] }
+    end
+
+    %w[info exito advertencia error].each do |variant|
+      it "accepts a #{variant} callout holding paragraphs" do
+        node = callout({ 'variant' => variant, 'emoji' => nil }, paragraph('uno'), paragraph('dos'))
+
+        expect(described_class.new(doc(node))).to be_valid
+      end
+    end
+
+    it 'accepts one and two character emojis' do
+      expect(described_class.new(doc(callout({ 'variant' => 'info', 'emoji' => "\u2705" })))).to be_valid
+      expect(described_class.new(doc(callout({ 'variant' => 'info', 'emoji' => "\u26A0\uFE0F" })))).to be_valid
+    end
+
+    [
+      [{ 'variant' => 'peligro', 'emoji' => nil }, 'an unknown variant'],
+      [{ 'variant' => 'info' }, 'a missing emoji key'],
+      [{ 'emoji' => nil }, 'a missing variant key'],
+      [{ 'variant' => 'info', 'emoji' => nil, 'color' => 'red' }, 'an extra attr'],
+      [{ 'variant' => 'info', 'emoji' => 'abc' }, 'an emoji longer than 2 characters'],
+      [{ 'variant' => 'info', 'emoji' => '' }, 'an empty emoji'],
+      [{ 'variant' => 'info', 'emoji' => 5 }, 'a non-String emoji']
+    ].each do |attrs, reason|
+      it "rejects #{reason}" do
+        expect(described_class.new(doc(callout(attrs)))).not_to be_valid
+      end
+    end
+
+    it 'rejects a callout without attrs' do
+      expect(described_class.new(doc({ 'type' => 'callout', 'content' => [paragraph('x')] }))).not_to be_valid
+    end
+
+    it 'rejects an empty callout (at least one paragraph)' do
+      node = { 'type' => 'callout', 'attrs' => { 'variant' => 'info', 'emoji' => nil }, 'content' => [] }
+
+      expect(described_class.new(doc(node))).not_to be_valid
+    end
+
+    it 'rejects anything but paragraphs inside a callout' do
+      heading = { 'type' => 'heading', 'attrs' => { 'level' => 1 }, 'content' => [] }
+      nested = callout({ 'variant' => 'info', 'emoji' => nil })
+
+      expect(described_class.new(doc(callout({ 'variant' => 'info', 'emoji' => nil }, heading)))).not_to be_valid
+      expect(described_class.new(doc(callout({ 'variant' => 'info', 'emoji' => nil }, nested)))).not_to be_valid
+    end
+
+    it 'rejects a callout inside a list item or a table cell' do
+      inner = callout({ 'variant' => 'info', 'emoji' => nil })
+      item = { 'type' => 'listItem', 'content' => [inner] }
+      list = { 'type' => 'bulletList', 'content' => [item] }
+
+      expect(described_class.new(doc(list))).not_to be_valid
+    end
+  end
+
   describe 'performance (T2a)' do
     it 'serializes the document once per validation' do
       document = doc(paragraph('hola'))

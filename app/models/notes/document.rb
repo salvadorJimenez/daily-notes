@@ -21,7 +21,7 @@ module Notes
 
     ALLOWED_NODE_TYPES = %w[
       doc paragraph text heading hardBreak bulletList listItem taskList taskItem codeBlock
-      table tableRow tableCell tableHeader
+      table tableRow tableCell tableHeader callout
     ].freeze
     ALLOWED_MARK_TYPES = %w[bold italic strike].freeze
 
@@ -32,7 +32,7 @@ module Notes
     # (tables T5a, callouts T6) extend these and the maps below: `doc`
     # holds only block nodes; inline nodes are leaves; only `text` carries
     # marks — NONE inside a codeBlock (checked in valid_child?).
-    BLOCK_NODE_TYPES = %w[paragraph heading bulletList taskList codeBlock table].freeze
+    BLOCK_NODE_TYPES = %w[paragraph heading bulletList taskList codeBlock table callout].freeze
     INLINE_NODE_TYPES = %w[text hardBreak].freeze
 
     # Children each container node may hold. A node type missing here is a
@@ -44,13 +44,15 @@ module Notes
     # cell/header holds one or more paragraphs ONLY — the Tiptap cell nodes
     # are extended to `content: 'paragraph+'` so lists, headings and code
     # blocks can never be produced inside a cell, and a table inside a
-    # cell or a list item is rejected by these rules.
+    # cell or a list item is rejected by these rules. T6 (S4): a callout
+    # holds one or more paragraphs ONLY (the Tiptap node declares
+    # `content: 'paragraph+'`), so it can never nest or hold other blocks.
     ALLOWED_CHILD_NODE_TYPES = {
       'doc' => BLOCK_NODE_TYPES, 'paragraph' => INLINE_NODE_TYPES, 'heading' => INLINE_NODE_TYPES,
       'bulletList' => %w[listItem], 'listItem' => %w[paragraph],
       'taskList' => %w[taskItem], 'taskItem' => %w[paragraph], 'codeBlock' => %w[text],
       'table' => %w[tableRow], 'tableRow' => %w[tableCell tableHeader],
-      'tableCell' => %w[paragraph], 'tableHeader' => %w[paragraph]
+      'tableCell' => %w[paragraph], 'tableHeader' => %w[paragraph], 'callout' => %w[paragraph]
     }.freeze
 
     # Tiptap always serializes a list WITH its item(s) and an item WITH its
@@ -59,7 +61,8 @@ module Notes
     # empty (the editor serializes it WITHOUT a `content` key).
     CHILD_COUNT_RULES = {
       'bulletList' => [1, nil], 'listItem' => [1, 1], 'taskList' => [1, nil], 'taskItem' => [1, 1],
-      'table' => [1, nil], 'tableRow' => [1, nil], 'tableCell' => [1, nil], 'tableHeader' => [1, nil]
+      'table' => [1, nil], 'tableRow' => [1, nil], 'tableCell' => [1, nil], 'tableHeader' => [1, nil],
+      'callout' => [1, nil]
     }.freeze
 
     # Only these top-level keys exist per node type — any extra key is an
@@ -70,7 +73,8 @@ module Notes
       'bulletList' => %w[type content], 'listItem' => %w[type content], 'taskList' => %w[type content],
       'taskItem' => %w[type attrs content], 'codeBlock' => %w[type attrs content],
       'table' => %w[type content], 'tableRow' => %w[type content],
-      'tableCell' => %w[type attrs content], 'tableHeader' => %w[type attrs content]
+      'tableCell' => %w[type attrs content], 'tableHeader' => %w[type attrs content],
+      'callout' => %w[type attrs content]
     }.freeze
 
     TOO_LARGE_MESSAGE = 'is too large (1 MB maximum)'
@@ -162,6 +166,7 @@ module Notes
       when 'heading' then NodeAttrs.valid_heading?(node['attrs'])
       when 'taskItem' then NodeAttrs.valid_task_item?(node['attrs'])
       when 'codeBlock' then NodeAttrs.valid_code_block?(node['attrs'])
+      when 'callout' then NodeAttrs.valid_callout?(node['attrs'])
       when 'tableCell', 'tableHeader' then CellAttrs.valid?(node['attrs'])
       else true
       end
