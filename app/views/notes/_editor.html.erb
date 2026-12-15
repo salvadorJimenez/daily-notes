@@ -4,7 +4,8 @@
     cut and paste inside the document (the old block list was removed in
     T7b; SortableJS stays for board columns and tasks). Note title
     inline-editing: `notes/_title` (task 5.11). %>
-<article class="note-editor note-editor--<%= note.font_family %>">
+<%# id: notes#destroy replaces THIS element with the empty state when the open note is deleted (a no-op when another note is open). %>
+<article id="<%= dom_id(note, :editor) %>" class="note-editor note-editor--<%= note.font_family %>">
   <%# S13: which folder this note lives in, for context only (not a link). %>
   <nav class="note-editor__breadcrumb" aria-label="Carpeta de la nota">
     <%= icon('folder', class: 'note-editor__breadcrumb-icon') %>

@@ -106,7 +106,12 @@ class NotesController < ApplicationController
   def destroy
     @note.destroy!
 
-    streams = [turbo_stream.remove(@note), turbo_stream.update('delete-dialog', '')]
+    # visual-improvements V1: when the deleted note is the one open in the
+    # main panel its editor is replaced by the empty state (Turbo skips a
+    # `replace` whose target is not on the page, so deleting ANOTHER note
+    # leaves the open one alone).
+    streams = [turbo_stream.remove(@note), turbo_stream.update('delete-dialog', ''),
+               turbo_stream.replace(helpers.dom_id(@note, :editor), partial: 'notes/empty_state')]
     streams.concat(skip_preference_row_streams) if params[:skip_confirmation] == '1'
 
     render turbo_stream: streams

@@ -1,0 +1,8 @@
+<%# App Shell empty state (spec: app-shell "Main panel shows an empty state
+    with nothing selected"). Rendered by notes#index and, visual-improvements
+    V1, by the turbo_stream of notes#destroy when the deleted note is the
+    one open in the main panel; the reset-url controller then takes the
+    address back to the root so a reload does not 404. %>
+<div class="main-panel__empty" data-controller="reset-url" data-reset-url-path-value="<%= root_path %>">
+  <p>Selecciona una nota o un tablero</p>
+</div>

@@ -187,6 +187,47 @@ RSpec.describe 'Notes CRUD (inline create/rename, delete confirmation)', type: :
     end
   end
 
+  # visual-improvements V1 (S1): deleting the note that is open in the main
+  # panel must not leave its editor painted on screen.
+  describe 'deleting the note that is open (visual-improvements V1)' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:open_note) { create(:note, folder: folder, title: 'Nota abierta') }
+    let!(:other_note) { create(:note, folder: folder, title: 'Nota ajena') }
+
+    def delete_from_sidebar(title)
+      row = find('.note', text: title)
+      row.hover
+      row.find('.context-menu__trigger').click
+      row.find('.context-menu__option', text: 'Eliminar').click
+      click_button 'Eliminar'
+    end
+
+    it 'replaces the open note with the empty state and resets the address' do
+      visit note_path(open_note)
+      expect(page).to have_selector('.note-editor__title-wrap', text: 'Nota abierta')
+
+      delete_from_sidebar('Nota abierta')
+
+      expect(page).to have_selector('.main-panel__empty', text: 'Selecciona una nota o un tablero')
+      expect(page).to have_no_selector('.note-editor')
+      expect(page).to have_no_selector('.note-editor__document')
+      expect(page).to have_current_path(root_path)
+      expect(Note.exists?(open_note.id)).to be(false)
+    end
+
+    it 'leaves the open note on screen when ANOTHER note is deleted' do
+      visit note_path(open_note)
+      expect(page).to have_selector('.note-editor__title-wrap', text: 'Nota abierta')
+
+      delete_from_sidebar('Nota ajena')
+
+      expect(page).to have_no_selector('.note', text: 'Nota ajena')
+      expect(page).to have_selector('.note-editor__title-wrap', text: 'Nota abierta')
+      expect(page).to have_no_selector('.main-panel__empty')
+      expect(page).to have_current_path(note_path(open_note))
+    end
+  end
+
   # CRITICAL: a failed DELETE otherwise left the confirm button silently
   # re-enabled with no feedback (dialog_controller.js#handleSubmitEnd).
   describe 'delete confirmation error feedback (dialog resilience)' do
