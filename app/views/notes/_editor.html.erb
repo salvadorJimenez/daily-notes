@@ -58,6 +58,49 @@
       <button type="button" class="note-editor__bubble-menu-btn" data-format="paragraph"
               data-action="mousedown->editor#keepSelection click->editor#normalText" aria-label="Texto normal" title="Texto normal" aria-pressed="false">¶</button>
     </div>
+    <%# continuous-editor T5b (S4): the TABLE CONTROLS bar. Rendered
+        server-side like the formatting bar, hidden by CSS
+        (visibility/opacity) and shown/positioned by editor_controller.js
+        only while the editor HAS focus and the caret is inside a table
+        cell, anchored to the caret's CELL with the already vendored
+        @floating-ui/dom (below the active row, flipping above it near the
+        viewport bottom, clamped inside the viewport).
+        role="toolbar": reachable WITHOUT a mouse — the key is
+        platform-specific (⌘⌥T on macOS, Ctrl+Alt+T elsewhere) and is
+        written into the hint by editor_controller.js from
+        navigator.platform (the static text below is the no-JS fallback);
+        the shortcut focuses the bar, Tab moves between its buttons,
+        Enter/Space activate, Escape closes it and returns the focus to
+        the cell, and the focus leaving the bar hides it. Buttons carry
+        data-table-action; editor_controller.js applies the matching
+        Tiptap table command in ONE transaction (one undo step) and
+        re-places the caret collapsed at the end of a sensible cell's
+        text. %>
+    <div class="note-editor__table-controls" data-editor-target="tableControls"
+         role="toolbar" aria-label="Controles de tabla">
+      <span class="note-editor__table-controls-hint">Tabla</span>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addRowBefore"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar fila arriba" title="Agregar fila arriba">Fila arriba</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addRowAfter"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar fila abajo" title="Agregar fila abajo">Fila abajo</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addColumnBefore"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar columna a la izquierda" title="Agregar columna a la izquierda">Columna izquierda</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="addColumnAfter"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Agregar columna a la derecha" title="Agregar columna a la derecha">Columna derecha</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="deleteRow"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Eliminar fila" title="Eliminar fila">Eliminar fila</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="deleteColumn"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Eliminar columna" title="Eliminar columna">Eliminar columna</button>
+      <button type="button" class="note-editor__table-controls-btn" data-table-action="deleteTable"
+              data-action="mousedown->editor#keepSelection click->editor#tableAction"
+              aria-label="Eliminar tabla" title="Eliminar tabla">Eliminar tabla</button>
+    </div>
     <p class="note-editor__save-status" data-editor-target="status" aria-live="polite" hidden></p>
   </div>
   <div data-controller="sortable" data-sortable-url-value="<%= reorder_note_blocks_path(note) %>">

@@ -42,6 +42,10 @@ const clampColwidthAttr = (raw) => {
   return widths.length ? widths : null
 }
 
+// T5b (S4): the table controls bar anchored above the caret's table; the
+// gap matches the / menu's offset (both floating-ui popups).
+const TABLE_BAR_GAP_PX = 4
+
 // Continuous-editor T1 (S7) + T2a: mounts Tiptap on the note page for the
 // note's ONE continuous rich-text document, stored as JSON on `notes.body`
 // (PATCH /notes/:id — same endpoint/authorization as the title autosave).
@@ -134,12 +138,20 @@ const EMPTY_DOCUMENT = { type: "doc", content: [{ type: "paragraph" }] }
 
 export default class extends Controller {
   static values = { url: String, body: String }
-  static targets = ["surface", "status", "bubbleMenu"]
+  static targets = ["surface", "status", "bubbleMenu", "tableControls"]
 
   connect() {
     this.tornDown = false
     this.timeout = null
     this.dirty = false
+    this.tableControlsDismissedCell = null
+    this.tableControlsAnchor = null
+    this.positioningStop = null
+    this.tableControlsHideTimer = null
+    // T5b: the extensions defined below run their handlers with the
+    // EXTENSION as context — the Stimulus controller is captured here so
+    // their shortcuts can reach its methods.
+    const controller = this
     this.bindLifecycle()
     Promise.all([
       import("@tiptap/core"),
@@ -153,6 +165,11 @@ export default class extends Controller {
       // T5a (S4): the official table extension (vendored, exact version —
       // see config/importmap.rb).
       import("@tiptap/extension-table"),
+      // T5b (S4): TextSelection re-places the caret INSIDE the same
+      // transaction as the table command (one undo step) and floating-ui
+      // anchors the controls bar above the caret's table.
+      import("@tiptap/pm/state"),
+      import("@floating-ui/dom"),
       // T4 (S6): the `/` slash menu — see editor/slash_commands.js.
       import("editor/slash_commands")
     ])
@@ -163,9 +180,15 @@ export default class extends Controller {
         { Placeholder, TrailingNode },
         { ListItem, TaskList, TaskItem },
         { Table, TableRow, TableCell, TableHeader },
+        { TextSelection },
+        { autoUpdate, computePosition, flip, offset, shift },
         { default: SlashCommands }
       ]) => {
         if (this.tornDown) return
+        // T5b: captured for the event-handler methods below (the actions
+        // run long after this mount promise resolved).
+        this.pmTextSelection = TextSelection
+        this.floatingUi = { autoUpdate, computePosition, flip, offset, shift }
         // T3 (S4): flat items — exactly ONE paragraph per item, so the
         // browser can never produce the nested shapes the server rejects.
         const FlatListItem = ListItem.extend({ content: "paragraph" })
@@ -242,6 +265,21 @@ export default class extends Controller {
                 if (!this.editor.commands.goToPreviousCell()) return false
                 collapseAtDestinationEnd()
                 return true
+              },
+              // T5b: the table controls must be reachable WITHOUT a mouse
+              // (the floating formatting bar never could). No Tiptap
+              // default binds Mod-Alt-t — headings use Mod-Alt-1/2/3, code
+              // Mod-Alt-c, lists Mod-Shift-8/9 — and prosemirror-keymap
+              // resolves Alt chords even where the browser reports the
+              // composed character (macOS). The visible hint in the bar
+              // names the PLATFORM key (⌘⌥T on macOS). NOTE: inside
+              // addKeyboardShortcuts `this` is the EXTENSION (that is why
+              // collapseAtDestinationEnd reads this.editor) — the
+              // controller is captured as `controller`.
+              "Mod-Alt-t": () => {
+                if (!controller.caretCellCoords()) return false
+                controller.openTableControls()
+                return true
               }
             }
           }
@@ -300,8 +338,52 @@ export default class extends Controller {
         this.editor.on("update", () => this.scheduleSave())
         // T2b: the bar's buttons must reflect the active mark/heading of the
         // selection (aria-pressed); every transaction that could change it
-        // (doc or selection) re-syncs them.
-        this.editor.on("transaction", () => this.syncBubbleMenuState())
+        // (doc or selection) re-syncs them. T5b: the table controls bar is
+        // shown/hidden and its disabled states re-synced on the same event.
+        this.editor.on("transaction", ({ transaction }) => {
+          this.syncBubbleMenuState()
+          this.syncTableControls(transaction)
+        })
+        // T5b: the bar must not linger when the focus moves somewhere else
+        // (a click outside, another field). Every DOM blur dispatches a
+        // blur-meta transaction (Tiptap's own handlers), and that
+        // transaction runs the deferred hide in syncTableControls — an
+        // immediate hide on the blur event itself would kill a focus move
+        // that is still in progress (the Mod-Alt-T path focuses a control).
+        // T5b: Escape on the bar closes it and returns the focus to the
+        // cell (the caret never left it — only the focus did). The focus
+        // moves FIRST and DIRECTLY on the view's DOM element: Tiptap's
+        // focus() command only moves the DOM focus inside a
+        // requestAnimationFrame on desktop, so chaining it here left the
+        // button focused while the bar was already hidden — a
+        // focused-but-hidden control the next interaction cannot reach
+        // (observed: the following keypresses hit an unfocusable active
+        // element).
+        this.onTableControlsKeydown = (event) => {
+          if (event.key !== "Escape") return
+          event.preventDefault()
+          const coords = this.caretCellCoords()
+          if (coords) this.tableControlsDismissedCell = coords.cellPos
+          this.editor?.view.dom.focus()
+          this.hideTableControls()
+        }
+        // T5b: the focus LEAVING the bar (Tab past the last control, a
+        // click anywhere outside bar and editor) hides it — the editor's
+        // own blur never fires once a control has the focus.
+        this.onTableControlsFocusout = (event) => {
+          const next = event.relatedTarget
+          if (this.tableControlsTarget.contains(next)) return
+          if (this.editor?.view.dom.contains(next)) return
+          this.hideTableControls()
+        }
+        if (this.hasTableControlsTarget) {
+          this.tableControlsTarget.addEventListener("keydown", this.onTableControlsKeydown)
+          this.tableControlsTarget.addEventListener("focusout", this.onTableControlsFocusout)
+          // The hint names the PLATFORM key (⌘⌥T on macOS, Ctrl+Alt+T
+          // elsewhere) — computed from the browser's platform, since the
+          // keymap's Mod resolves to Cmd on macOS and Ctrl elsewhere.
+          this.syncTableControlsHint()
+        }
         // D1: a document LOADED with a table as its last node gets its
         // trailing paragraph right on mount — TrailingNode only reacts to
         // dispatched transactions, so one empty transaction runs its
@@ -318,6 +400,13 @@ export default class extends Controller {
     this.unbindLifecycle()
     clearTimeout(this.timeout)
     this.timeout = null
+    this.stopTableControlsPositioning()
+    clearTimeout(this.tableControlsHideTimer)
+    this.tableControlsHideTimer = null
+    if (this.hasTableControlsTarget) {
+      this.tableControlsTarget.removeEventListener("keydown", this.onTableControlsKeydown)
+      this.tableControlsTarget.removeEventListener("focusout", this.onTableControlsFocusout)
+    }
     this.editor?.destroy()
     this.editor = null
   }
@@ -390,6 +479,294 @@ export default class extends Controller {
       case "heading2": return this.editor.can().toggleHeading({ level: 2 })
       case "heading3": return this.editor.can().toggleHeading({ level: 3 })
       default: return this.editor.can().setParagraph()
+    }
+  }
+
+  // --- T5b (S4): the table controls bar -----------------------------------
+
+  // The caret's cell, as { tablePos, tableIndex, row, col, cellPos } (or
+  // null when the caret is not inside one). Node IDENTITY (===) walks up
+  // from the selection and then counts siblings to reach the indices. The
+  // positions are what the bar anchors to and what the Escape dismissal
+  // compares — a cell's START does not move while the user types inside
+  // it, so "same cellPos" means "same cell".
+  caretCellCoords() {
+    if (!this.editor) return null
+    const { $from } = this.editor.state.selection
+    let depth = $from.depth
+    while (depth > 0) {
+      const name = $from.node(depth).type.name
+      if (name === "tableCell" || name === "tableHeader") break
+      depth -= 1
+    }
+    if (depth === 0) return null
+    const cell = $from.node(depth)
+    const row = $from.node(depth - 1)
+    const table = $from.node(depth - 2)
+    const doc = this.editor.state.doc
+    let tableIndex = 0
+    doc.forEach((node, _offset, index) => { if (node === table) tableIndex = index })
+    let tablePos = 0
+    for (let i = 0; i < tableIndex; i += 1) tablePos += doc.child(i).nodeSize
+    let rowIndex = 0
+    table.forEach((node, _offset, index) => { if (node === row) rowIndex = index })
+    let rowPos = tablePos + 1
+    for (let i = 0; i < rowIndex; i += 1) rowPos += table.child(i).nodeSize
+    let colIndex = 0
+    row.forEach((node, _offset, index) => { if (node === cell) colIndex = index })
+    let cellPos = rowPos + 1
+    for (let i = 0; i < colIndex; i += 1) cellPos += row.child(i).nodeSize
+    return { tablePos, tableIndex, row: rowIndex, col: colIndex, cellPos }
+  }
+
+  // Document position of the END of the last paragraph's text inside the
+  // cell at (row, col) of the table that is `doc`'s child `tableIndex`:
+  // the cell's content start + content size lands right after the last
+  // child's text (inside its closing paragraph), so a caret placed there
+  // by TextSelection.create is collapsed at the end of the cell's text
+  // and the next key typed APPENDS (the standing rule after L14).
+  cellContentEndPos(doc, tableIndex, row, col) {
+    const table = doc.child(tableIndex)
+    if (!table || table.type.name !== "table") return null
+    const rowNode = table.child(row)
+    if (!rowNode) return null
+    const cellNode = rowNode.child(col)
+    if (!cellNode) return null
+    let pos = 0
+    for (let i = 0; i < tableIndex; i += 1) pos += doc.child(i).nodeSize
+    pos += 1 // into the table
+    for (let i = 0; i < row; i += 1) pos += table.child(i).nodeSize
+    pos += 1 // into the row
+    for (let i = 0; i < col; i += 1) pos += rowNode.child(i).nodeSize
+    return pos + cellNode.content.size
+  }
+
+  // T5b: the seven controls. ONE chain() = ONE transaction = ONE undo
+  // step; the caret is re-placed INSIDE that same transaction, collapsed
+  // at the END of the target cell's text (pinned by
+  // spec/system/note_editor_table_controls_spec.rb): the cell where it
+  // was for the adds (addRowBefore shifts its row down by one,
+  // addColumnBefore shifts its column right by one), the cell now
+  // occupying its (row, col) clamped into the remaining table for the
+  // deletes. deleteTable keeps Tiptap's own placement EXCEPT for the end
+  // of the move: the caret is placed at the END of the paragraph that
+  // took the table's place (the document's typing anchor — typing right
+  // after the deletion APPENDS to the text below, never prepends; the
+  // trailing-paragraph invariant is untouched — TrailingNode keeps
+  // holding it).
+  tableAction(event) {
+    if (!this.editor || !this.pmTextSelection) return
+    const action = event.currentTarget.dataset.tableAction
+    const coords = this.caretCellCoords()
+    if (!coords) return
+    this.editor.chain().focus()
+      [action]()
+      .command(({ tr, dispatch }) => {
+        if (!dispatch) return true
+        if (action === "deleteTable") {
+          // The node now at the table's index is the paragraph below it
+          // (the invariant guarantees a paragraph after a table); its
+          // content end is where the caret goes.
+          const following = tr.doc.child(coords.tableIndex)
+          if (following && following.type.name === "paragraph") {
+            let pos = 0
+            for (let i = 0; i < coords.tableIndex; i += 1) pos += tr.doc.child(i).nodeSize
+            pos += 1 + following.content.size
+            tr.setSelection(this.pmTextSelection.create(tr.doc, pos))
+          }
+          return true
+        }
+        let { row, col } = coords
+        if (action === "addRowBefore") row += 1
+        if (action === "addColumnBefore") col += 1
+        const table = tr.doc.child(coords.tableIndex)
+        if (!table || table.type.name !== "table") return true
+        row = Math.min(row, table.childCount - 1)
+        col = Math.min(col, table.child(row).childCount - 1)
+        const pos = this.cellContentEndPos(tr.doc, coords.tableIndex, row, col)
+        if (pos != null) tr.setSelection(this.pmTextSelection.create(tr.doc, pos))
+        return true
+      })
+      .run()
+  }
+
+  // The bar is visible EXACTLY while the EDITOR has focus, the caret is
+  // inside a table cell, the selection is COLLAPSED and the bar is not
+  // dismissed (Escape keeps it closed while the caret stays in the SAME
+  // cell; any caret move clears the dismissal). The focus rule keeps the
+  // bar from showing on page load when the document starts with a table:
+  // the initial selection sits inside the first cell without any focus
+  // (observed: the bar was visible before the user ever clicked). The
+  // collapsed rule keeps the bar from overlapping the floating formatting
+  // bar, which floats over a NON-empty text selection inside the table
+  // (observed: the bar intercepted the Negrita click in the T5a example).
+  // A BLUR transaction (Tiptap dispatches one for every DOM blur) defers
+  // the decision by one task: the browser is still moving the focus, the
+  // blur event's relatedTarget is sometimes reported as null, and a
+  // synchronous hide there killed the Mod-Alt-T focus move (observed:
+  // the shortcut left the focus on the editor with the bar hidden). One
+  // task later the focus has landed: in the bar → keep it, anywhere else
+  // → hide it. Every transaction also re-syncs which controls can apply —
+  // see tableControlApplies below.
+  syncTableControls(transaction) {
+    if (!this.editor || !this.hasTableControlsTarget) return
+    const coords = this.caretCellCoords()
+    if (!coords) {
+      this.tableControlsDismissedCell = null
+      this.hideTableControls()
+      return
+    }
+    if (!this.editor.isFocused) {
+      if (transaction?.getMeta("blur") == null) {
+        this.hideTableControls()
+        return
+      }
+      this.scheduleTableControlsHide()
+      return
+    }
+    if (!this.editor.state.selection.empty) {
+      this.hideTableControls()
+      return
+    }
+    if (coords.cellPos === this.tableControlsDismissedCell) {
+      this.hideTableControls()
+      return
+    }
+    this.tableControlsTarget.querySelectorAll("button[data-table-action]").forEach((button) => {
+      button.toggleAttribute("disabled", !this.tableControlApplies(button.dataset.tableAction, coords))
+    })
+    this.showTableControls(coords)
+  }
+
+  // One-task-later re-check of a blur: the focus is wherever the browser
+  // put it by now.
+  scheduleTableControlsHide() {
+    if (this.tableControlsHideTimer) return
+    this.tableControlsHideTimer = setTimeout(() => {
+      this.tableControlsHideTimer = null
+      if (!this.editor || this.editor.isDestroyed) return
+      if (!this.editor.isFocused && !this.tableControlsTarget.contains(document.activeElement)) {
+        this.hideTableControls()
+      }
+    }, 0)
+  }
+
+  // Whether the control can apply at the caret's cell. The row/column
+  // counts are checked DIRECTLY: prosemirror-tables'
+  // can().deleteRow()/deleteColumn() answer true even when the caret's
+  // row IS the only row (their guard runs only with a dispatch), and the
+  // server requires at least one row/cell — so "Eliminar fila" is
+  // disabled on a 1-row table and "Eliminar columna" on a 1-column one
+  // ("Eliminar tabla" is the explicit way out). "Agregar fila arriba" is
+  // disabled in the FIRST row: the header row is the table's first row by
+  // convention and no body row is ever inserted above it.
+  tableControlApplies(action, coords) {
+    const table = this.editor.state.doc.child(coords.tableIndex)
+    if (!table || table.type.name !== "table") return false
+    if (action === "addRowBefore" && coords.row === 0) return false
+    if (action === "deleteRow" && table.childCount === 1) return false
+    if (action === "deleteColumn" && table.child(coords.row).childCount === 1) return false
+    return true
+  }
+
+  // Anchored to the caret's CELL with floating-ui: anchoring to the whole
+  // table dragged the bar off-screen as soon as a tall table's top row
+  // scrolled out of view (observed: top -501 with the caret in a visible
+  // lower row). Placement "bottom" puts it BELOW the active row — never
+  // over the row whose text the user is typing in, and never over the
+  // note title above the document; flip() moves it ABOVE the row when
+  // there is no room below (a table near the viewport bottom) and
+  // shift() clamps both edges inside the viewport. autoUpdate keeps the
+  // position through scrolls of the app's inner panel (the anchor is a
+  // real element, so its scroll ancestors are observed).
+  showTableControls(coords) {
+    const cell = this.cellDomAt(coords.cellPos)
+    if (!cell) {
+      this.hideTableControls()
+      return
+    }
+    if (this.tableControlsAnchor !== cell || !this.positioningStop) {
+      this.stopTableControlsPositioning()
+      this.tableControlsAnchor = cell
+      this.positioningStop = this.floatingUi.autoUpdate(
+        cell,
+        this.tableControlsTarget,
+        () => this.positionTableControls()
+      )
+    }
+    this.tableControlsTarget.style.visibility = "visible"
+    this.tableControlsTarget.style.opacity = "1"
+    this.positionTableControls()
+  }
+
+  positionTableControls() {
+    if (!this.tableControlsAnchor || !this.floatingUi) return
+    this.floatingUi.computePosition(this.tableControlsAnchor, this.tableControlsTarget, {
+      placement: "bottom",
+      strategy: "fixed",
+      middleware: [
+        this.floatingUi.offset(TABLE_BAR_GAP_PX),
+        this.floatingUi.flip(),
+        this.floatingUi.shift()
+      ]
+    }).then(({ x, y }) => {
+      if (!this.tableControlsAnchor) return
+      this.tableControlsTarget.style.left = `${x}px`
+      this.tableControlsTarget.style.top = `${y}px`
+    })
+  }
+
+  hideTableControls() {
+    if (this.hasTableControlsTarget) {
+      this.tableControlsTarget.style.visibility = "hidden"
+      this.tableControlsTarget.style.opacity = "0"
+    }
+    this.stopTableControlsPositioning()
+  }
+
+  stopTableControlsPositioning() {
+    if (this.positioningStop) {
+      this.positioningStop()
+      this.positioningStop = null
+    }
+    this.tableControlsAnchor = null
+  }
+
+  // The caret cell's DOM element (nodeDOM at the cell's start position
+  // returns its td/th).
+  cellDomAt(cellPos) {
+    const node = this.editor.view.nodeDOM(cellPos)
+    if (!node || node.nodeType !== 1) return null
+    return node.matches("td, th") ? node : null
+  }
+
+  // The Mod-Alt-T keyboard path: make the bar visible (a hidden element
+  // cannot take the focus), sync its controls and focus the first ENABLED
+  // one (plain Tab ordering from there; Enter/Space activate natively).
+  // The dismissal for the current cell is CLEARED, so the shortcut also
+  // re-opens the bar after Escape in the same cell and over a text
+  // selection (where the plain sync would keep it hidden).
+  openTableControls() {
+    if (!this.editor || !this.hasTableControlsTarget) return
+    const coords = this.caretCellCoords()
+    if (!coords) return
+    this.tableControlsDismissedCell = null
+    this.tableControlsTarget.querySelectorAll("button[data-table-action]").forEach((button) => {
+      button.toggleAttribute("disabled", !this.tableControlApplies(button.dataset.tableAction, coords))
+    })
+    this.showTableControls(coords)
+    this.tableControlsTarget.querySelector("button[data-table-action]:not([disabled])")?.focus()
+  }
+
+  // The hint names the PLATFORM key: Mod resolves to Cmd on macOS and
+  // Ctrl elsewhere, and "Mod-Alt-T" is not a key name a user recognises.
+  syncTableControlsHint() {
+    const platform = navigator.userAgentData?.platform || navigator.platform || ""
+    const key = /mac/i.test(platform) ? "⌘⌥T" : "Ctrl+Alt+T"
+    const hint = this.tableControlsTarget.querySelector(".note-editor__table-controls-hint")
+    if (hint) {
+      hint.textContent = `Tabla · ${key}`
+      hint.title = `Abrir los controles de tabla con ${key}`
     }
   }
 
