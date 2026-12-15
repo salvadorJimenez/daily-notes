@@ -34,6 +34,31 @@
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
+
+    <%# V4/S4 (odd/tasks/visual-improvements.md): apply the remembered sidebar
+        width BEFORE first paint so a full page load never shows the default
+        260px and then jumps to the stored width. Same storage key and clamp
+        math as sidebar_resize_controller.js (kept in sync by hand; both
+        sides are pinned by spec/system/sidebar_resize_spec.rb): the stored
+        width is clamped into [min(260, 25% viewport), 25% viewport] so a
+        window resized since the last visit is respected immediately.
+        Stimulus re-applies it on every connect (Turbo navigations swap the
+        body; this <html>-level custom property survives those anyway). %>
+    <% if user_signed_in? %>
+      <script>
+        (function () {
+          var DEFAULT_WIDTH = 260;
+          var MAX_VIEWPORT_RATIO = 0.25;
+          try {
+            var stored = Number(localStorage.getItem('dtl.sidebar.width.v1.<%= current_user.id %>'));
+            var max = Math.floor(window.innerWidth * MAX_VIEWPORT_RATIO);
+            var min = Math.min(DEFAULT_WIDTH, max);
+            var width = Math.min(Math.max(stored || DEFAULT_WIDTH, min), max);
+            document.documentElement.style.setProperty('--sidebar-width', width + 'px');
+          } catch (e) { /* blocked storage must never break the page */ }
+        })();
+      </script>
+    <% end %>
   </head>
 
   <body>
@@ -60,6 +85,29 @@
     <% if user_signed_in? %>
       <div class="app-shell">
         <%= render 'shared/sidebar' %>
+        <%# V4/S4 (odd/tasks/visual-improvements.md): the drag handle sits in
+            its own app-shell grid column (see sidebar.css), between the
+            sidebar and the main panel — it never overlaps sidebar content.
+            role="separator" + tabindex=0 makes it keyboard accessible; the
+            resize controller fills in the viewport-dependent
+            aria-valuemin/max/now on connect. %>
+        <div class="sidebar-resize-handle"
+             id="sidebar-resize-handle"
+             data-controller="sidebar-resize"
+             data-sidebar-resize-user-id-value="<%= current_user.id %>"
+             role="separator"
+             tabindex="0"
+             aria-orientation="vertical"
+             aria-controls="app-sidebar"
+             aria-label="Cambiar ancho del panel lateral"
+             aria-valuemin="260"
+             aria-valuenow="260"
+             data-action="pointerdown->sidebar-resize#startDrag
+                          pointermove->sidebar-resize#moveDrag
+                          pointerup->sidebar-resize#endDrag
+                          pointercancel->sidebar-resize#endDrag
+                          dblclick->sidebar-resize#reset
+                          keydown->sidebar-resize#keyResize"></div>
         <main class="main-panel" id="main-panel" tabindex="-1"><%= yield %></main>
       </div>
       <%# Always-present empty frame the row Context Menu's "Eliminar" link

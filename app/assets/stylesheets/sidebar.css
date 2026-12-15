@@ -14,7 +14,15 @@
 
 .app-shell {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  /* V4/S4 (odd/tasks/visual-improvements.md): the sidebar is resizable, so
+     the fixed 260px first column became a `--sidebar-width` custom property
+     (default = today's 260px; set before first paint by the pre-paint
+     script in the layout head, and clamped into [min, max] by
+     sidebar_resize_controller.js, which owns the constants). The 6px
+     middle column is the drag handle itself — a separate grid child, so
+     the handle never overlaps sidebar content and the main panel still
+     takes the remaining width. */
+  grid-template-columns: var(--sidebar-width, 260px) 6px minmax(0, 1fr);
   /* Fixed (not min-height): the shell must NOT grow past the viewport, or
      .sidebar-section's 1fr row would size to fit its content instead of
      clipping it — breaking "overflowing content scrolls within its own
@@ -40,6 +48,31 @@
   min-height: 0;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
+}
+
+/* V4/S4 (odd/tasks/visual-improvements.md): the sidebar's drag handle — the
+   6px middle app-shell grid column between the sidebar and the main panel.
+   Invisible by default (the sidebar's own border-right already divides the
+   two panels); hover/keyboard focus/active drag tint it with existing theme
+   tokens so the affordance is discoverable without changing the resting
+   look. `touch-action: none` lets pointer capture track touch drags too. */
+.sidebar-resize-handle {
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resize-handle:hover,
+.sidebar-resize-handle:focus-visible,
+.sidebar-resize-handle--dragging {
+  background-color: var(--color-inset);
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+/* While a drag is live: keep text selections from firing as the cursor
+   sweeps over note rows, and keep the resize cursor everywhere. */
+body.sidebar-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .sidebar-header {
