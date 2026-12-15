@@ -7,8 +7,10 @@
 # removed — the sidebar tree itself is the result list).
 #
 # Matching is server-side and scoped to `current_user.notes` only
-# (`Note.matching` — title OR block string values, see app/models/note.rb);
-# other users' notes can never appear. Queries shorter than 2 characters
+# (`Note.matching` — title OR the continuous document's text values, and
+# until the legacy block discard step (continuous-editor T7e) the old
+# Block contents too; see app/models/note.rb); other users' notes can
+# never appear. Queries shorter than 2 characters
 # answer `{"note_ids": [], "short": true}` without touching the DB.
 #
 # No N+1 (Bullet raises on N+1 in test): the response selects only ids.

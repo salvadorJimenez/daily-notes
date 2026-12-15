@@ -142,9 +142,11 @@ RSpec.describe Note, type: :model do
     end
   end
 
-  # notes-sidebar-improvements T7/S7: title-AND-content matching used by
+  # continuous-editor T7a (S5): title AND document-text matching used by
   # SearchesController (GET /search). See the scope's own comments in
-  # app/models/note.rb for the JSON-path semantics these specs pin down.
+  # app/models/note.rb for the JSON-path semantics these specs pin down;
+  # the legacy block-content examples below still hold until the block
+  # discard step (T7e/S8) runs.
   describe '.matching' do
     def matches(term)
       user.notes.matching(term).to_a
@@ -164,6 +166,78 @@ RSpec.describe Note, type: :model do
 
       expect(matches('secreto')).to include(note)
       expect(matches('REUNIÓN')).to include(note)
+    end
+
+    # continuous-editor T7a (S5): the note's ONE continuous document
+    # (notes.body) is searchable by the TEXT its text nodes carry — never by
+    # node type names ("paragraph", "callout"), attribute values ("info",
+    # "bold") or structure keys.
+    describe 'matching the continuous document body' do
+      def note_with_body(content)
+        described_class.create!(folder: folder, title: 'Documento', body: { 'type' => 'doc', 'content' => content })
+      end
+
+      def paragraph_with_text
+        lambda do |value|
+          { 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => value }] }
+        end
+      end
+
+      it 'matches the text carried by the document text nodes' do
+        note = note_with_body(
+          [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'El plan secreto del proyecto' }] }]
+        )
+
+        expect(matches('secreto')).to include(note)
+        expect(matches('SECRETO')).to include(note)
+      end
+
+      it 'matches text inside a callout, a table cell and a code block' do
+        note = note_with_body(
+          [
+            { 'type' => 'callout', 'attrs' => { 'variant' => 'info', 'emoji' => nil },
+              'content' => [paragraph_with_text.call('cuidado con el foso')] },
+            { 'type' => 'table',
+              'content' => [
+                { 'type' => 'tableRow',
+                  'content' => [
+                    { 'type' => 'tableHeader', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+                      'content' => [paragraph_with_text.call('Objetivo')] }
+                  ] }
+              ] },
+            { 'type' => 'codeBlock', 'attrs' => { 'language' => nil },
+              'content' => [{ 'type' => 'text', 'text' => 'puts :secreto_en_el_codigo' }] }
+          ]
+        )
+
+        expect(matches('foso')).to include(note)
+        expect(matches('objetivo')).to include(note)
+        expect(matches('secreto_en_el_codigo')).to include(note)
+      end
+
+      # RED observed before the fix: `.matching` walked EVERY string value of
+      # the body JSON, so the stored node type names ("paragraph",
+      # "callout"), the callout variant ("info") and the mark types ("bold")
+      # all matched, and a document with only a callout was found by
+      # searching "paragraph".
+      it 'never matches node type names, attribute values or mark types' do
+        note_with_body(
+          [
+            { 'type' => 'callout', 'attrs' => { 'variant' => 'info', 'emoji' => nil },
+              'content' => [{ 'type' => 'paragraph', 'content' => [{ 'type' => 'text', 'text' => 'solo texto' }] }] },
+            { 'type' => 'paragraph',
+              'content' => [{ 'type' => 'text', 'marks' => [{ 'type' => 'bold' }], 'text' => 'negrita' }] }
+          ]
+        )
+
+        # "text" itself cannot be listed here: it is a substring of the
+        # sample text ("texto"), so any search would hit it.
+        %w[paragraph callout info bold heading].each do |structure_word|
+          message = "searching \"#{structure_word}\" matched a node name, attribute value or mark type"
+          expect(matches(structure_word)).to be_empty, message
+        end
+        expect(matches('solo texto')).to be_present
+      end
     end
 
     it 'matches checklist item texts' do

@@ -43,17 +43,21 @@ class Note < ApplicationRecord
   # common case) skips the document walk and its serialization entirely.
   validates :body, 'notes/document': true, if: :will_save_change_to_body?
 
-  # notes-sidebar-improvements T7/S7 (sidebar search box, GET /search):
-  # matches the term against the title OR against at least one STRING value
-  # inside any of the note's Block contents — never against JSON keys or
-  # structure (searching "text"/"items"/"rows"/"columns" must not hit every
-  # block just because those are the content's keys).
-  #
-  # `jsonb_path_query(content, 'strict $.**')` expands every node of the
-  # content (members AND array elements, recursively — verified against all
-  # five content shapes in Blocks::Content::*); `jsonb_typeof(v) = 'string'`
-  # keeps only scalar strings, so checklist "checked" booleans and container
-  # nodes are ignored. `v #>> '{}'` unwraps a scalar jsonb to its text.
+  # notes-sidebar-improvements T7/S7 + continuous-editor T7a (S5): matches
+  # the term against the title OR against at least one TEXT value inside
+  # the note's ONE continuous document (notes.body) OR — until the legacy
+  # block discard step runs (T7e, S8) — against the old Block contents as
+  # the search works today. The document match is deliberately narrower
+  # than the block match: the Tiptap JSON stores node type names
+  # ("paragraph", "callout"), attribute values ("info") and mark types
+  # ("bold") as ordinary STRING values, so matching every string in the
+  # document would find every note by searching "paragraph". The path
+  # `strict $.**.text` selects only the members named "text" at any depth
+  # (the text nodes' payload — verified against the whole
+  # Notes::Document allowlist: no other node, mark or attr carries a
+  # "text" member), and `jsonb_typeof(v) = 'string'` keeps only scalar
+  # strings so a hand-crafted non-string "text" can never match.
+  # `v #>> '{}'` unwraps a scalar jsonb to its text.
   #
   # User-typed wildcards (% _ \) are treated literally via
   # `sanitize_sql_like`, so "a_b" only matches a literal "a_b", not "axb".
@@ -64,6 +68,12 @@ class Note < ApplicationRecord
 
     where(<<~SQL.squish, pattern: pattern).order(Arel.sql('LOWER(notes.title) ASC, notes.id ASC'))
       notes.title ILIKE :pattern
+      OR EXISTS (
+        SELECT 1
+        FROM jsonb_path_query(notes.body, 'strict $.**.text') AS v
+        WHERE jsonb_typeof(v) = 'string'
+          AND v #>> '{}' ILIKE :pattern
+      )
       OR EXISTS (
         SELECT 1
         FROM blocks b, jsonb_path_query(b.content, 'strict $.**') AS v
