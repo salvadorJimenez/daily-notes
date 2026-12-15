@@ -29,7 +29,7 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     nil
   end
 
-  it 'opens on / in an empty paragraph, lists the seven commands and wires the ARIA contract' do
+  it 'opens on / in an empty paragraph, lists the block commands and wires the ARIA contract' do
     visit note_path(note)
     editor.click
 
@@ -38,7 +38,7 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     options = all('[role="option"]')
     expect(options.map(&:text)).to eq(
       ['Título 1', 'Título 2', 'Título 3', 'Lista con viñetas', 'Lista de tareas', 'Bloque de código', 'Tabla',
-       'Texto normal']
+       'Nota informativa', 'Nota de éxito', 'Nota de advertencia', 'Nota de error', 'Texto normal']
     )
     expect(options.first['aria-selected']).to eq('true')
     expect(options.last['aria-selected']).to eq('false')
@@ -57,7 +57,7 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     expect(page).to have_selector('[role="option"]', count: 1)
 
     3.times { editor.send_keys(:backspace) }
-    expect(page).to have_selector('[role="option"]', count: 8)
+    expect(page).to have_selector('[role="option"]', count: 12)
 
     editor.send_keys('h2')
     expect(page).to have_selector('[role="option"]', text: 'Título 2')
@@ -74,15 +74,15 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     editor.click
 
     editor.send_keys('/')
-    expect(page).to have_selector('[role="option"]', count: 8)
+    expect(page).to have_selector('[role="option"]', count: 12)
 
     editor.send_keys(:arrow_down)
     expect(editor['aria-activedescendant']).to eq(option_at(1)['id'])
     expect(option_at(1)['aria-selected']).to eq('true')
 
     2.times { editor.send_keys(:arrow_up) } # wraps to the last item
-    expect(editor['aria-activedescendant']).to eq(option_at(7)['id'])
-    expect(option_at(7)['aria-selected']).to eq('true')
+    expect(editor['aria-activedescendant']).to eq(option_at(11)['id'])
+    expect(option_at(11)['aria-selected']).to eq('true')
     expect(option_at(0)['aria-selected']).to eq('false')
 
     editor.send_keys(:arrow_down) # wraps back to the first item

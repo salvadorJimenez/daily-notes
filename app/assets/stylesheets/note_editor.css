@@ -300,6 +300,52 @@
   background: none;
 }
 
+/* Callouts (T6): a full-width colored panel with a status emoji. The
+   tint is a mix of the theme's own status token over the surface, so it
+   follows both themes; the emoji is drawn from data-emoji (not
+   selectable text) in the left gutter. info uses the neutral accent. */
+.note-editor__document .ProseMirror div[data-callout] {
+  --callout-color: var(--color-accent);
+
+  position: relative;
+  margin: 0 0 0.5em;
+  padding: 8px 12px 8px 44px;
+  color: var(--color-text);
+  background-color: color-mix(in srgb, var(--callout-color) 16%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--callout-color) 45%, var(--color-surface));
+  border-left: 4px solid var(--callout-color);
+  border-radius: 6px;
+}
+
+.note-editor__document .ProseMirror div[data-callout][data-variant="exito"] {
+  --callout-color: var(--color-success);
+}
+
+.note-editor__document .ProseMirror div[data-callout][data-variant="advertencia"] {
+  --callout-color: var(--color-warning);
+}
+
+.note-editor__document .ProseMirror div[data-callout][data-variant="error"] {
+  --callout-color: var(--color-error);
+}
+
+.note-editor__document .ProseMirror div[data-callout]::before {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  content: attr(data-emoji);
+  line-height: 1.5;
+  user-select: none;
+}
+
+.note-editor__document .ProseMirror div[data-callout] > p {
+  margin: 0 0 0.5em;
+}
+
+.note-editor__document .ProseMirror div[data-callout] > p:last-child {
+  margin-bottom: 0;
+}
+
 .note-editor__blocks {
   display: flex;
   flex-direction: column;

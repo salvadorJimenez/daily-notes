@@ -9,9 +9,9 @@
 //
 // Commands: exactly what already exists after T3 (headings 1-3, bullet
 // list, checklist, code block) plus "Texto normal" to go back to a
-// paragraph and (T5a) "Tabla" — only Tiptap commands the server allowlist
-// accepts (app/models/notes/document.rb). Callouts and emojis arrive
-// later (T6) and get their own commands there.
+// paragraph, (T5a) "Tabla", and (T6) the four callouts and the emojis
+// (`/emoji`) — only Tiptap commands the server allowlist accepts
+// (app/models/notes/document.rb).
 //
 // Behavior contract (each rule pinned by
 // spec/system/note_editor_slash_menu_spec.rb):
@@ -49,6 +49,7 @@
 import { Extension } from "@tiptap/core"
 import { Suggestion, exitSuggestion } from "@tiptap/suggestion"
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
+import { CALLOUT_DEFAULT_EMOJI } from "editor/callout"
 
 const SLASH_COMMANDS = [
   { label: "Título 1", keywords: ["h1", "titulo", "encabezado"], target: { type: "heading", level: 1 } },
@@ -58,8 +59,41 @@ const SLASH_COMMANDS = [
   { label: "Lista de tareas", keywords: ["tareas", "checklist", "todo"], target: { type: "taskList" } },
   { label: "Bloque de código", keywords: ["code", "codigo"], target: { type: "codeBlock" } },
   { label: "Tabla", keywords: ["tabla", "table", "filas", "columnas"], target: { type: "table" } },
+  // T6 (S4): colored callouts — one command per status.
+  { label: "Nota informativa", keywords: ["info", "informacion", "nota", "callout"], target: { type: "callout", variant: "info" } },
+  { label: "Nota de éxito", keywords: ["exito", "success", "nota", "callout"], target: { type: "callout", variant: "exito" } },
+  { label: "Nota de advertencia", keywords: ["advertencia", "warning", "nota", "callout"], target: { type: "callout", variant: "advertencia" } },
+  { label: "Nota de error", keywords: ["error", "nota", "callout"], target: { type: "callout", variant: "error" } },
   { label: "Texto normal", keywords: ["texto", "parrafo", "normal"], target: { type: "paragraph" } }
 ]
+
+// T6 (S4): `/emoji` — a curated set of emojis inserted as plain text at the
+// caret (so they are searchable text, and the server sees ordinary `text`
+// nodes). They are offered ONLY once something is typed after the `/`
+// ("/emoji" lists them all, "/fuego" finds one), so the bare `/` menu stays
+// the short list of block commands.
+const EMOJIS = [
+  ["\u{1F600}", "Sonrisa", ["sonrisa", "feliz", "smile"]],
+  ["\u{1F44D}", "Pulgar arriba", ["pulgar", "ok", "bien", "like"]],
+  ["\u{1F389}", "Celebración", ["celebracion", "fiesta", "party"]],
+  ["\u{1F525}", "Fuego", ["fuego", "fire", "urgente"]],
+  ["\u{1F680}", "Cohete", ["cohete", "lanzamiento", "rocket"]],
+  ["\u{1F4A1}", "Idea", ["idea", "bombilla"]],
+  ["\u{2B50}", "Estrella", ["estrella", "star", "favorito"]],
+  ["\u{2764}\u{FE0F}", "Corazón", ["corazon", "heart", "amor"]],
+  ["\u{2705}", "Hecho", ["hecho", "check", "listo"]],
+  ["\u{274C}", "Cruz", ["cruz", "no", "cancelado"]],
+  ["\u{26A0}\u{FE0F}", "Atención", ["atencion", "cuidado", "warning"]],
+  ["\u{2753}", "Pregunta", ["pregunta", "duda", "question"]],
+  ["\u{1F4CC}", "Chincheta", ["chincheta", "pin", "fijado"]],
+  ["\u{1F4C5}", "Calendario", ["calendario", "fecha", "calendar"]],
+  ["\u{1F41B}", "Bug", ["bug", "insecto", "error"]],
+  ["\u{1F512}", "Candado", ["candado", "seguridad", "lock"]]
+].map(([char, name, keywords]) => ({
+  label: `${char} ${name}`,
+  keywords: ["emoji", ...keywords],
+  target: { type: "emoji", char }
+}))
 
 const MENU_ID = "note-slash-menu"
 const MENU_LABEL = "Comandos"
@@ -76,7 +110,7 @@ const normalize = (text) => text.toLowerCase().normalize("NFD").replace(/\p{Diac
 function filterCommands(query) {
   const needle = normalize(query.trim())
   if (!needle) return SLASH_COMMANDS
-  return SLASH_COMMANDS.filter((command) => normalize(command.label).includes(needle) ||
+  return [...SLASH_COMMANDS, ...EMOJIS].filter((command) => normalize(command.label).includes(needle) ||
     command.keywords.some((keyword) => normalize(keyword).includes(needle)))
 }
 
@@ -139,6 +173,20 @@ function convertBlock(editor, range, target) {
   // The plugin's range is pre-transaction, so the deletion runs alone.
   editor.chain().focus().deleteRange(range).run()
 
+  // T6: an emoji is plain text at the caret; nothing is converted.
+  if (target.type === "emoji") return editor.chain().focus().insertContent(target.char).run()
+
+  // T6: a callout holds paragraphs only, so every other target first
+  // leaves it (the block moves out, splitting the callout when it sits in
+  // the middle) and is then applied at the top level; a callout target
+  // inside a callout just re-colors it (set semantics, like the lists).
+  const inCallout = (() => {
+    const { $from: caret } = editor.state.selection
+    for (let depth = caret.depth; depth > 0; depth -= 1) if (caret.node(depth).type.name === "callout") return true
+    return false
+  })()
+  if (inCallout && target.type !== "callout") editor.chain().focus().lift("callout").run()
+
   const { $from } = editor.state.selection
   const parentName = $from.parent.type.name
   const grandparentName = $from.node($from.depth - 1).type.name
@@ -170,6 +218,17 @@ function convertBlock(editor, range, target) {
     case "codeBlock":
       chain.setCodeBlock().run()
       break
+    case "callout": {
+      const attrs = { variant: target.variant, emoji: CALLOUT_DEFAULT_EMOJI[target.variant] }
+      if (inCallout) {
+        chain.updateAttributes("callout", attrs).run()
+        break
+      }
+      // A heading becomes a paragraph first (the callout holds paragraphs).
+      if (parentName === "heading") chain.setParagraph()
+      chain.wrapIn("callout", attrs).run()
+      break
+    }
     case "table":
       // Lift the item first so the table is inserted at the TOP level.
       if (item) chain.liftListItem(item).run()

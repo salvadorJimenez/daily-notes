@@ -171,7 +171,9 @@ export default class extends Controller {
       import("@tiptap/pm/state"),
       import("@floating-ui/dom"),
       // T4 (S6): the `/` slash menu — see editor/slash_commands.js.
-      import("editor/slash_commands")
+      import("editor/slash_commands"),
+      // T6 (S4): the colored callout block — see editor/callout.js.
+      import("editor/callout")
     ])
       .then(([
         { Editor, Extension },
@@ -182,7 +184,8 @@ export default class extends Controller {
         { Table, TableRow, TableCell, TableHeader },
         { TextSelection },
         { autoUpdate, computePosition, flip, offset, shift },
-        { default: SlashCommands }
+        { default: SlashCommands },
+        { default: Callout }
       ]) => {
         if (this.tornDown) return
         // T5b: captured for the event-handler methods below (the actions
@@ -313,9 +316,11 @@ export default class extends Controller {
           // trailing node itself, the rest explicitly).
           TrailingNode.configure({
             node: "paragraph",
-            notAfter: ["paragraph", "heading", "bulletList", "taskList", "codeBlock"]
+            notAfter: ["paragraph", "heading", "bulletList", "taskList", "codeBlock", "callout"]
           }),
           KeepTrailingParagraph,
+          // T6 (S4): colored callouts (/info /exito /advertencia /error).
+          Callout,
           // T4b: the `/` slash menu must be the LAST extension — Tiptap
           // builds the plugin list in REVERSED extension order (equal
           // priorities keep it), and ListItem/TaskItem bind Enter to
