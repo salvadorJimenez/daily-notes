@@ -7,13 +7,9 @@ JavaScript build step: HTML over the wire with Turbo and Stimulus.
 
 The interface is in Spanish; code, specs and documentation are in English.
 
-| Boards (light) | Search |
-|---|---|
-| ![A kanban board in the light theme](docs/screenshots/board-light.png) | ![The sidebar filtered in place by a search term](docs/screenshots/search-dark.png) |
-
-<!-- The old notes screenshot (docs/screenshots/note-dark.png) showed the
-     removed per-block editor; a new screenshot of the continuous document
-     editor is pending. -->
+| The note editor (dark) | Boards (light) | Search |
+|---|---|---|
+| ![One continuous document with a checklist, callouts and a table](docs/screenshots/note-dark.png) | ![A kanban board in the light theme](docs/screenshots/board-light.png) | ![The sidebar filtered in place by a search term](docs/screenshots/search-dark.png) |
 
 ## Features
 
