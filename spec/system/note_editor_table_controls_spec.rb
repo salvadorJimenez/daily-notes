@@ -183,10 +183,12 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
       wait_for_stored_state { node_text_at(1) == 'X' }
       expect(node_text_at(1)).to eq('X')
 
-      # One undo per chord PAIR (each platform binds only one of the two
-      # Mod keys): the first removes the typed X, the second the deletion.
-      editor.send_keys([:control, 'z'], [:meta, 'z'])
-      editor.send_keys([:control, 'z'], [:meta, 'z'])
+      # ONE undo per keystroke: the first removes the typed X, the second
+      # the deletion. Only [:meta, 'z'] is sent: chromedriver maps Meta to
+      # the platform Mod key on macOS AND Linux (the formatting spec relies
+      # on it), so a Ctrl+z + Meta+z pair undid TWICE on Linux CI.
+      editor.send_keys([:meta, 'z'])
+      editor.send_keys([:meta, 'z'])
       wait_for_stored_state { stored_types == %w[paragraph table paragraph] }
       expect(node_text_at(0)).to eq('Hola')
     end
@@ -218,7 +220,7 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
     run_control('Agregar fila arriba')
     wait_for_stored_state { rows.count == 4 }
 
-    editor.send_keys([:control, 'z'], [:meta, 'z'])
+    editor.send_keys([:meta, 'z']) # one undo (see the Mod key note above)
     wait_for_stored_state { rows.count == 3 }
     expect(body).to eq(snapshot)
   end
