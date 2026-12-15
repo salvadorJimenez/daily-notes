@@ -16,8 +16,12 @@ class NotesController < ApplicationController
   include WriteFailureHandling
   include DeleteConfirmable
 
+  # visual-improvements V2: see #throttle_body_saves.
+  BODY_SAVES_PER_MINUTE = 120
+
   before_action :set_folder, only: [:create]
   before_action :set_note, only: %i[update destroy confirm_delete]
+  before_action :throttle_body_saves, only: :update
 
   def index; end
 
@@ -73,10 +77,7 @@ class NotesController < ApplicationController
 
     @note.update!(note_params)
 
-    render turbo_stream: [
-      turbo_stream.replace(@note, partial: 'notes/note', locals: { note: @note }),
-      turbo_stream.replace("note-title-#{@note.id}", partial: 'notes/title', locals: { note: @note })
-    ]
+    render_note_streams
   end
 
   # spec: notes-crud "Deleting a note shows plain copy" — a Note is always
@@ -131,21 +132,51 @@ class NotesController < ApplicationController
     params.expect(note: [:title])
   end
 
+  # visual-improvements V2 (S2): the editor autosaves the whole document by
+  # PATCH. With the 1.5 s debounce / 10 s max wait one active user sends
+  # well under 40 saves a minute; this per-user cap (3x that) only stops a
+  # broken or abusive client from saturating the server. Counted per user
+  # and per clock minute in Rails.cache; only BODY saves count, so renaming
+  # a note is never throttled by it. A null cache store (test, or a
+  # deployment without a cache) counts nothing and never throttles.
+  def throttle_body_saves
+    return unless body_submitted?
+    return unless body_saves_this_minute > BODY_SAVES_PER_MINUTE
+
+    response.set_header('Retry-After', (60 - (Time.current.to_i % 60)).to_s)
+    head :too_many_requests
+  end
+
+  def body_saves_this_minute
+    key = "note-body-saves:#{current_user.id}:#{Time.current.to_i / 60}"
+    Rails.cache.increment(key, 1, expires_in: 2.minutes) || 0
+  end
+
   # continuous-editor T1/S7: the body branch of `update`. Attributes are
   # assigned, NOT bang-saved: a rejected document (Notes::Document
   # validation) answers 422 with the model untouched — no WriteFailure
   # redirect, no partial write. The editor only acts on the status code.
-  # Success renders the same streams as the title path (harmless no-op
-  # replaces for targets not on the page).
+  # visual-improvements V2: a body-only autosave needs no HTML back, so it
+  # answers an empty 204; a request that ALSO renamed the note still
+  # refreshes the sidebar row and the title partial (same streams as the
+  # title path; harmless no-op replaces for targets not on the page).
   def update_body
-    attributes = { body: document_param }
-    # A title sent with the body goes through the SAME strong params as the
-    # title-only path (blank => default title, non-scalar => 400).
-    attributes.merge!(note_params.to_h) if params[:note].key?(:title)
-
-    @note.assign_attributes(attributes)
+    @note.assign_attributes(body_attributes)
     return render_body_rejected unless @note.save
+    return head :no_content unless params[:note].key?(:title)
 
+    render_note_streams
+  end
+
+  # A title sent with the body goes through the SAME strong params as the
+  # title-only path (blank => default title, non-scalar => 400).
+  def body_attributes
+    attributes = { body: document_param }
+    attributes.merge!(note_params.to_h) if params[:note].key?(:title)
+    attributes
+  end
+
+  def render_note_streams
     render turbo_stream: [
       turbo_stream.replace(@note, partial: 'notes/note', locals: { note: @note }),
       turbo_stream.replace("note-title-#{@note.id}", partial: 'notes/title', locals: { note: @note })

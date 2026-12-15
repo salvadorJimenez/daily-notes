@@ -247,11 +247,65 @@ RSpec.describe 'Notes', type: :request do
                              headers: { 'CONTENT_TYPE' => 'application/json' }
     end
 
-    it 'stores a valid document body on the current user\'s own note' do
+    it 'stores a valid document body on the current user\'s own note and answers 204 with no body' do
       patch_body(note, document)
 
-      expect(response).to have_http_status(:ok)
+      # visual-improvements V2: the editor ignores the response, so a
+      # body-only autosave answers an empty 204 (no turbo_stream HTML).
+      expect(response).to have_http_status(:no_content)
+      expect(response.body).to be_empty
       expect(note.reload.body).to eq(document)
+    end
+
+    # visual-improvements V2: per-user throttle on the autosave endpoint
+    # (the test cache is a null store, so these examples swap in a real one).
+    describe 'autosave rate limit' do
+      let(:limit) { NotesController::BODY_SAVES_PER_MINUTE }
+
+      before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
+
+      it 'accepts the allowed number of saves in a minute and answers 429 with Retry-After after that' do
+        limit.times { patch_body(note, document) }
+        expect(response).to have_http_status(:no_content)
+
+        patch_body(note, document)
+
+        expect(response).to have_http_status(:too_many_requests)
+        expect(response.headers['Retry-After'].to_i).to be_between(1, 60)
+      end
+
+      it 'does not store anything from a throttled request' do
+        limit.times { patch_body(note, document) }
+        throttled = { 'type' => 'doc', 'content' => [{ 'type' => 'paragraph',
+                                                       'content' => [{ 'type' => 'text', 'text' => 'no' }] }] }
+
+        patch_body(note, throttled)
+
+        expect(response).to have_http_status(:too_many_requests)
+        expect(note.reload.body).to eq(document)
+      end
+
+      it 'counts per user: another account is not throttled by this one' do
+        limit.times { patch_body(note, document) }
+        other = create(:user, :confirmed, password: password, password_confirmation: password)
+        other_note = create(:note, folder: create(:folder, user: other))
+
+        delete destroy_user_session_path
+        post user_session_path, params: { user: { email: other.email, password: password } }
+        patch note_path(other_note), params: { note: { body: document } }.to_json,
+                                     headers: { 'CONTENT_TYPE' => 'application/json' }
+
+        expect(response).to have_http_status(:no_content)
+      end
+
+      it 'never throttles title renames (only body saves count)' do
+        limit.times { patch_body(note, document) }
+
+        patch note_path(note), params: { note: { title: 'Nuevo' } }
+
+        expect(response).to have_http_status(:ok)
+        expect(note.reload.title).to eq('Nuevo')
+      end
     end
 
     it 'keeps title-and-body PATCHs working on the same endpoint' do
@@ -318,7 +372,7 @@ RSpec.describe 'Notes', type: :request do
       it "stores #{label} exactly as the editor sends it" do
         patch_body(note, editor_document)
 
-        expect(response).to have_http_status(:ok)
+        expect(response).to have_http_status(:no_content)
         expect(note.reload.body).to eq(editor_document)
       end
     end
@@ -403,7 +457,7 @@ RSpec.describe 'Notes', type: :request do
 
       patch_body(note, editor_document)
 
-      expect(response).to have_http_status(:ok)
+      expect(response).to have_http_status(:no_content)
       expect(note.reload.body).to eq(editor_document)
     end
 
@@ -423,7 +477,7 @@ RSpec.describe 'Notes', type: :request do
 
       patch_body(note, editor_document)
 
-      expect(response).to have_http_status(:ok)
+      expect(response).to have_http_status(:no_content)
       expect(note.reload.body).to eq(editor_document)
     end
 

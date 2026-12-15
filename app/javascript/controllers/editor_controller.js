@@ -112,7 +112,16 @@ const TABLE_BAR_GAP_PX = 4
 // the rest of the editor and pushed as one more extension — its pins
 // carry preload: false, so a board page keeps requesting no editor
 // modules (pinned by a system spec).
-const SAVE_DEBOUNCE_MS = 500
+// visual-improvements V2 (S2): autosave timing. A save fires DEBOUNCE ms
+// after the LAST edit (trailing debounce), but never later than MAX_WAIT ms
+// after the FIRST unsaved edit, so a user who types without a pause still
+// gets saved. Both are Stimulus values (data-editor-debounce-ms-value /
+// data-editor-max-wait-ms-value) so the system specs can shorten them; the
+// defaults are the production strategy. Only ONE save is in flight at a
+// time: an edit that comes due meanwhile queues exactly one follow-up that
+// sends the document as it is WHEN it starts (see save()).
+const DEFAULT_SAVE_DEBOUNCE_MS = 1500
+const DEFAULT_SAVE_MAX_WAIT_MS = 10000
 
 // Browsers refuse keepalive request bodies beyond ~64 KB; flushes under
 // this serialized size use keepalive, larger ones fall back to a normal
@@ -137,12 +146,20 @@ const PLACEHOLDER_TEXT = 'Escribe aquí, usa / para insertar o selecciona texto 
 const EMPTY_DOCUMENT = { type: "doc", content: [{ type: "paragraph" }] }
 
 export default class extends Controller {
-  static values = { url: String, body: String }
+  static values = {
+    url: String,
+    body: String,
+    debounceMs: { type: Number, default: DEFAULT_SAVE_DEBOUNCE_MS },
+    maxWaitMs: { type: Number, default: DEFAULT_SAVE_MAX_WAIT_MS }
+  }
   static targets = ["surface", "status", "bubbleMenu", "tableControls"]
 
   connect() {
     this.tornDown = false
     this.timeout = null
+    this.maxTimeout = null
+    this.saving = false
+    this.queued = false
     this.dirty = false
     this.tableControlsDismissedCell = null
     this.tableControlsAnchor = null
@@ -403,8 +420,7 @@ export default class extends Controller {
     this.tornDown = true
     this.flushPendingSave()
     this.unbindLifecycle()
-    clearTimeout(this.timeout)
-    this.timeout = null
+    this.clearSaveTimers()
     this.stopTableControlsPositioning()
     clearTimeout(this.tableControlsHideTimer)
     this.tableControlsHideTimer = null
@@ -813,17 +829,38 @@ export default class extends Controller {
     }
   }
 
+  // Trailing debounce + max wait (see DEFAULT_SAVE_* above): every edit
+  // restarts the debounce; the max-wait timer starts at the FIRST unsaved
+  // edit and is NOT restarted by later ones.
   scheduleSave() {
     clearTimeout(this.timeout)
-    this.timeout = setTimeout(() => {
-      this.timeout = null
-      this.save()
-    }, SAVE_DEBOUNCE_MS)
+    this.timeout = setTimeout(() => this.saveDue(), this.debounceMsValue)
+    if (!this.maxTimeout) this.maxTimeout = setTimeout(() => this.saveDue(), this.maxWaitMsValue)
   }
 
-  // Debounced save on a live page: normal fetch.
+  saveDue() {
+    this.clearSaveTimers()
+    this.save()
+  }
+
+  clearSaveTimers() {
+    clearTimeout(this.timeout)
+    clearTimeout(this.maxTimeout)
+    this.timeout = null
+    this.maxTimeout = null
+  }
+
+  // Debounced save on a live page: normal fetch, ONE at a time. While a
+  // save is pending the request is remembered (`queued`) and a single
+  // follow-up runs when it finishes, serializing the document at THAT
+  // moment, so overlapping requests can never reach the server out of order
+  // and the last edit always wins.
   async save() {
     if (!this.editor) return
+    if (this.saving) {
+      this.queued = true
+      return
+    }
     await this.performSave(this.serializedPayload(), false)
   }
 
@@ -833,15 +870,18 @@ export default class extends Controller {
   // retries after a previously failed save (dirty), so leaving the note
   // never drops the last edit.
   flushPendingSave() {
-    if (!this.timeout && !this.dirty) return
+    if (!this.timeout && !this.maxTimeout && !this.queued && !this.dirty) return
     const payload = this.serializedPayload()
     const keepalive = new TextEncoder().encode(payload).byteLength < KEEPALIVE_MAX_BYTES
+    // Leaving the page: the flush must go out NOW even if a save is pending
+    // (it carries the latest document; the queued follow-up is dropped).
+    this.queued = false
     this.performSave(payload, keepalive)
-    clearTimeout(this.timeout)
-    this.timeout = null
+    this.clearSaveTimers()
   }
 
   async performSave(payload, keepalive) {
+    this.saving = true
     this.setStatus(STATUS_SAVING)
     try {
       const response = await fetch(this.urlValue, {
@@ -858,6 +898,14 @@ export default class extends Controller {
       }
     } catch {
       this.markSaveFailed()
+    } finally {
+      this.saving = false
+      // An edit came due while this save was pending: run the ONE queued
+      // follow-up now (unless the page is already being torn down).
+      if (this.queued && !this.tornDown) {
+        this.queued = false
+        this.save()
+      }
     }
   }
 
