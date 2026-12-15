@@ -67,21 +67,21 @@ RSpec.describe 'Notes', type: :request do
     end
   end
 
-  describe 'GET /notes/:id (spec: note-editor "Blocks render in position order")' do
+  # continuous-editor T7b (S5): the note page renders ONLY the continuous
+  # editor — the old block rows are no longer rendered, even though the
+  # blocks stay in the database until the discard step (T7e/S8).
+  describe 'GET /notes/:id (spec: note-editor, continuous-editor)' do
     let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
     let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto', font_family: :serif) }
-    # Created out of position order on purpose: creation order must not
-    # determine render order, only the stored `position` does.
     let!(:heading) { create(:block, :heading, note: note, position: 1) }
     let!(:paragraph) { create(:block, :paragraph, note: note, position: 0) }
 
-    it 'renders the blocks in ascending position order regardless of creation order' do
+    it 'renders no old block content, and keeps the blocks in the database' do
       get note_path(note)
 
-      paragraph_index = response.body.index(paragraph.content['text'])
-      heading_index = response.body.index(heading.content['text'])
-
-      expect(paragraph_index).to be < heading_index
+      expect(response.body).not_to include(paragraph.content['text'])
+      expect(response.body).not_to include(heading.content['text'])
+      expect(note.blocks.count).to eq(2)
     end
 
     it "applies the note's font_family" do

@@ -3,8 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // Generic dropdown/menu popover: toggles a hidden panel open/closed on the
 // trigger's click, closes on outside click or Escape, and FOLLOWS its
 // trigger on scroll (any container, capture phase) and window resize.
-// Reused for the "+ Agregar bloque" type picker (WU4,
-// app/views/notes/_add_block.html.erb) and the row Context Menu (WU5) —
+// Reused for the row Context Menu (WU5) and every other small popover —
 // no menu-specific logic lives here, only open/close state and fixed
 // positioning (design.md decision #7: reusable `popover`, no modal infra).
 //

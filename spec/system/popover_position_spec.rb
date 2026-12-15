@@ -63,10 +63,10 @@ RSpec.describe 'Popover panel positioning', type: :system do
   def open_panel_geometry
     page.evaluate_script(<<~JS)
       (() => {
-        const panel = [...document.querySelectorAll('.context-menu__panel, .add-block__menu')]
+        const panel = [...document.querySelectorAll('.context-menu__panel')]
           .find((el) => !el.hidden);
         if (!panel) return null;
-        const trigger = panel.closest('.context-menu, .add-block, .sidebar-section__sort')
+        const trigger = panel.closest('.context-menu, .sidebar-section__sort')
           .querySelector(':scope > button');
         const p = panel.getBoundingClientRect();
         const t = trigger.getBoundingClientRect();
@@ -87,7 +87,7 @@ RSpec.describe 'Popover panel positioning', type: :system do
   def option_clickable?(labels)
     page.evaluate_script(<<~JS)
       (() => {
-        const panel = [...document.querySelectorAll('.context-menu__panel, .add-block__menu')]
+        const panel = [...document.querySelectorAll('.context-menu__panel')]
           .find((el) => !el.hidden);
         if (!panel) return null;
         const hit = {};
@@ -284,18 +284,5 @@ RSpec.describe 'Popover panel positioning', type: :system do
     expect(geometry['top']).to be >= 0
     expect(geometry['bottom']).to be <= geometry['vh']
     expect(geometry['right']).to be <= geometry['vw']
-  end
-
-  it 'opens the "Agregar bloque" picker fully visible in the note editor' do
-    note = create(:note, folder: folder, title: 'Editor')
-
-    visit note_path(note)
-    find('.add-block__trigger').click
-    expect(page).to have_selector('.add-block__menu', visible: true)
-
-    geometry = open_panel_geometry
-    expect(geometry['top']).to be >= 0
-    expect(geometry['bottom']).to be <= geometry['vh']
-    expect(option_clickable?(['Párrafo'])['Párrafo']).to be(true)
   end
 end

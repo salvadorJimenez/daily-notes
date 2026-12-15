@@ -78,9 +78,9 @@
    div is only a spacing/mount wrapper. */
 .note-editor__document {
   /* T2b (S1): the empty document is a compact ~6rem area (placeholder text
-     inside it) that grows with the content — the old block list starts
-     right after it. `position: relative` anchors the floating bar, which
-     the BubbleMenu view appends INSIDE this div when it shows. */
+     inside it) that grows with the content. `position: relative` anchors
+     the floating bar, which the BubbleMenu view appends INSIDE this div
+     when it shows. */
   position: relative;
   margin: 16px 0 8px;
   min-height: 6rem;
@@ -266,12 +266,13 @@
 }
 
 .note-editor__document .ProseMirror ul[data-type='taskList'] input[type='checkbox'] {
-  /* Same token the old checklist block's form already uses. */
+  /* Same token the checklist form input uses (theme accent, not the UA
+     default). */
   accent-color: var(--color-accent);
 }
 
-/* A checked item reads as "done": muted and struck through (same
-   treatment as the old checklist block). */
+/* A checked item reads as "done": muted and struck through, like the
+   board's done-column cards. */
 .note-editor__document .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div {
   color: var(--color-secondary);
   text-decoration: line-through;
@@ -346,22 +347,13 @@
   margin-bottom: 0;
 }
 
-.note-editor__blocks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* Drag-reorder (WU2 block-reorder-ui, spec: block-reorder). `.block-row` is
-   the shared wrapper every Block renders inside (blocks/_row.html.erb),
-   regardless of block_type — the drag handle and `sortable_controller.js`
-   DOM contract live here, not in any per-type partial. */
-.block-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-
+/* The drag handle markup that `sortable_controller.js` drags from —
+   `.block-row__handle` is the class the controller's `handle` option
+   matches. It is NO LONGER used by note blocks (continuous-editor T7b
+   removed the old block UI), but board columns and tasks reuse the exact
+   same class contract (app/views/columns/_column.html.erb,
+   app/views/tasks/_task.html.erb), so the styles stay here next to the
+   `.sortable-error` banner they share. */
 .block-row__handle {
   display: flex;
   flex-shrink: 0;
@@ -380,120 +372,13 @@
   height: 16px;
 }
 
-.block-row__content {
-  flex: 1;
-  min-width: 0;
-}
-
+/* The hidden-by-default banner `sortable_controller.js` reveals on a
+   failed reorder/move (columns and tasks; mirrors
+   `dialog_controller.js`'s error-banner pattern). */
 .sortable-error {
   margin: 8px 0 0;
   color: var(--color-error);
   font-size: 0.75rem;
-}
-
-.block {
-  display: block;
-  padding: 4px 0;
-  color: inherit;
-  text-decoration: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.block:hover {
-  background-color: var(--color-inset);
-}
-
-.block__text {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 1rem;
-  font-weight: 400;
-  line-height: 1.6;
-  /* T5/S9: long unbroken words wrap inside the block instead of
-     overflowing `.block-row__content` (which already carries min-width: 0). */
-  overflow-wrap: anywhere;
-}
-
-.block__heading {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 1.375rem;
-  font-weight: 700;
-  letter-spacing: -0.25px;
-  line-height: 1.25;
-}
-
-.checklist-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.checklist-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.checklist-item__icon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: var(--color-tertiary);
-}
-
-/* T2 leftover (ui-ux-polish): checked text stays visually "done"
-   (line-through) but readable — tertiary was 2.3-2.6:1; secondary is
-   7.06:1 light / 12.02:1 dark on the page background, 7.58:1 / 9.85:1 on
-   the surface. */
-.checklist-item--checked .checklist-item__text {
-  color: var(--color-secondary);
-  text-decoration: line-through;
-}
-
-.bulleted-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding-left: 20px;
-  list-style: disc;
-}
-
-.bulleted-list__item {
-  color: var(--color-text);
-  font-size: 1rem;
-}
-
-.block-table {
-  /* T5/S9: fixed layout makes long cell text wrap instead of widening the
-     table past `.block--table`'s overflow: hidden clip. */
-  table-layout: fixed;
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.block-table__cell {
-  border: 1px solid var(--color-border);
-  padding: 8px 12px;
-  color: var(--color-text);
-  font-size: 0.875rem;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-/* Header/first row cells vs. body row cells (design spec: table block) —
-   header uses the inset tint, body rows sit on plain surface. */
-.block-table thead .block-table__cell {
-  background-color: var(--color-inset);
-}
-
-.block-table tbody .block-table__cell {
-  background-color: var(--color-surface);
 }
 
 /* --- Continuous-editor T5a (S4): tables --- Styled with the same
@@ -643,175 +528,4 @@
    path (Mod-Alt-T), so its focus indicator must be visible. */
 .note-editor__table-controls-btn:focus-visible {
   outline: 2px solid var(--color-accent);
-}
-
-/* `.block` (shared block wrapper) already carries `border-radius: 6px`;
-   `overflow: hidden` here lets it clip the table's square corners so the
-   rounding is visible despite `border-collapse: collapse` on the table
-   itself (spec: table block container `border-radius: 6px`). */
-.block--table {
-  overflow: hidden;
-}
-
-/* Checklist checkbox toggle (spec: note-editor "toggleable in static
-   render ... without opening the full edit form") — a `button_to` form
-   sitting next to the item's edit-link, not inside it. */
-.checklist-item__checkbox-form {
-  display: contents;
-}
-
-.checklist-item__checkbox-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* T3/S7/11: >= 32px hit target (icon stays 16px, flex-centered). */
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.checklist-item__text {
-  color: var(--color-text);
-  font-size: 1rem;
-  text-decoration: none;
-}
-
-.checklist-item__text:hover {
-  text-decoration: underline;
-}
-
-/* Block edit forms (click-to-edit + autosave-on-blur, WU4). */
-.block-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.block-form__textarea,
-.block-form__text-input {
-  width: 100%;
-  padding: 8px 8px;
-  color: var(--color-text);
-  font: inherit;
-  background-color: var(--color-inset);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-}
-
-.block-form__textarea:focus-visible,
-.block-form__text-input:focus-visible {
-  border-color: var(--color-accent);
-  outline: none;
-}
-
-.block-form__textarea {
-  min-height: 4.5rem;
-  resize: vertical;
-}
-
-.block-form__checklist-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* T3/S7/17: checkboxes follow the theme accent instead of the UA default. */
-.block-form__checklist-item input[type="checkbox"] {
-  accent-color: var(--color-accent);
-}
-
-.block-form__table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.block-form__table-cell {
-  border: 1px solid var(--color-border);
-  padding: 4px;
-}
-
-.block-form__table-cell .block-form__text-input {
-  border: none;
-  border-radius: 0;
-}
-
-.block-form__error {
-  margin: 0;
-  color: var(--color-error);
-  font-size: 0.75rem;
-}
-
-/* "+ Agregar bloque" affordance + type picker (spec: note-editor
-   "Add-block affordance with type picker"). */
-.add-block {
-  position: relative;
-  margin-top: 8px;
-}
-
-.add-block__trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px;
-  /* Readable text (ui-ux-polish T2/S5): tertiary was 2.56:1 on the light
-     surface; secondary clears 4.5:1 in both themes. */
-  color: var(--color-secondary);
-  font-size: 0.875rem;
-  background: none;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.add-block__trigger:hover {
-  color: var(--color-text);
-  background-color: var(--color-inset);
-}
-
-.add-block__icon {
-  width: 16px;
-  height: 16px;
-}
-
-.add-block__menu {
-  /* T13/S16: pre-JS default only — popover_controller.js positions the
-     open menu with position: fixed inline (and z-index 10). */
-  position: absolute;
-  z-index: 1;
-  min-width: 180px;
-  margin: 4px 0 0;
-  padding: 4px;
-  list-style: none;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
-}
-
-.add-block__option {
-  width: 100%;
-  padding: 8px 8px;
-  color: var(--color-text);
-  font-size: 0.875rem;
-  text-align: left;
-  background: none;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.add-block__option:hover {
-  background-color: var(--color-inset);
-}
-
-/* Empty note (CSS-only: the sortable list must keep only tagged children). */
-.note-editor__blocks:not(:has(> *))::after {
-  content: "Esta nota está vacía";
-  display: block;
-  padding: 8px 0;
-  color: var(--color-secondary);
-  font-size: 0.875rem;
 }

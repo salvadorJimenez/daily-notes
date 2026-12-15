@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Shared helpers for `type: :system` specs — extracted from 4 near-identical
-# private `login_as` definitions in app_shell_spec.rb, note_editor_spec.rb,
-# theme_toggle_spec.rb, and block_editor_spec.rb.
+# Shared helpers for `type: :system` specs — extracted from near-identical
+# private `login_as` definitions (app_shell_spec.rb, note_editor_spec.rb,
+# theme_toggle_spec.rb and friends).
 module SystemHelpers
   def login_as(user, password)
     visit new_user_session_path
