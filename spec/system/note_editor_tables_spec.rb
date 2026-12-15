@@ -658,7 +658,7 @@ RSpec.describe 'Note editor tables (continuous-editor T5a)', type: :system do
 
       editor.send_keys(:backspace)
       wait_for_stored_state { stored_types == %w[paragraph] }
-      editor.send_keys([:meta, 'z']) # chromedriver maps Meta to Mod on macOS and Linux: one undo
+      editor.send_keys([mod_key, 'z']) # exactly one undo
       wait_for_stored_state { stored_types == %w[table paragraph] }
       expect(node_text_at(1)).to eq('W')
     end

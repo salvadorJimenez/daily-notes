@@ -179,16 +179,15 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
       expect(node_text_at(0)).to eq('Hola')
       expect(caret_state).to include('empty' => true, 'inCell' => false)
 
+      cross_history_group_delay # the typed X is its own undo step, apart from the deletion
       editor.send_keys('X') # typing below appends, never replaces
       wait_for_stored_state { node_text_at(1) == 'X' }
       expect(node_text_at(1)).to eq('X')
 
-      # ONE undo per keystroke: the first removes the typed X, the second
-      # the deletion. Only [:meta, 'z'] is sent: chromedriver maps Meta to
-      # the platform Mod key on macOS AND Linux (the formatting spec relies
-      # on it), so a Ctrl+z + Meta+z pair undid TWICE on Linux CI.
-      editor.send_keys([:meta, 'z'])
-      editor.send_keys([:meta, 'z'])
+      # ONE undo per keystroke with the platform Mod key: the first removes
+      # the typed X, the second the deletion.
+      editor.send_keys([mod_key, 'z'])
+      editor.send_keys([mod_key, 'z'])
       wait_for_stored_state { stored_types == %w[paragraph table paragraph] }
       expect(node_text_at(0)).to eq('Hola')
     end
@@ -217,10 +216,11 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
   it 'undoes agregar fila arriba in ONE step (previous table restored exactly)' do
     marker_table
     snapshot = body.deep_dup
+    cross_history_group_delay # the row insertion must be its own undo step, apart from typing 'B'
     run_control('Agregar fila arriba')
     wait_for_stored_state { rows.count == 4 }
 
-    editor.send_keys([:meta, 'z']) # one undo (see the Mod key note above)
+    editor.send_keys([mod_key, 'z']) # exactly one undo
     wait_for_stored_state { rows.count == 3 }
     expect(body).to eq(snapshot)
   end
