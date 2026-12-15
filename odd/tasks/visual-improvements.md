@@ -11,7 +11,7 @@ The security/integration analyses (secure ids, encryption, MCP/vectors) are sepa
 - S6: "Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
 
 ## Tasks
-- [x] V1 (S1) deleting the open note clears the main panel (empty state) — route inline, small — commit: V1_COMMIT
+- [x] V1 (S1) deleting the open note clears the main panel (empty state) — route inline, small — commit: 7be987f
 - [ ] V4 (S4) resizable sidebar: drag handle, min width, max 25% of the viewport, width remembered — route inline — commit: pending
 - [ ] V5 (S5) fixed toolbar under the folder name: text style (Normal/H1/H2/H3), bold/italic/strike, bullet + numbered + checklist; numbered list added to the editor and the validator — route inline or one worker — commit: pending
 - [ ] V2 (S2) autosave: 1.5 s debounce with a 10 s max wait, one save in flight, 204 response, per-user rate limit (owner approval pending) — commit: pending
