@@ -1,5 +1,47 @@
 import { Controller } from "@hotwired/stimulus"
 
+// D1: Backspace in the trailing empty paragraph after a table would delete
+// it (breaking the invariant on the next save), and the delete+re-append
+// round-trip also leaves the caret inside the table, so the next key typed
+// went into a cell. The paragraph is the document's typing anchor below
+// the table, not user content — Backspace is swallowed there (removing a
+// table is T5b's row/column controls). The check stays cheap and false
+// everywhere else.
+function caretInTrailingEmptyParagraphAfterTable(state) {
+  const { $from, empty } = state.selection
+  const doc = state.doc
+  const lastChild = doc.lastChild
+  return empty && $from.parent === lastChild && lastChild?.type.name === "paragraph" &&
+    lastChild.content.size === 0 && doc.maybeChild(doc.childCount - 2)?.type.name === "table"
+}
+
+// T5a (D3): the SAME caps as the server's CellAttrs module
+// (app/models/notes/document/cell_attrs.rb) — a pasted cell must clamp to
+// what the server accepts, or the note would stop saving entirely.
+const MAX_CELL_SPAN = 50
+const MAX_COLUMN_WIDTH = 4000
+
+// D3: pasted colspan/rowspan clamp to 1..MAX_CELL_SPAN (non-numeric or <1
+// become 1); pasted colwidth becomes an array of integers each clamped to
+// 1..MAX_COLUMN_WIDTH with non-numeric entries DROPPED (an empty result is
+// null) — a pasted <col width="auto"> parses to [null] without this, and
+// Rails then stores [] instead of the editor's JSON.
+const clampSpanAttr = (raw) => {
+  const span = Number.parseInt(raw, 10)
+  if (Number.isNaN(span) || span < 1) return 1
+  return Math.min(span, MAX_CELL_SPAN)
+}
+
+const clampColwidthAttr = (raw) => {
+  if (!raw) return null
+  const widths = String(raw)
+    .split(",")
+    .map((value) => Number.parseInt(value.trim(), 10))
+    .filter((width) => !Number.isNaN(width) && width >= 1)
+    .map((width) => Math.min(width, MAX_COLUMN_WIDTH))
+  return widths.length ? widths : null
+}
+
 // Continuous-editor T1 (S7) + T2a: mounts Tiptap on the note page for the
 // note's ONE continuous rich-text document, stored as JSON on `notes.body`
 // (PATCH /notes/:id — same endpoint/authorization as the title autosave).
@@ -108,15 +150,19 @@ export default class extends Controller {
       // BulletList/ListItem/OrderedList/ListKeymap from this package), and
       // the item nodes must be extended for the FLAT content rule.
       import("@tiptap/extension-list"),
+      // T5a (S4): the official table extension (vendored, exact version —
+      // see config/importmap.rb).
+      import("@tiptap/extension-table"),
       // T4 (S6): the `/` slash menu — see editor/slash_commands.js.
       import("editor/slash_commands")
     ])
       .then(([
-        { Editor },
+        { Editor, Extension },
         { default: StarterKit },
         { BubbleMenu },
-        { Placeholder },
+        { Placeholder, TrailingNode },
         { ListItem, TaskList, TaskItem },
+        { Table, TableRow, TableCell, TableHeader },
         { default: SlashCommands }
       ]) => {
         if (this.tornDown) return
@@ -124,6 +170,82 @@ export default class extends Controller {
         // browser can never produce the nested shapes the server rejects.
         const FlatListItem = ListItem.extend({ content: "paragraph" })
         const FlatTaskItem = TaskItem.extend({ content: "paragraph" })
+        // T5a (S4): table cells hold ONE OR MORE paragraphs ONLY (no lists,
+        // headings or code blocks inside a cell — the server validator
+        // mirrors this), and the cell `align` attribute is DROPPED so a
+        // cell serializes attrs EXACTLY {colspan, rowspan, colwidth},
+        // which is the shape app/models/notes/document.rb accepts.
+        const dropAlign = (attrs) => {
+          const { align, ...rest } = attrs || {}
+          return rest
+        }
+        // D3: the clamps ride on the cells' parseHTML (the DOM paste path),
+        // shared by cell and header.
+        const withClampedCellAttrs = (attrs) => {
+          return {
+            ...attrs,
+            colspan: { ...attrs.colspan, parseHTML: (element) => clampSpanAttr(element.getAttribute("colspan")) },
+            rowspan: { ...attrs.rowspan, parseHTML: (element) => clampSpanAttr(element.getAttribute("rowspan")) },
+            colwidth: {
+              ...attrs.colwidth,
+              parseHTML: (element) => clampColwidthAttr(element.getAttribute("colwidth"))
+            }
+          }
+        }
+        const FlatTableCell = TableCell.extend({
+          content: "paragraph+",
+          addAttributes() { return withClampedCellAttrs(dropAlign(this.parent?.())) }
+        })
+        const FlatTableHeader = TableHeader.extend({
+          content: "paragraph+",
+          addAttributes() { return withClampedCellAttrs(dropAlign(this.parent?.())) }
+        })
+        // D2: Tab/Shift-Tab keep Tiptap's own cell navigation (Tab in the
+        // last cell still adds a row; Shift-Tab in the first cell still
+        // leaves the editor to the normal tab order) but the caret must
+        // rest COLLAPSED at the END of the destination cell's text:
+        // prosemirror-tables' goToNextCell/goToPreviousCell select the
+        // whole destination cell content, so the next key typed REPLACED
+        // the user's text. The parent's shortcuts are kept (Backspace and
+        // Delete still delete a table whose cells are all selected).
+        // D1: the Backspace guard for the trailing paragraph (see
+        // caretInTrailingEmptyParagraphAfterTable above) — placed after
+        // StarterKit in the array so its keymap wins over the base
+        // Backspace delete.
+        const KeepTrailingParagraph = Extension.create({
+          name: "keepTrailingParagraph",
+          addKeyboardShortcuts() {
+            return {
+              Backspace: ({ editor }) => caretInTrailingEmptyParagraphAfterTable(editor.state)
+            }
+          }
+        })
+        const FlatTable = Table.extend({
+          addKeyboardShortcuts() {
+            const collapseAtDestinationEnd = () => {
+              const { selection } = this.editor.state
+              this.editor.commands.setTextSelection(selection.to)
+            }
+            return {
+              ...this.parent?.(),
+              Tab: () => {
+                if (this.editor.commands.goToNextCell()) {
+                  collapseAtDestinationEnd()
+                  return true
+                }
+                if (!this.editor.can().addRowAfter()) return false
+                this.editor.chain().addRowAfter().goToNextCell().run()
+                collapseAtDestinationEnd()
+                return true
+              },
+              "Shift-Tab": () => {
+                if (!this.editor.commands.goToPreviousCell()) return false
+                collapseAtDestinationEnd()
+                return true
+              }
+            }
+          }
+        })
         const extensions = [
           StarterKit.configure(this.starterKitOptions()),
           // T2b (S1): the Spanish placeholder in the empty document.
@@ -133,6 +255,29 @@ export default class extends Controller {
           FlatListItem,
           TaskList,
           FlatTaskItem,
+          // T5a (S4): tables — no column resizing (resizable: false) and a
+          // 96px minimum cell width (rendered into the col elements by the
+          // table's node view; a wide table then overflows the wrapper and
+          // scrolls instead of squeezing). Tab/Shift-Tab between cells and
+          // Tab in the last cell adding a row are Tiptap's own defaults.
+          FlatTable.configure({ resizable: false, cellMinWidth: 96 }),
+          TableRow,
+          FlatTableCell,
+          FlatTableHeader,
+          // D1: the empty paragraph after a table is an INVARIANT — a table
+          // must never be the document's last node (with the drop/gap
+          // cursors' limited roles there is no place left for the caret).
+          // Tiptap's TrailingNode, LIMITED to tables via notAfter: the
+          // trailing paragraph is added inside the SAME dispatch (one undo
+          // step) ONLY when a change leaves a table as the last node —
+          // paragraphs, headings, lists and code blocks keep their stored
+          // shapes (pinned by the T3/T4 specs; paragraph is excluded as the
+          // trailing node itself, the rest explicitly).
+          TrailingNode.configure({
+            node: "paragraph",
+            notAfter: ["paragraph", "heading", "bulletList", "taskList", "codeBlock"]
+          }),
+          KeepTrailingParagraph,
           // T4b: the `/` slash menu must be the LAST extension — Tiptap
           // builds the plugin list in REVERSED extension order (equal
           // priorities keep it), and ListItem/TaskItem bind Enter to
@@ -157,6 +302,13 @@ export default class extends Controller {
         // selection (aria-pressed); every transaction that could change it
         // (doc or selection) re-syncs them.
         this.editor.on("transaction", () => this.syncBubbleMenuState())
+        // D1: a document LOADED with a table as its last node gets its
+        // trailing paragraph right on mount — TrailingNode only reacts to
+        // dispatched transactions, so one empty transaction runs its
+        // appendTransaction here (the appended paragraph lands in the same
+        // dispatch and is autosaved; documents not ending in a table are
+        // untouched).
+        this.editor.view.dispatch(this.editor.state.tr)
       })
   }
 
@@ -253,7 +405,11 @@ export default class extends Controller {
       blockquote: false,
       code: false,
       dropcursor: false,
-      gapcursor: false,
+      // D5: the gap cursor is BACK (StarterKit's own): it is the only way
+      // to place the caret before/after a table with the arrow keys and
+      // type there (a table as the FIRST node must not be a trap). The
+      // dropcursor stays off.
+      gapcursor: true,
       horizontalRule: false,
       heading: { levels: [1, 2, 3] },
       listItem: false,

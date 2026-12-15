@@ -9,9 +9,9 @@
 //
 // Commands: exactly what already exists after T3 (headings 1-3, bullet
 // list, checklist, code block) plus "Texto normal" to go back to a
-// paragraph — only Tiptap commands the server allowlist accepts
-// (app/models/notes/document.rb). Tables, callouts and emojis arrive later
-// (T5/T6) and get their own commands there.
+// paragraph and (T5a) "Tabla" — only Tiptap commands the server allowlist
+// accepts (app/models/notes/document.rb). Callouts and emojis arrive
+// later (T6) and get their own commands there.
 //
 // Behavior contract (each rule pinned by
 // spec/system/note_editor_slash_menu_spec.rb):
@@ -57,6 +57,7 @@ const SLASH_COMMANDS = [
   { label: "Lista con viñetas", keywords: ["lista", "vinetas", "bullet"], target: { type: "bulletList" } },
   { label: "Lista de tareas", keywords: ["tareas", "checklist", "todo"], target: { type: "taskList" } },
   { label: "Bloque de código", keywords: ["code", "codigo"], target: { type: "codeBlock" } },
+  { label: "Tabla", keywords: ["tabla", "table", "filas", "columnas"], target: { type: "table" } },
   { label: "Texto normal", keywords: ["texto", "parrafo", "normal"], target: { type: "paragraph" } }
 ]
 
@@ -81,13 +82,17 @@ function filterCommands(query) {
 
 // T4b (owner decision): the menu now also opens inside headings and
 // list/checklist items — the command CONVERTS the block the caret is in.
-// It still never opens inside a code block. The trigger rule itself is the
-// plugin's default matcher (unchanged): the character before `/` must be
-// nothing or whitespace, so `a/b` and `https://x` never trigger.
-function outsideCodeBlock({ state }) {
+// It still never opens inside a code block (its conversions do not apply
+// there) and, T5a, never inside a table cell (the cell content is
+// paragraph-only, so no command can apply there; `/tabla` is likewise not
+// offered where it cannot apply). The trigger rule itself is the plugin's
+// default matcher (unchanged): the character before `/` must be nothing or
+// whitespace, so `a/b` and `https://x` never trigger.
+function slashMenuAllowed({ state }) {
   const { $from } = state.selection
   for (let depth = $from.depth; depth > 0; depth -= 1) {
-    if ($from.node(depth).type.name === "codeBlock") return false
+    const name = $from.node(depth).type.name
+    if (name === "codeBlock" || name === "tableCell" || name === "tableHeader") return false
   }
   return true
 }
@@ -108,6 +113,28 @@ function outsideCodeBlock({ state }) {
 // leave the WHOLE block selected, so the next key typed replaced the
 // user's text (regression pinned by the typing-after examples in
 // note_editor_slash_menu_spec.rb).
+// T5a (S4): inserts a 3 columns x 3 rows table whose first row is header
+// cells (Tiptap's own `insertTable` command with its defaults: the caret
+// ends collapsed inside the first cell — its command already sets the
+// selection there, verified by the caret assertions in
+// note_editor_tables_spec.rb). Placement: the current block is REPLACED
+// when it is empty, otherwise the table goes AFTER the block at the top
+// level (a heading keeps its text above; with a non-empty block the caret
+// is first moved to the block's END so a mid-text `/query` never splits
+// the text). Nothing is ever DELETED around the insertion (D4: the user's
+// own empty paragraphs stay); the empty paragraph below the table is the
+// document's INVARIANT, kept by the limited TrailingNode extension
+// (editor_controller.js) whenever a change would leave a table last, so
+// the insertion needs no cleanup of its own and Mod-z still removes the
+// whole insertion in a single undo step.
+function insertTabla(editor) {
+  const { $from } = editor.state.selection
+  // Text stays ABOVE the table: place the caret at the block's end first.
+  if ($from.parent.content.size > 0) editor.commands.setTextSelection($from.after() - 1)
+
+  editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+}
+
 function convertBlock(editor, range, target) {
   // The plugin's range is pre-transaction, so the deletion runs alone.
   editor.chain().focus().deleteRange(range).run()
@@ -142,6 +169,11 @@ function convertBlock(editor, range, target) {
       break
     case "codeBlock":
       chain.setCodeBlock().run()
+      break
+    case "table":
+      // Lift the item first so the table is inserted at the TOP level.
+      if (item) chain.liftListItem(item).run()
+      insertTabla(editor)
       break
   }
 }
@@ -357,7 +389,7 @@ const SlashCommands = Extension.create({
         // No visible highlight: keep the query decoration unstyled.
         decorationClass: "note-editor__slash-query",
         items: ({ query }) => filterCommands(query),
-        allow: outsideCodeBlock,
+        allow: slashMenuAllowed,
         // Escape/outside-click stickiness is the plugin's OWN default: its
         // dismissed-range rule keeps the menu closed while the current
         // match starts at the same `/` as the dismissed query (the query
