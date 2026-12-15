@@ -2,87 +2,49 @@
 
 ## Purpose
 
-Defines drag-and-drop reordering of Blocks within a Note — replacing
-notes-data-model's append-only position constraint for Blocks with a
-user-initiated move to any position, applied uniformly across all 5 block
-types.
+Defined drag-and-drop reordering of Blocks within a Note. REMOVED by the
+continuous editor (odd/tasks/continuous-editor.md, T7b/S5): a note is now
+ONE continuous document with NO draggable or reorderable sections — moving
+content is done by cut and paste inside the document. This capability is
+retired; the spec below records what changed and what deliberately stayed.
 
 ## Requirements
 
-### Requirement: Blocks are drag-reorderable within their note
+### Requirement: Notes have no reorderable sections anymore
 
-The Note Editor MUST let the user drag a Block to a new position within its
-own Note's Block list. This MUST work identically for all 5 `block_type`
-values (paragraph, heading, checklist, bulleted_list, table) — no type MUST
-be excluded from drag reordering.
+The Note Editor MUST NOT offer any mechanism to drag or reorder parts of a
+note. The old block routes (`POST /notes/:id/blocks`,
+`PATCH /notes/:note_id/blocks/reorder`, `GET /blocks/:id/edit`,
+`PATCH /blocks/:id`), the BlocksController and the block row/add-block
+partials were removed.
 
-#### Scenario: Dragging a paragraph block to a new position
+#### Scenario: The block reorder endpoint no longer exists
 
-- GIVEN a Note with Blocks "A" (paragraph, position 0), "B" (heading,
-  position 1), "C" (checklist, position 2)
-- WHEN the user drags "A" to after "C"
-- THEN "A" ends at position 2, and "B"/"C" shift to positions 0/1
+- GIVEN a note with legacy Block rows in the database
+- WHEN a client sends `PATCH /notes/:note_id/blocks/reorder`
+- THEN the request does not match any route (404/ RoutingError)
 
-#### Scenario: Table blocks are drag-reorderable like any other type
+### Requirement: Legacy block data stays untouched until the discard step
 
-- GIVEN a Note with a `table` Block at position 1 among 3 Blocks
-- WHEN the user drags the table Block to position 0
-- THEN the table Block moves to position 0 and the previous position-0 Block
-  shifts to position 1
+The `blocks` table, its rows, the Block model and `Note has_many :blocks`
+MUST stay until the irreversible content discard (continuous-editor T7e/S8:
+database backup first, then explicit owner re-confirmation) runs. They are
+no longer reachable through any UI or route.
 
-### Requirement: Reorder shifts sibling positions contiguously
+#### Scenario: Blocks survive a note page visit
 
-Moving a Block to a new position N within its Note MUST shift every sibling
-Block between its old and new position by exactly one, so that after the
-move all Blocks in the Note occupy a contiguous `0..count-1` sequence with no
-gaps or duplicates.
+- GIVEN a note with Block rows
+- WHEN the note page renders
+- THEN the blocks are still in the database and nothing was deleted
 
-#### Scenario: Moving a block down shifts intervening blocks up
+### Requirement: SortableJS remains for boards, columns and tasks
 
-- GIVEN a Note with Blocks at positions 0, 1, 2, 3
-- WHEN the Block at position 0 is moved to position 3
-- THEN the Blocks previously at positions 1, 2, 3 are now at positions 0, 1, 2
+The shared `sortable_controller.js` and the `.block-row__handle` /
+`.sortable-error` class contract stay for column reorder and task
+reorder/move on boards — the note's removal does not touch them.
 
-#### Scenario: Moving a block up shifts intervening blocks down
+#### Scenario: Column drag reorder still works
 
-- GIVEN a Note with Blocks at positions 0, 1, 2, 3
-- WHEN the Block at position 3 is moved to position 0
-- THEN the Blocks previously at positions 0, 1, 2 are now at positions 1, 2, 3
-
-### Requirement: Block reorder is scoped to its own note
-
-A Block MUST only be reorderable among its own Note's siblings. Cross-note
-block move MUST NOT be offered as a drag target and MUST be rejected if
-attempted via a crafted request.
-
-#### Scenario: Cross-note reorder request is rejected
-
-- GIVEN Block B belongs to Note N1
-- WHEN a reorder request targets B with a destination scoped to a different
-  Note N2
-- THEN the request is rejected and B's `note_id` and `position` remain
-  unchanged
-
-### Requirement: Block drag reorder is desktop pointer-only for this change
-
-Block drag reordering MUST be exercised and guaranteed via desktop mouse/
-pointer drag interactions. Touch/mobile drag gestures are NOT a tested or
-guaranteed behavior of this change.
-
-#### Scenario: Desktop mouse drag reorders a block
-
-- GIVEN a Note Editor open in a desktop browser
-- WHEN the user performs a mouse-based drag of a Block to a new position
-- THEN the Block's new position persists
-
-### Requirement: No keyboard reorder alternative for blocks
-
-Blocks MUST NOT have a keyboard-operable reorder alternative in this change.
-Drag is the only mechanism to reorder Blocks; this is a known accessibility
-gap deferred to a follow-up.
-
-#### Scenario: No keyboard path exists to reorder a block
-
-- GIVEN a user operating the Note Editor via keyboard only
-- WHEN they attempt to reorder a Block
-- THEN no keyboard-accessible control for reordering Blocks is present
+- GIVEN a board with columns
+- WHEN the user drags a column to another position
+- THEN the new order persists (see `reorder-persistence`)

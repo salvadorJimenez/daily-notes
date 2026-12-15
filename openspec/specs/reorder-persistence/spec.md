@@ -2,25 +2,29 @@
 
 ## Purpose
 
-Defines the shared server-persistence contract for all 3 drag-reorder
-surfaces (block-reorder, column-reorder, task-reorder): how a drop is
-persisted, the atomicity guarantee across the affected sibling scope, and
-how the UI reflects success or failure — including reuse of the existing
-frame-scoped write-failure pattern so a reorder failure cannot be silently
-swallowed.
+Defines the shared server-persistence contract for the drag-reorder surfaces
+(column-reorder, task-reorder): how a drop is persisted, the atomicity
+guarantee across the affected sibling scope, and how the UI reflects success
+or failure — including reuse of the existing frame-scoped write-failure
+pattern so a reorder failure cannot be silently swallowed.
+
+Block reorder was REMOVED by the continuous editor
+(odd/tasks/continuous-editor.md, T7b/S5): the note's blocks are no longer
+reorderable (see `block-reorder`). The contract below applies unchanged to
+the remaining surfaces.
 
 ## Requirements
 
 ### Requirement: A drop persists via a server request
 
-Dropping a dragged Block, Column, or Task at a new position MUST issue a
-request to the server (Turbo Stream or JSON) carrying the new position (and,
-for cross-column Task moves, the destination Column) before the reorder is
+Dropping a dragged Column or Task at a new position MUST issue a request to
+the server (Turbo Stream or JSON) carrying the new position (and, for
+cross-column Task moves, the destination Column) before the reorder is
 considered final.
 
 #### Scenario: Dropping an item issues a persistence request
 
-- GIVEN a user drags a Block/Column/Task to a new position and releases it
+- GIVEN a user drags a Column/Task to a new position and releases it
 - WHEN the drop completes
 - THEN a request is sent to the server carrying the new position
 
@@ -35,10 +39,10 @@ the existing unique `(parent_id, position)` index.
 
 #### Scenario: A mid-renumber failure leaves siblings unchanged
 
-- GIVEN a Note with 4 Blocks about to be renumbered by a reorder
+- GIVEN a Column with 4 Tasks about to be renumbered by a reorder
 - WHEN the renumber fails partway through (e.g. a DB error on one row)
-- THEN all 4 Blocks retain their pre-reorder positions
-- AND no two Blocks in the Note share a position
+- THEN all 4 Tasks retain their pre-reorder positions
+- AND no two Tasks in the Column share a position
 
 #### Scenario: A concurrent conflicting reorder does not corrupt state
 
