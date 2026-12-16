@@ -13,20 +13,43 @@
  * choices) so `font_family` is still visibly, testably applied per note.
  */
 
+/* visual-improvements V3 (S3): per-user note display preferences, rendered
+   server side as `html[data-note-*]` attributes (layouts/application.html.erb
+   from the user's columns, see User::NOTE_* constants) and consumed here as
+   custom properties. Defaults below are the md/normal steps (1rem / 1.6 /
+   720px) — the same values the layout renders for signed-out visitors and
+   for users who never changed anything. */
+html {
+  --note-font-size: 1rem;
+  --note-line-height: 1.6;
+  --note-width: 720px;
+}
+
+html[data-note-size="sm"] { --note-font-size: 0.9375rem; }
+html[data-note-size="lg"] { --note-font-size: 1.125rem; }
+html[data-note-size="xl"] { --note-font-size: 1.25rem; }
+
+html[data-note-line-height="compact"] { --note-line-height: 1.4; }
+html[data-note-line-height="roomy"] { --note-line-height: 1.9; }
+
+html[data-note-width="narrow"] { --note-width: 600px; }
+html[data-note-width="wide"] { --note-width: 900px; }
+html[data-note-width="full"] { --note-width: none; }
+
 .note-editor {
-  max-width: 720px;
+  max-width: var(--note-width, 720px);
   margin: 0 auto;
   padding: 32px;
 }
 
-/* Folder the note lives in, shown above the title for context only. Keeps the
-   top-right clear of the fixed theme toggle like the title does. */
+/* Folder the note lives in, shown above the title for context only.
+   (The old `padding-right: 64px` reservation for the fixed theme toggle is
+   gone with V3/S3: the toggle moved inside the sidebar's settings popover.) */
 .note-editor__breadcrumb {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 8px;
-  padding-right: 64px;
   color: var(--color-secondary);
   font-size: 0.875rem;
 }
@@ -51,8 +74,9 @@
    floating bar's glyph+28px-hit-area look, and the row wraps on narrow
    viewports. `position: sticky` keeps it at the top of the note content
    area while the document scrolls (the background token paints over the
-   scrolled-under text); padding-right keeps the sticky row clear of the
-   fixed theme toggle in the top-right corner, like the breadcrumb does. */
+   scrolled-under text). (V3/S3: the old 64px right padding reserved for
+   the fixed theme toggle is gone — the toggle moved into the sidebar's
+   settings popover.) */
 .note-editor__toolbar {
   position: sticky;
   top: 0;
@@ -62,7 +86,7 @@
   gap: 2px;
   align-items: center;
   margin: 0 0 8px;
-  padding: 2px 64px 2px 0;
+  padding: 2px 0;
   background-color: var(--color-background);
 }
 
@@ -140,6 +164,18 @@
   font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
 }
 
+/* visual-improvements V3 (S3): the user's global note font applies to notes
+   whose OWN `font_family` is sans (the default, no UI changes it per note);
+   a note saved as serif/mono keeps its own font (the .note-editor--serif
+   / --mono rules below) regardless of the global choice. */
+html[data-note-font="serif"] .note-editor--sans {
+  font-family: Lora, Georgia, serif;
+}
+
+html[data-note-font="mono"] .note-editor--sans {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
 .note-editor--serif {
   font-family: Lora, Georgia, serif;
 }
@@ -180,9 +216,11 @@
 
 .note-editor__document .ProseMirror {
   color: var(--color-text);
-  font-size: 1rem;
+  /* visual-improvements V3 (S3): base size and line height follow the
+     user's preferences via the html[data-note-*] custom properties above. */
+  font-size: var(--note-font-size, 1rem);
   font-weight: 400;
-  line-height: 1.6;
+  line-height: var(--note-line-height, 1.6);
   cursor: text;
   outline: none;
   overflow-wrap: anywhere;
@@ -201,16 +239,18 @@
   letter-spacing: -0.25px;
 }
 
+/* visual-improvements V3 (S3): heading sizes are `em` (not `rem`) so they
+   scale with the user's chosen base text size. */
 .note-editor__document .ProseMirror h1 {
-  font-size: 1.75rem;
+  font-size: 1.75em;
 }
 
 .note-editor__document .ProseMirror h2 {
-  font-size: 1.5rem;
+  font-size: 1.5em;
 }
 
 .note-editor__document .ProseMirror h3 {
-  font-size: 1.25rem;
+  font-size: 1.25em;
 }
 
 /* Save status (continuous-editor T2a): the small line under the document
@@ -387,7 +427,8 @@
   overflow-x: auto;
   color: var(--color-text);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 0.875rem;
+  /* V3 (S3): em, so the code block scales with the base text size. */
+  font-size: 0.875em;
   line-height: 1.5;
   background-color: var(--color-inset);
   border: 1px solid var(--color-border);
@@ -506,7 +547,8 @@
   min-width: 96px;
   padding: 8px 12px;
   color: var(--color-text);
-  font-size: 0.875rem;
+  /* V3 (S3): em, so table cells scale with the base text size. */
+  font-size: 0.875em;
   text-align: left;
   vertical-align: top;
   border: 1px solid var(--color-border);

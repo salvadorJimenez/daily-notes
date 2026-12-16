@@ -478,6 +478,112 @@ body.sidebar-resizing {
   color: var(--color-accent-hover);
 }
 
+/* visual-improvements V3 (S3, decision L8): the per-user settings popover
+   in the sidebar footer (between the email and "Cerrar sesión"). The
+   trigger is a plain icon button (same glyph-button conventions as the
+   sort control's trigger); the panel is positioned/followed by the shared
+   `popover` controller (fixed, out of every scroll container), so these
+   rules only style its surface and the radio groups inside it. */
+.sidebar-settings__trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--color-tertiary);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sidebar-settings__trigger:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.sidebar-settings__trigger:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+.sidebar-settings__trigger-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar-settings__panel {
+  min-width: 200px;
+  padding: 12px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+}
+
+.sidebar-settings__group {
+  margin: 0 0 12px;
+  padding: 0;
+  border: none;
+}
+
+.sidebar-settings__legend {
+  margin-bottom: 4px;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sidebar-settings__option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.sidebar-settings__radio {
+  accent-color: var(--color-accent);
+}
+
+.sidebar-settings__theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sidebar-settings__theme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--color-tertiary);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sidebar-settings__theme:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.sidebar-settings__theme:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+.sidebar-settings__theme-icon {
+  width: 20px;
+  height: 20px;
+}
+
 /* Explicit background/text from the theme tokens (ui-ux-polish T2/S3):
    without them dark mode rendered the main panel white-on-white. */
 .main-panel {

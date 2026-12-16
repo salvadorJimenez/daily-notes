@@ -136,10 +136,35 @@ Resolution flow (`app/controllers/concerns/themeable.rb` +
 5. **Cookie set** → the explicit `[data-theme="dark"]` / `[data-theme="light"]`
    CSS rule always wins over the OS preference.
 
-Clicking the theme toggle button runs the Stimulus controller
+The theme toggle button runs the Stimulus controller
 (`app/javascript/controllers/theme_controller.js`), which flips the
 `data-theme` attribute on `<html>` immediately and writes the `theme`
 cookie so the choice persists across reloads and future visits.
+
+## User settings (notes menu)
+
+Signed-in users find a settings popover in the sidebar footer (the
+`⋯` button between the email and "Cerrar sesión"). It holds the theme
+toggle — for signed-in users there is no floating corner toggle (the
+floating toggle only remains on signed-out pages such as login/register) —
+plus four discrete-step note display preferences, stored per user in
+columns on `users` (`note_font`, `note_text_size`, `note_line_height`,
+`note_width`, same pattern as `notes_sort`):
+
+- **Tipografía**: Sans / Serif / Mono. Applies to notes whose own
+  `font_family` is sans; notes saved as serif or mono keep their font.
+- **Tamaño de texto**: Pequeño / Normal / Grande / Muy grande
+  (0.9375rem–1.25rem base for the note document).
+- **Interlineado**: Compacto / Normal / Amplio (1.4 / 1.6 / 1.9).
+- **Ancho del documento**: Angosto / Normal / Ancho / Completo
+  (600px / 720px / 900px / no limit).
+
+Choosing an option applies immediately (the `settings` Stimulus controller
+sets `html[data-note-*]` attributes live) and PATCHes `/preference` in the
+background; the layout renders the saved values server-side on the `<html>`
+tag, so the choice survives reloads and Turbo navigations with no flash.
+Headings, code blocks and table cells in the note document scale with the
+base size; the editor chrome and the note title keep their fixed sizes.
 
 ## Registration
 

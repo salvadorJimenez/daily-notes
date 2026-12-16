@@ -12,6 +12,43 @@ RSpec.describe 'Theme rendering', type: :request do
     post user_session_path, params: { user: { email: user.email, password: password } }
   end
 
+  # visual-improvements V3 (S3): the per-user note display preferences are
+  # rendered server-side as `html[data-note-*]` attributes (with safe
+  # defaults for signed-out visitors), so the preference survives reloads
+  # and Turbo navigation with no client JS on first paint.
+  describe 'note display data attributes (V3/S3)' do
+    it 'renders the saved values as html data attributes for a signed-in user' do
+      user.update!(note_font: 'serif', note_text_size: 'lg', note_line_height: 'roomy', note_width: 'wide')
+
+      get root_path
+
+      expect(response.body).to match(/<html[^>]*data-note-font="serif"/)
+      expect(response.body).to match(/<html[^>]*data-note-size="lg"/)
+      expect(response.body).to match(/<html[^>]*data-note-line-height="roomy"/)
+      expect(response.body).to match(/<html[^>]*data-note-width="wide"/)
+    end
+
+    it 'renders the column defaults for a signed-in user who never chose anything' do
+      get root_path
+
+      expect(response.body).to match(/<html[^>]*data-note-font="sans"/)
+      expect(response.body).to match(/<html[^>]*data-note-size="md"/)
+      expect(response.body).to match(/<html[^>]*data-note-line-height="normal"/)
+      expect(response.body).to match(/<html[^>]*data-note-width="normal"/)
+    end
+
+    it 'renders safe defaults for a signed-out visitor' do
+      delete destroy_user_session_path
+
+      get new_user_session_path
+
+      expect(response.body).to match(/<html[^>]*data-note-font="sans"/)
+      expect(response.body).to match(/<html[^>]*data-note-size="md"/)
+      expect(response.body).to match(/<html[^>]*data-note-line-height="normal"/)
+      expect(response.body).to match(/<html[^>]*data-note-width="normal"/)
+    end
+  end
+
   it 'renders data-theme="dark" on the html root when the theme cookie is dark' do
     cookies[:theme] = 'dark'
 

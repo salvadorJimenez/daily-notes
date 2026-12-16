@@ -137,6 +137,78 @@
   <div class="sidebar-user-row">
     <%= icon('circle-user-round', class: 'sidebar-user-row__icon') %>
     <span class="sidebar-user-row__name"><%= current_user.email %></span>
+
+    <%# visual-improvements V3 (S3, decision L8): per-user settings popover
+        between the email and "Cerrar sesión" — Tipografía, Tamaño de
+        texto, Interlineado, Ancho del documento (radio groups; the
+        `settings` controller applies the choice live on <html> and PATCHes
+        /preference in the background) plus the THEME toggle moved here
+        from the floating corner button (same `theme` controller + cookie;
+        the floating toggle now only renders on signed-out pages). Reuses
+        the shared `popover` controller: the panel is a sibling of the
+        trigger button and carries data-popover-target="panel" hidden. %>
+    <div class="sidebar-settings"
+         data-controller="popover settings"
+         data-settings-url-value="<%= preference_path %>"
+         data-action="change->settings#changePreference">
+      <button type="button" class="sidebar-settings__trigger" data-action="click->popover#toggle" aria-label="Ajustes" aria-haspopup="true">
+        <%= icon('more-horizontal', class: 'sidebar-settings__trigger-icon') %>
+      </button>
+      <div class="sidebar-settings__panel" data-popover-target="panel" hidden>
+        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-font" data-settings-preference="note_font">
+          <legend class="sidebar-settings__legend">Tipografía</legend>
+          <% User::NOTE_FONTS.each do |value| %>
+            <label class="sidebar-settings__option">
+              <%= radio_button_tag "note_font", value, current_user.note_font == value, class: 'sidebar-settings__radio' %>
+              <%= { 'sans' => 'Sans', 'serif' => 'Serif', 'mono' => 'Mono' }[value] %>
+            </label>
+          <% end %>
+        </fieldset>
+
+        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-size" data-settings-preference="note_text_size">
+          <legend class="sidebar-settings__legend">Tamaño de texto</legend>
+          <% User::NOTE_TEXT_SIZES.each do |value| %>
+            <label class="sidebar-settings__option">
+              <%= radio_button_tag "note_text_size", value, current_user.note_text_size == value, class: 'sidebar-settings__radio' %>
+              <%= { 'sm' => 'Pequeño', 'md' => 'Normal', 'lg' => 'Grande', 'xl' => 'Muy grande' }[value] %>
+            </label>
+          <% end %>
+        </fieldset>
+
+        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-line-height" data-settings-preference="note_line_height">
+          <legend class="sidebar-settings__legend">Interlineado</legend>
+          <% User::NOTE_LINE_HEIGHTS.each do |value| %>
+            <label class="sidebar-settings__option">
+              <%= radio_button_tag "note_line_height", value, current_user.note_line_height == value, class: 'sidebar-settings__radio' %>
+              <%= { 'compact' => 'Compacto', 'normal' => 'Normal', 'roomy' => 'Amplio' }[value] %>
+            </label>
+          <% end %>
+        </fieldset>
+
+        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-width" data-settings-preference="note_width">
+          <legend class="sidebar-settings__legend">Ancho del documento</legend>
+          <% User::NOTE_WIDTHS.each do |value| %>
+            <label class="sidebar-settings__option">
+              <%= radio_button_tag "note_width", value, current_user.note_width == value, class: 'sidebar-settings__radio' %>
+              <%= { 'narrow' => 'Angosto', 'normal' => 'Normal', 'wide' => 'Ancho', 'full' => 'Completo' }[value] %>
+            </label>
+          <% end %>
+        </fieldset>
+
+        <div class="sidebar-settings__theme-row">
+          <span class="sidebar-settings__legend">Tema</span>
+          <button type="button" class="sidebar-settings__theme" data-controller="theme" data-action="theme#toggle" aria-label="Cambiar tema">
+            <span data-theme-target="sunIcon" class="<%= 'hidden' if current_theme.dark? %>">
+              <%= icon('sun', class: 'sidebar-settings__theme-icon') %>
+            </span>
+            <span data-theme-target="moonIcon" class="<%= 'hidden' unless current_theme.dark? %>">
+              <%= icon('moon', class: 'sidebar-settings__theme-icon') %>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <%= button_to 'Cerrar sesión', destroy_user_session_path, method: :delete, class: 'sidebar-user-row__logout' %>
   </div>
 </aside>

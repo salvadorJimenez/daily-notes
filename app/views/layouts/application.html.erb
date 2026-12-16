@@ -1,5 +1,15 @@
 <!DOCTYPE html>
-<html data-theme="<%= current_theme.value %>">
+<%# visual-improvements V3 (S3): the per-user note display preferences are
+    rendered server side as `html[data-note-*]` attributes (current_user's
+    saved columns, safe defaults when signed out) so the typography/size/
+    line-height/width apply on first paint and survive reloads and Turbo
+    navigation with no client JS. note_editor.css keys custom properties off
+    them; settings_controller.js updates them live on a radio change. %>
+<html data-theme="<%= current_theme.value %>"
+      data-note-font="<%= user_signed_in? ? current_user.note_font : 'sans' %>"
+      data-note-size="<%= user_signed_in? ? current_user.note_text_size : 'md' %>"
+      data-note-line-height="<%= user_signed_in? ? current_user.note_line_height : 'normal' %>"
+      data-note-width="<%= user_signed_in? ? current_user.note_width : 'normal' %>">
   <head>
     <title><%= content_for(:title) || "Daily Todo List" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -73,15 +83,6 @@
       </div>
     <% end %>
 
-    <button type="button" class="theme-toggle" data-controller="theme" data-action="theme#toggle" aria-label="Cambiar tema">
-      <span data-theme-target="sunIcon" class="<%= 'hidden' if current_theme.dark? %>">
-        <%= icon('sun', class: 'theme-toggle__icon') %>
-      </span>
-      <span data-theme-target="moonIcon" class="<%= 'hidden' unless current_theme.dark? %>">
-        <%= icon('moon', class: 'theme-toggle__icon') %>
-      </span>
-    </button>
-
     <% if user_signed_in? %>
       <div class="app-shell">
         <%= render 'shared/sidebar' %>
@@ -121,6 +122,20 @@
           as Delete Confirmation, zero new Stimulus controllers. %>
       <%= turbo_frame_tag 'task-detail-dialog' %>
     <% else %>
+      <%# visual-improvements V3 (S3): for signed-in users the theme toggle
+          lives inside the sidebar's settings popover (_sidebar.html.erb);
+          the FLOATING one only stays on signed-out pages (login/register,
+          which render no sidebar), so the choice is still reachable there
+          — same `theme` controller + cookie as before. %>
+      <button type="button" class="theme-toggle" data-controller="theme" data-action="theme#toggle" aria-label="Cambiar tema">
+        <span data-theme-target="sunIcon" class="<%= 'hidden' if current_theme.dark? %>">
+          <%= icon('sun', class: 'theme-toggle__icon') %>
+        </span>
+        <span data-theme-target="moonIcon" class="<%= 'hidden' unless current_theme.dark? %>">
+          <%= icon('moon', class: 'theme-toggle__icon') %>
+        </span>
+      </button>
+
       <%= yield %>
     <% end %>
   </body>

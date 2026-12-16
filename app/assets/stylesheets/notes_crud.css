@@ -246,9 +246,9 @@
    directly editable inline"). */
 .note-editor__title-wrap {
   margin: 0 0 24px;
-  /* T3/S6: keep the top-right title clear of the fixed .theme-toggle
-     (occupies the top-right 60px) on narrow viewports. */
-  padding-right: 64px;
+  /* (V3/S3: the old padding-right: 64px reservation for the fixed theme
+     toggle is gone — the toggle moved into the sidebar's settings
+     popover.) */
 }
 
 .note-editor__title[data-inline-edit-target='display'] {
