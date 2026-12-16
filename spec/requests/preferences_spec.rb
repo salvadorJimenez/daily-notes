@@ -55,6 +55,62 @@ RSpec.describe 'Preferences', type: :request do
     end
   end
 
+  # visual-improvements V3 (S3): the 4 new note display preferences join the
+  # whitelist. JSON requests (the settings menu's fetch) answer 204 on a
+  # valid update and 422 on an invalid one WITHOUT persisting; HTML requests
+  # keep the plain redirect behavior exactly.
+  describe 'PATCH /preference — note display preferences (V3/S3)' do
+    { note_font: %w[sans serif mono],
+      note_text_size: %w[sm md lg xl],
+      note_line_height: %w[compact normal roomy],
+      note_width: %w[narrow normal wide full] }.each do |column, values|
+      it "accepts each documented #{column} value over JSON" do
+        values.each do |value|
+          patch preference_path, params: { preference: { column => value } }, as: :json
+
+          expect(response).to have_http_status(:no_content)
+          expect(response.body).to be_empty
+          expect(user.reload.public_send(column)).to eq(value)
+        end
+      end
+    end
+
+    it 'rejects an invalid value over JSON with 422 and does not persist it' do
+      user.update!(note_font: 'sans')
+
+      patch preference_path, params: { preference: { note_font: 'comic' } }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(user.reload.note_font).to eq('sans')
+    end
+
+    it 'rejects an invalid value over HTML with the plain redirect, no 500, nothing persisted' do
+      patch preference_path, params: { preference: { note_text_size: 'huge' } }
+
+      expect(response).to be_redirect
+      expect(response).not_to have_http_status(:internal_server_error)
+      expect(user.reload.note_text_size).to eq('md')
+    end
+
+    it 'still only writes whitelisted columns (no attribute injection)' do
+      original_email = user.email
+
+      patch preference_path, params: { preference: { note_font: 'serif', email: 'hijacked@evil.test' } }
+
+      expect(user.reload.note_font).to eq('serif')
+      expect(user.reload.email).to eq(original_email)
+    end
+
+    it 'never touches another user\'s record (writes only current_user)' do
+      other_user = create(:user, :confirmed)
+
+      patch preference_path, params: { preference: { note_width: 'wide' } }, as: :json
+
+      expect(other_user.reload.note_width).to eq('normal')
+      expect(user.reload.note_width).to eq('wide')
+    end
+  end
+
   # T6/S6: `notes_sort` joined the whitelist, so the old
   # "only skip_note_delete_confirmation is writable" description is stale;
   # the inner assertions (skip_note_delete_confirmation writes, other

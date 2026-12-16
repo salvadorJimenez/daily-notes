@@ -76,6 +76,70 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # visual-improvements V3 (S3): per-user note display preferences, stored
+  # as 4 discrete-step string columns on `users` (same pattern as
+  # `notes_sort`), applied server-side as `html[data-note-*]` attributes.
+  describe 'note display preferences (visual-improvements V3/S3)' do
+    it 'defaults each column to the documented value' do
+      expect(User.new.note_font).to eq('sans')
+      expect(User.new.note_text_size).to eq('md')
+      expect(User.new.note_line_height).to eq('normal')
+      expect(User.new.note_width).to eq('normal')
+    end
+
+    it 'accepts exactly the documented font values' do
+      %w[sans serif mono].each do |value|
+        expect(User.new(valid_attributes.merge(note_font: value))).to be_valid
+      end
+    end
+
+    it 'rejects an unknown note_font' do
+      user = User.new(valid_attributes.merge(note_font: 'comic'))
+
+      expect(user).not_to be_valid
+      expect(user.errors[:note_font]).to be_present
+    end
+
+    it 'accepts exactly the documented text size values' do
+      %w[sm md lg xl].each do |value|
+        expect(User.new(valid_attributes.merge(note_text_size: value))).to be_valid
+      end
+    end
+
+    it 'rejects an unknown note_text_size' do
+      user = User.new(valid_attributes.merge(note_text_size: 'huge'))
+
+      expect(user).not_to be_valid
+      expect(user.errors[:note_text_size]).to be_present
+    end
+
+    it 'accepts exactly the documented line height values' do
+      %w[compact normal roomy].each do |value|
+        expect(User.new(valid_attributes.merge(note_line_height: value))).to be_valid
+      end
+    end
+
+    it 'rejects an unknown note_line_height' do
+      user = User.new(valid_attributes.merge(note_line_height: 'loose'))
+
+      expect(user).not_to be_valid
+      expect(user.errors[:note_line_height]).to be_present
+    end
+
+    it 'accepts exactly the documented width values' do
+      %w[narrow normal wide full].each do |value|
+        expect(User.new(valid_attributes.merge(note_width: value))).to be_valid
+      end
+    end
+
+    it 'rejects an unknown note_width' do
+      user = User.new(valid_attributes.merge(note_width: 'infinite'))
+
+      expect(user).not_to be_valid
+      expect(user.errors[:note_width]).to be_present
+    end
+  end
+
   describe 'Devise modules' do
     it 'enables the full authentication module set required by the spec' do
       expect(User.devise_modules).to include(

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_14_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_15_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -95,6 +95,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_14_090000) do
     t.datetime "created_at", null: false
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
+    t.string "note_font", default: "sans", null: false
+    t.string "note_line_height", default: "normal", null: false
+    t.string "note_text_size", default: "md", null: false
+    t.string "note_width", default: "normal", null: false
     t.string "notes_sort", default: "created_asc", null: false
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
