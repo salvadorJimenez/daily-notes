@@ -19,6 +19,20 @@ module Notes
 
       module_function
 
+      # V5 (S5): `orderedList` carries only {"start" => 1..MAX, "type" => nil}
+      # — the exact attrs Tiptap's OrderedList serializes (measured in the
+      # browser): the typed `1. ` input rule stores the typed number in
+      # `start` and `type` stays nil (a pasted <ol type="a"> is clamped to
+      # nil by the editor, so anything else is a hand-made shape).
+      MAX_ORDERED_LIST_START = 9999
+
+      def valid_ordered_list?(attrs)
+        return false unless attrs.is_a?(Hash) && attrs.keys.sort == %w[start type]
+        return false unless attrs['type'].nil?
+
+        attrs['start'].is_a?(Integer) && (1..MAX_ORDERED_LIST_START).cover?(attrs['start'])
+      end
+
       # `heading` carries only {"level": 1..3} (S3: headings H1-H3, no free
       # font sizes).
       def valid_heading?(attrs)

@@ -260,9 +260,9 @@ RSpec.describe Notes::Document, type: :model do
         expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [item] }))).not_to be_valid
       end
 
-      it 'rejects an orderedList' do
-        expect(described_class.new(doc({ 'type' => 'orderedList', 'content' => [] }))).not_to be_valid
-      end
+      # DELIBERATE RULE CHANGE (V5/S5): an orderedList is now an allowed node
+      # — its accepted/rejected shapes are pinned in the 'ordered lists
+      # (visual-improvements V5)' describe below.
 
       it 'rejects a taskItem whose checked attr is not a boolean' do
         expect(described_class.new(doc(task_list(task_item('yes'))))).not_to be_valid
@@ -303,6 +303,100 @@ RSpec.describe Notes::Document, type: :model do
 
         expect(described_class.new(doc({ 'type' => 'bulletList', 'content' => [item] }))).not_to be_valid
       end
+    end
+  end
+
+  # visual-improvements V5 (S5): the numbered list. The accepted shape here
+  # is EXACTLY what editor.getJSON() serializes for Tiptap's OrderedList
+  # (measured in the browser, like the tables above): the list node ALWAYS
+  # carries both declared attrs {start, type} — start an Integer in
+  # 1..MAX_ORDERED_LIST_START (the typed `1. ` input rule stores whatever
+  # number the user typed) and type nil — and holds ONLY flat listItems
+  # (one paragraph each, the same rule as a bulletList: the editor's item
+  # node is extended to `content: 'paragraph'` for both list types).
+  describe 'ordered lists (visual-improvements V5)' do
+    def ordered_item(text)
+      { 'type' => 'listItem', 'content' => [paragraph(text)] }
+    end
+
+    def ordered_list(attrs, *texts)
+      { 'type' => 'orderedList', 'attrs' => attrs, 'content' => texts.map { |text| ordered_item(text) } }
+    end
+
+    it 'accepts the exact shape the editor serializes: attrs {start: 1, type: nil}' do
+      expect(described_class.new(doc(ordered_list({ 'start' => 1, 'type' => nil }, 'Uno')))).to be_valid
+    end
+
+    it 'accepts a non-default start (a typed `5. ` paragraph)' do
+      expect(described_class.new(doc(ordered_list({ 'start' => 5, 'type' => nil }, 'Cinco')))).to be_valid
+    end
+
+    it 'accepts an EMPTY list item exactly as the editor serializes it' do
+      list = { 'type' => 'orderedList', 'attrs' => { 'start' => 1, 'type' => nil },
+               'content' => [{ 'type' => 'listItem', 'content' => [{ 'type' => 'paragraph' }] }] }
+
+      expect(described_class.new(doc(list))).to be_valid
+    end
+
+    [
+      [{ 'start' => 0, 'type' => nil }, 'start 0'],
+      [{ 'start' => 10_000, 'type' => nil }, 'start over the cap'],
+      [{ 'start' => '1', 'type' => nil }, 'a String start'],
+      [{ 'start' => 1.5, 'type' => nil }, 'a Float start'],
+      [{ 'start' => 1, 'type' => 'a' }, 'a non-nil type'],
+      [{ 'type' => nil }, 'a missing start key'],
+      [{ 'start' => 1 }, 'a missing type key'],
+      [{ 'start' => 1, 'type' => nil, 'class' => 'x' }, 'an extra attr key']
+    ].each do |attrs, reason|
+      it "rejects #{reason}" do
+        expect(described_class.new(doc(ordered_list(attrs, 'Uno')))).not_to be_valid
+      end
+    end
+
+    it 'rejects an orderedList without the attrs key' do
+      list = { 'type' => 'orderedList', 'content' => [ordered_item('Uno')] }
+
+      expect(described_class.new(doc(list))).not_to be_valid
+    end
+
+    it 'rejects an empty orderedList (Tiptap always serializes at least one item)' do
+      list = { 'type' => 'orderedList', 'attrs' => { 'start' => 1, 'type' => nil }, 'content' => [] }
+
+      expect(described_class.new(doc(list))).not_to be_valid
+    end
+
+    it 'rejects an item with text directly inside' do
+      list = { 'type' => 'orderedList', 'attrs' => { 'start' => 1, 'type' => nil },
+               'content' => [{ 'type' => 'listItem', 'content' => [{ 'type' => 'text', 'text' => 'x' }] }] }
+
+      expect(described_class.new(doc(list))).not_to be_valid
+    end
+
+    it 'rejects an item holding two paragraphs' do
+      list = { 'type' => 'orderedList', 'attrs' => { 'start' => 1, 'type' => nil },
+               'content' => [{ 'type' => 'listItem', 'content' => [paragraph('a'), paragraph('b')] }] }
+
+      expect(described_class.new(doc(list))).not_to be_valid
+    end
+
+    it 'rejects a nested list inside an item' do
+      nested = ordered_list({ 'start' => 1, 'type' => nil }, 'Dos')
+      item = { 'type' => 'listItem', 'content' => [paragraph('Uno'), nested] }
+      list = { 'type' => 'orderedList', 'attrs' => { 'start' => 1, 'type' => nil }, 'content' => [item] }
+
+      expect(described_class.new(doc(list))).not_to be_valid
+    end
+
+    it 'rejects an orderedList inside a paragraph, a table cell or a callout' do
+      list = ordered_list({ 'start' => 1, 'type' => nil }, 'Uno')
+      cell = { 'type' => 'tableCell', 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
+               'content' => [list] }
+      row = { 'type' => 'tableRow', 'content' => [cell] }
+      callout = { 'type' => 'callout', 'attrs' => { 'variant' => 'info', 'emoji' => nil }, 'content' => [list] }
+
+      expect(described_class.new(doc(paragraph_with(list)))).not_to be_valid
+      expect(described_class.new(doc({ 'type' => 'table', 'content' => [row] }))).not_to be_valid
+      expect(described_class.new(doc(callout))).not_to be_valid
     end
   end
 

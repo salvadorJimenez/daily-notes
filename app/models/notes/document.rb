@@ -20,7 +20,7 @@ module Notes
     attr_reader :document
 
     ALLOWED_NODE_TYPES = %w[
-      doc paragraph text heading hardBreak bulletList listItem taskList taskItem codeBlock
+      doc paragraph text heading hardBreak bulletList listItem orderedList taskList taskItem codeBlock
       table tableRow tableCell tableHeader callout
     ].freeze
     ALLOWED_MARK_TYPES = %w[bold italic strike].freeze
@@ -32,7 +32,7 @@ module Notes
     # (tables T5a, callouts T6) extend these and the maps below: `doc`
     # holds only block nodes; inline nodes are leaves; only `text` carries
     # marks — NONE inside a codeBlock (checked in valid_child?).
-    BLOCK_NODE_TYPES = %w[paragraph heading bulletList taskList codeBlock table callout].freeze
+    BLOCK_NODE_TYPES = %w[paragraph heading bulletList orderedList taskList codeBlock table callout].freeze
     INLINE_NODE_TYPES = %w[text hardBreak].freeze
 
     # Children each container node may hold. A node type missing here is a
@@ -47,9 +47,11 @@ module Notes
     # cell or a list item is rejected by these rules. T6 (S4): a callout
     # holds one or more paragraphs ONLY (the Tiptap node declares
     # `content: 'paragraph+'`), so it can never nest or hold other blocks.
+    # V5 (S5): an orderedList holds only listItems — the SAME flat item node
+    # as a bulletList.
     ALLOWED_CHILD_NODE_TYPES = {
       'doc' => BLOCK_NODE_TYPES, 'paragraph' => INLINE_NODE_TYPES, 'heading' => INLINE_NODE_TYPES,
-      'bulletList' => %w[listItem], 'listItem' => %w[paragraph],
+      'bulletList' => %w[listItem], 'listItem' => %w[paragraph], 'orderedList' => %w[listItem],
       'taskList' => %w[taskItem], 'taskItem' => %w[paragraph], 'codeBlock' => %w[text],
       'table' => %w[tableRow], 'tableRow' => %w[tableCell tableHeader],
       'tableCell' => %w[paragraph], 'tableHeader' => %w[paragraph], 'callout' => %w[paragraph]
@@ -60,9 +62,18 @@ module Notes
     # shape the editor could not load back — rejected. A codeBlock may be
     # empty (the editor serializes it WITHOUT a `content` key).
     CHILD_COUNT_RULES = {
-      'bulletList' => [1, nil], 'listItem' => [1, 1], 'taskList' => [1, nil], 'taskItem' => [1, 1],
+      'bulletList' => [1, nil], 'listItem' => [1, 1], 'orderedList' => [1, nil],
+      'taskList' => [1, nil], 'taskItem' => [1, 1],
       'table' => [1, nil], 'tableRow' => [1, nil], 'tableCell' => [1, nil], 'tableHeader' => [1, nil],
       'callout' => [1, nil]
+    }.freeze
+
+    # The attr rule (a NodeAttrs predicate) of every node type that carries
+    # attrs besides the table cells (CellAttrs) — a type missing here has no
+    # attr rule.
+    ATTR_RULES = {
+      'heading' => :valid_heading?, 'orderedList' => :valid_ordered_list?, 'taskItem' => :valid_task_item?,
+      'codeBlock' => :valid_code_block?, 'callout' => :valid_callout?
     }.freeze
 
     # Only these top-level keys exist per node type — any extra key is an
@@ -70,7 +81,8 @@ module Notes
     ALLOWED_NODE_KEYS = {
       'doc' => %w[type content], 'paragraph' => %w[type content], 'text' => %w[type text marks],
       'heading' => %w[type attrs content], 'hardBreak' => %w[type],
-      'bulletList' => %w[type content], 'listItem' => %w[type content], 'taskList' => %w[type content],
+      'bulletList' => %w[type content], 'listItem' => %w[type content],
+      'orderedList' => %w[type attrs content], 'taskList' => %w[type content],
       'taskItem' => %w[type attrs content], 'codeBlock' => %w[type attrs content],
       'table' => %w[type content], 'tableRow' => %w[type content],
       'tableCell' => %w[type attrs content], 'tableHeader' => %w[type attrs content],
@@ -161,15 +173,11 @@ module Notes
     end
 
     def valid_node_shape?(node, type)
-      case type
-      when 'text' then node['text'].is_a?(String)
-      when 'heading' then NodeAttrs.valid_heading?(node['attrs'])
-      when 'taskItem' then NodeAttrs.valid_task_item?(node['attrs'])
-      when 'codeBlock' then NodeAttrs.valid_code_block?(node['attrs'])
-      when 'callout' then NodeAttrs.valid_callout?(node['attrs'])
-      when 'tableCell', 'tableHeader' then CellAttrs.valid?(node['attrs'])
-      else true
-      end
+      return node['text'].is_a?(String) if type == 'text'
+      return CellAttrs.valid?(node['attrs']) if %w[tableCell tableHeader].include?(type)
+
+      rule = ATTR_RULES[type]
+      rule.nil? || NodeAttrs.public_send(rule, node['attrs'])
     end
 
     def valid_marks?(marks)
