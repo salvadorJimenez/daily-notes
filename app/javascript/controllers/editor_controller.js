@@ -59,10 +59,11 @@ const TABLE_BAR_GAP_PX = 4
 //
 // Deliberately limited: StarterKit is limited to what the server-side
 // allowlist (app/models/notes/document.rb) supports — doc, paragraph,
-// text, heading 1-3, hardBreak, the flat lists, the checklist and the
-// code block + bold/italic/strike marks; everything else (blockquote,
-// horizontal rule, link, underline, ordered list, drop/gap cursors,
-// trailing node) is disabled until its slice arrives. The `/` slash menu
+// text, heading 1-3, hardBreak, the flat lists (bullet + ordered, V5/S5),
+// the checklist and the code block + bold/italic/strike marks; everything
+// else (blockquote, horizontal rule, link, underline, drop cursor,
+// trailing node) is disabled until its slice arrives (the gap cursor is
+// BACK for tables, see D5). The `/` slash menu
 // (T4) is its own module: editor/slash_commands.js.
 //
 // The initial document is embedded by notes/_editor.html.erb as JSON in a
@@ -95,16 +96,17 @@ const TABLE_BAR_GAP_PX = 4
 //
 // T3 (S4, S6): the FLAT lists (bullet + checklist) and the code block.
 // The Tiptap item nodes are extended so their content is EXACTLY ONE
-// paragraph — no nesting, no ordered lists, mirroring the server
-// validator — and StarterKit's own bulletList/listKeymap/codeBlock are
-// enabled again (orderedList stays off). The typed shortcuts are Tiptap's
-// own input rules, all default: `- ` or `* ` starts a bullet list,
-// `[ ] `/`[x] ` starts a checklist item, three backticks (+ optional
-// language word, stored in codeBlock attrs.language) start a code block;
-// Enter/Backspace split/lift list items (ListItem + ListKeymap), the
-// checkbox toggles taskItem attrs.checked, and the extra Mod-Shift-8 /
-// Mod-Shift-9 / Mod-Alt-c bindings are Tiptap's own defaults, not
-// invented here.
+// paragraph — no nesting, mirroring the server validator — and
+// StarterKit's own bulletList/listKeymap/codeBlock are enabled again (the
+// ordered list is StarterKit's own OrderedList, V5/S5, with the flat item
+// and clamped attrs — see ClampedOrderedList). The typed shortcuts are
+// Tiptap's own input rules, all default: `- ` or `* ` starts a bullet list,
+// `1. ` starts a numbered list (V5/S5), `[ ] `/`[x] ` starts a checklist
+// item, three backticks (+ optional language word, stored in codeBlock
+// attrs.language) start a code block; Enter/Backspace split/lift list items
+// (ListItem + ListKeymap), the checkbox toggles taskItem attrs.checked,
+// and the extra Mod-Shift-7/8/9 / Mod-Alt-c bindings are Tiptap's own
+// defaults, not invented here.
 //
 // T4 (S6): the `/` slash menu (Confluence-like). The command list and the
 // suggestion wiring live in editor/slash_commands.js (its own module so
@@ -152,7 +154,7 @@ export default class extends Controller {
     debounceMs: { type: Number, default: DEFAULT_SAVE_DEBOUNCE_MS },
     maxWaitMs: { type: Number, default: DEFAULT_SAVE_MAX_WAIT_MS }
   }
-  static targets = ["surface", "status", "bubbleMenu", "tableControls"]
+  static targets = ["surface", "status", "bubbleMenu", "tableControls", "toolbar", "toolbarStyle"]
 
   connect() {
     this.tornDown = false
@@ -197,7 +199,7 @@ export default class extends Controller {
         { default: StarterKit },
         { BubbleMenu },
         { Placeholder, TrailingNode },
-        { ListItem, TaskList, TaskItem },
+        { ListItem, OrderedList, TaskList, TaskItem },
         { Table, TableRow, TableCell, TableHeader },
         { TextSelection },
         { autoUpdate, computePosition, flip, offset, shift },
@@ -211,8 +213,33 @@ export default class extends Controller {
         this.floatingUi = { autoUpdate, computePosition, flip, offset, shift }
         // T3 (S4): flat items — exactly ONE paragraph per item, so the
         // browser can never produce the nested shapes the server rejects.
+        // V5 (S5): BOTH list types (bullet + ordered) share this item node.
         const FlatListItem = ListItem.extend({ content: "paragraph" })
         const FlatTaskItem = TaskItem.extend({ content: "paragraph" })
+        // V5 (S5): StarterKit's own OrderedList (no new pin needed), with
+        // the PASTED list's attrs clamped to what the server validator
+        // accepts (the same guard the table cells have, D3): `start` parses
+        // to an Integer clamped into 1..9999 and `type` is always null, so
+        // a pasted <ol type="a" start="0"> can never serialize a document
+        // Notes::Document would reject (the note would stop saving).
+        const MAX_ORDERED_LIST_START = 9999
+        const ClampedOrderedList = OrderedList.extend({
+          addAttributes() {
+            const attrs = this.parent?.()
+            return {
+              ...attrs,
+              start: {
+                ...attrs.start,
+                parseHTML: (element) => {
+                  const raw = Number.parseInt(element.getAttribute("start"), 10)
+                  if (Number.isNaN(raw) || raw < 1) return 1
+                  return Math.min(raw, MAX_ORDERED_LIST_START)
+                }
+              },
+              type: { ...attrs.type, parseHTML: () => null }
+            }
+          }
+        })
         // T5a (S4): table cells hold ONE OR MORE paragraphs ONLY (no lists,
         // headings or code blocks inside a cell — the server validator
         // mirrors this), and the cell `align` attribute is DROPPED so a
@@ -311,6 +338,10 @@ export default class extends Controller {
           // separate @tiptap/extensions package.
           Placeholder.configure({ placeholder: PLACEHOLDER_TEXT }),
           FlatListItem,
+          // V5 (S5): the numbered list — StarterKit bundles OrderedList (its
+          // default keyboard shortcut Mod-Shift-7 and its typed `1. ` input
+          // rule ship with it); the items are the FlatListItem above.
+          ClampedOrderedList,
           TaskList,
           FlatTaskItem,
           // T5a (S4): tables — no column resizing (resizable: false) and a
@@ -333,7 +364,7 @@ export default class extends Controller {
           // trailing node itself, the rest explicitly).
           TrailingNode.configure({
             node: "paragraph",
-            notAfter: ["paragraph", "heading", "bulletList", "taskList", "codeBlock", "callout"]
+            notAfter: ["paragraph", "heading", "bulletList", "orderedList", "taskList", "codeBlock", "callout"]
           }),
           KeepTrailingParagraph,
           // T6 (S4): colored callouts (/info /exito /advertencia /error).
@@ -365,6 +396,9 @@ export default class extends Controller {
         this.editor.on("transaction", ({ transaction }) => {
           this.syncBubbleMenuState()
           this.syncTableControls(transaction)
+          // V5 (S5): the fixed toolbar re-syncs on the same events (doc or
+          // selection) — see syncToolbarState below.
+          this.syncToolbarState()
         })
         // T5b: the bar must not linger when the focus moves somewhere else
         // (a click outside, another field). Every DOM blur dispatches a
@@ -406,6 +440,9 @@ export default class extends Controller {
           // keymap's Mod resolves to Cmd on macOS and Ctrl elsewhere.
           this.syncTableControlsHint()
         }
+        // V5 (S5): the toolbar's titles get the platform-aware shortcut
+        // hints (⌘B on macOS, Ctrl+B elsewhere), like the table hint.
+        this.syncToolbarHints()
         // D1: a document LOADED with a table as its last node gets its
         // trailing paragraph right on mount — TrailingNode only reacts to
         // dispatched transactions, so one empty transaction runs its
@@ -460,6 +497,122 @@ export default class extends Controller {
     if (!this.editor) return
     build(this.editor.chain().focus()).run()
     this.syncBubbleMenuState()
+    this.syncToolbarState()
+  }
+
+  // --- V5 (S5): the fixed toolbar ------------------------------------------
+
+  // Mark buttons share the floating bar's commands and active/disabled
+  // logic exactly (formatActive/formatApplies above).
+  toolbarFormatAction(event) {
+    const format = event.currentTarget.dataset.toolbarFormat
+    if (format === "bold") this.runCommand((chain) => chain.toggleBold())
+    if (format === "italic") this.runCommand((chain) => chain.toggleItalic())
+    if (format === "strike") this.runCommand((chain) => chain.toggleStrike())
+  }
+
+  // List buttons toggle the three allowlisted lists (bullet, numbered,
+  // checklist) — the same Tiptap commands their keyboard shortcuts run.
+  toolbarListAction(event) {
+    const list = event.currentTarget.dataset.toolbarList
+    if (list === "bulletList") this.runCommand((chain) => chain.toggleBulletList())
+    if (list === "orderedList") this.runCommand((chain) => chain.toggleOrderedList())
+    if (list === "taskList") this.runCommand((chain) => chain.toggleTaskList())
+  }
+
+  // The style <select>: value "paragraph" = Normal, "1"-"3" = the heading
+  // level. focus() inside runCommand returns the focus the native select
+  // interaction moved away from the document, restoring the caret to its
+  // stored selection.
+  toolbarStyleChange(event) {
+    const value = event.currentTarget.value
+    if (value === "paragraph") {
+      this.runCommand((chain) => chain.setParagraph())
+    } else {
+      this.runCommand((chain) => chain.setHeading({ level: Number(value) }))
+    }
+  }
+
+  // Keeps the toolbar in sync with the caret/selection: aria-pressed per
+  // mark/list, disabled per what the schema allows HERE (the same
+  // editor.can() logic as the floating bar), and the select's value and
+  // enabled state. Runs on every transaction (doc or selection) and after
+  // every command (runCommand above).
+  syncToolbarState() {
+    if (!this.editor || !this.hasToolbarTarget) return
+    if (this.hasToolbarStyleTarget) {
+      this.toolbarStyleTarget.toggleAttribute("disabled", !this.toolbarStyleApplies())
+      this.toolbarStyleTarget.value = this.toolbarStyleValue()
+    }
+    this.toolbarTarget.querySelectorAll("button[data-toolbar-format]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(this.formatActive(button.dataset.toolbarFormat)))
+      button.toggleAttribute("disabled", !this.formatApplies(button.dataset.toolbarFormat))
+    })
+    this.toolbarTarget.querySelectorAll("button[data-toolbar-list]").forEach((button) => {
+      const list = button.dataset.toolbarList
+      const active = this.editor.isActive(list)
+      // Inside a cell/callout/code block the schema forbids the lists; the
+      // can() answer IS the schema's answer, so no button silently does
+      // nothing (same reasoning as formatApplies).
+      const applies = {
+        bulletList: () => this.editor.can().toggleBulletList(),
+        orderedList: () => this.editor.can().toggleOrderedList(),
+        taskList: () => this.editor.can().toggleTaskList()
+      }[list]
+      button.setAttribute("aria-pressed", String(active))
+      button.toggleAttribute("disabled", !applies())
+    })
+  }
+
+  // The style selector changes the block type; a caret inside one of these
+  // nodes cannot hold a top-level block of a different kind (the flat list
+  // items hold one paragraph, cells/callouts paragraphs only, code blocks
+  // plain text), so the selector is disabled there — no option silently
+  // does nothing. The caret's ancestor chain is walked like the slash
+  // menu's own allow rule (editor/slash_commands.js slashMenuAllowed).
+  toolbarStyleApplies() {
+    const { $from } = this.editor.state.selection
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      const name = $from.node(depth).type.name
+      if (["codeBlock", "tableCell", "tableHeader", "callout", "listItem", "taskItem"].includes(name)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  // The block under the caret as the select's value: the heading level or
+  // Normal (a paragraph — including a list item's own paragraph, where the
+  // selector is disabled anyway).
+  toolbarStyleValue() {
+    for (const level of [1, 2, 3]) {
+      if (this.editor.isActive("heading", { level })) return String(level)
+    }
+    return "paragraph"
+  }
+
+  // The titles carry the PLATFORM shortcut hint (Mod resolves to Cmd on
+  // macOS and Ctrl elsewhere — same rule as syncTableControlsHint). The
+  // aria-labels stay the clean Spanish names; only the titles grow the
+  // hint. Server-rendered titles are the no-JS fallback.
+  syncToolbarHints() {
+    if (!this.hasToolbarTarget) return
+    const platform = navigator.userAgentData?.platform || navigator.platform || ""
+    const mac = /mac/i.test(platform)
+    const hints = {
+      bold: ["⌘B", "Ctrl+B"],
+      italic: ["⌘I", "Ctrl+I"],
+      strike: ["⌘⇧S", "Ctrl+Shift+S"],
+      bulletList: ["⌘⇧8", "Ctrl+Shift+8"],
+      orderedList: ["⌘⇧7", "Ctrl+Shift+7"],
+      taskList: ["⌘⇧9", "Ctrl+Shift+9"]
+    }
+    this.toolbarTarget.querySelectorAll("button[data-toolbar-format], button[data-toolbar-list]").forEach((button) => {
+      const key = button.dataset.toolbarFormat || button.dataset.toolbarList
+      const hint = hints[key]?.[mac ? 0 : 1]
+      const label = button.getAttribute("aria-label")
+      if (hint && label) button.title = `${label} (${hint})`
+    })
   }
 
   // Keeps every bar button's aria-pressed in sync with the mark/heading
@@ -796,8 +949,9 @@ export default class extends Controller {
   // the browser and the server allowlist can never drift apart. T3 (S4,
   // S6): bulletList, listKeymap and codeBlock are enabled again (the flat
   // ListItem is added separately above; codeBlock keeps Tiptap's own
-  // backtick input rule and Mod-Alt-c); orderedList and the inline code
-  // mark stay off.
+  // backtick input rule and Mod-Alt-c). V5 (S5): orderedList is enabled
+  // again too — StarterKit bundles it (see ClampedOrderedList above);
+  // the inline code mark stays off.
   starterKitOptions() {
     return {
       blockquote: false,
@@ -812,7 +966,6 @@ export default class extends Controller {
       heading: { levels: [1, 2, 3] },
       listItem: false,
       link: false,
-      orderedList: false,
       trailingNode: false,
       underline: false
     }

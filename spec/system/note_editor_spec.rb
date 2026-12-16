@@ -22,10 +22,13 @@ RSpec.describe 'Note Editor (continuous document only)', type: :system do
   it 'renders the title as large text at the top, above the continuous document' do
     visit note_path(note)
 
-    # The title is the first thing after the folder breadcrumb (S13), and
-    # the ProseMirror surface is the note's only content area.
-    expect(page).to have_selector('.note-editor__breadcrumb + .note-editor__title-wrap h1.note-editor__title',
-                                  text: 'Plan de proyecto')
+    # The title sits below the folder breadcrumb (S13) and the fixed
+    # formatting toolbar (visual-improvements V5), in that order, and the
+    # ProseMirror surface is the note's only content area.
+    expect(page).to have_selector(
+      '.note-editor__breadcrumb + .note-editor__toolbar + .note-editor__title-wrap h1.note-editor__title',
+      text: 'Plan de proyecto'
+    )
     expect(page).to have_selector('.note-editor__document .ProseMirror')
   end
 

@@ -44,6 +44,98 @@
   white-space: nowrap;
 }
 
+/* V5 (S5): the FIXED formatting toolbar, right below the folder breadcrumb
+   and above the title (owner request). Always visible (unlike the floating
+   selection bar, which stays for selections). Same --color-* theme tokens
+   as the other bars, so both themes stay readable; the buttons reuse the
+   floating bar's glyph+28px-hit-area look, and the row wraps on narrow
+   viewports. `position: sticky` keeps it at the top of the note content
+   area while the document scrolls (the background token paints over the
+   scrolled-under text); padding-right keeps the sticky row clear of the
+   fixed theme toggle in the top-right corner, like the breadcrumb does. */
+.note-editor__toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  margin: 0 0 8px;
+  padding: 2px 64px 2px 0;
+  background-color: var(--color-background);
+}
+
+.note-editor__toolbar-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.note-editor__toolbar-btn:hover:not([disabled]) {
+  background-color: var(--color-inset);
+}
+
+/* The active mark/list of the caret or selection (kept in sync via
+   aria-pressed by editor_controller.js) is highlighted with the theme
+   accent, like the floating bar's active button. */
+.note-editor__toolbar-btn[aria-pressed='true'] {
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
+}
+
+/* A control that cannot apply here (marks inside a code block, lists in a
+   table cell, the style selector inside a list item) is disabled by
+   editor_controller.js. */
+.note-editor__toolbar-btn[disabled] {
+  color: var(--color-tertiary);
+  cursor: not-allowed;
+}
+
+/* Glyph styling for the mark buttons (plain text, like the floating bar's
+   N/C/S — no icon partials are used for the editor controls). */
+.note-editor__toolbar-btn--italic {
+  font-style: italic;
+}
+
+.note-editor__toolbar-btn--strike {
+  text-decoration: line-through;
+}
+
+/* The style selector (native <select>): Normal / Título 1-3. The border and
+   surface background read as a control next to the buttons; a focus ring
+   is required because the toolbar is keyboard-reachable. */
+.note-editor__toolbar-style {
+  min-height: 28px;
+  padding: 2px 4px;
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.note-editor__toolbar-style[disabled] {
+  color: var(--color-tertiary);
+  cursor: not-allowed;
+}
+
+/* Visible keyboard focus for BOTH control kinds (the toolbar is reached
+   with Shift-Tab/Tab like the table controls bar). */
+.note-editor__toolbar-btn:focus-visible,
+.note-editor__toolbar-style:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
 .note-editor--sans {
   font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
 }
@@ -236,6 +328,14 @@
   margin: 0 0 0.5em;
   padding-left: 1.4em;
   list-style: disc;
+}
+
+/* V5 (S5): numbered list — decimal counters, same flat-item spacing as the
+   bullet list. */
+.note-editor__document .ProseMirror ol {
+  margin: 0 0 0.5em;
+  padding-left: 1.4em;
+  list-style: decimal;
 }
 
 .note-editor__document .ProseMirror li p {

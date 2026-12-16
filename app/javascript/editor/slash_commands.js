@@ -56,6 +56,8 @@ const SLASH_COMMANDS = [
   { label: "Título 2", keywords: ["h2", "titulo", "encabezado"], target: { type: "heading", level: 2 } },
   { label: "Título 3", keywords: ["h3", "titulo", "encabezado"], target: { type: "heading", level: 3 } },
   { label: "Lista con viñetas", keywords: ["lista", "vinetas", "bullet"], target: { type: "bulletList" } },
+  // V5 (S5): the numbered list, next to the bullet one.
+  { label: "Lista numerada", keywords: ["numerada", "numerica", "ordenada", "1."], target: { type: "orderedList" } },
   { label: "Lista de tareas", keywords: ["tareas", "checklist", "todo"], target: { type: "taskList" } },
   { label: "Bloque de código", keywords: ["code", "codigo"], target: { type: "codeBlock" } },
   { label: "Tabla", keywords: ["tabla", "table", "filas", "columnas"], target: { type: "table" } },
@@ -191,10 +193,15 @@ function convertBlock(editor, range, target) {
   const parentName = $from.parent.type.name
   const grandparentName = $from.node($from.depth - 1).type.name
   const item = ["listItem", "taskItem"].includes(grandparentName) ? grandparentName : null
+  // V5 (S5): the type of the list the caret's item belongs to — bullet and
+  // ordered share the SAME item node, so "already the target list" must
+  // compare the LIST, not just the item.
+  const listName = item === "listItem" ? $from.node($from.depth - 2).type.name : null
 
   let chain = editor.chain().focus()
   // Already the target list: set semantics — nothing else to change.
-  if (target.type === "bulletList" && item === "listItem") return chain.run()
+  if (target.type === "bulletList" && listName === "bulletList") return chain.run()
+  if (target.type === "orderedList" && listName === "orderedList") return chain.run()
   if (target.type === "taskList" && item === "taskItem") return chain.run()
   if (item) chain = chain.liftListItem(item)
 
@@ -210,6 +217,7 @@ function convertBlock(editor, range, target) {
       break
     case "bulletList":
     case "taskList":
+    case "orderedList":
       // wrapInList builds the item the schema requires around the block
       // (a plain wrapIn could not put a paragraph into a taskList).
       if (parentName === "heading") chain.setParagraph()

@@ -4,13 +4,64 @@
     cut and paste inside the document (the old block list was removed in
     T7b; SortableJS stays for board columns and tasks). Note title
     inline-editing: `notes/_title` (task 5.11). %>
-<%# id: notes#destroy replaces THIS element with the empty state when the open note is deleted (a no-op when another note is open). %>
-<article id="<%= dom_id(note, :editor) %>" class="note-editor note-editor--<%= note.font_family %>">
+<%# id: notes#destroy replaces THIS element with the empty state when the open note is deleted (a no-op when another note is open).
+    The editor controller lives on the ARTICLE so its `toolbar` target —
+    which sits between the breadcrumb and the title (V5/S5) — is inside it.
+%>
+<article id="<%= dom_id(note, :editor) %>" class="note-editor note-editor--<%= note.font_family %>"
+         data-controller="editor"
+         data-editor-url-value="<%= note_path(note) %>"
+         data-editor-body-value="<%= note.body.to_json %>">
   <%# S13: which folder this note lives in, for context only (not a link). %>
   <nav class="note-editor__breadcrumb" aria-label="Carpeta de la nota">
     <%= icon('folder', class: 'note-editor__breadcrumb-icon') %>
     <span class="note-editor__breadcrumb-name"><%= note.folder.name %></span>
   </nav>
+  <%# visual-improvements V5 (S5): the FIXED formatting toolbar, right below
+      the folder name and above the title (owner request). Always visible
+      (unlike the floating selection bar, which stays as is for
+      selections). The buttons are real <button type="button"> controls,
+      Tab-reachable by default (role="toolbar" + native focus order),
+      wired to editor_controller.js actions that run the SAME Tiptap
+      commands as the keyboard shortcuts; mousedown is cancelled so a
+      press never steals the caret/selection (keepSelection, like the
+      floating bar). aria-pressed and the disabled states are kept in sync
+      with the caret/selection by editor_controller.js on every
+      transaction. The style selector is a native <select>: it shows the
+      block under the caret (Normal / Título 1-3) and changes it; its
+      shortcut-free title is the no-JS fallback, the button titles get the
+      platform-aware shortcut hints (⌘B / Ctrl+B) from editor_controller.js
+      like the table controls hint. NOTE: the select must NOT cancel
+      mousedown (that would keep the dropdown from opening). %>
+  <div class="note-editor__toolbar" data-editor-target="toolbar"
+       role="toolbar" aria-label="Formato de texto">
+    <select class="note-editor__toolbar-style" data-editor-target="toolbarStyle"
+            data-action="change->editor#toolbarStyleChange"
+            aria-label="Estilo de texto" title="Estilo de texto">
+      <option value="paragraph" selected>Normal</option>
+      <option value="1">Título 1</option>
+      <option value="2">Título 2</option>
+      <option value="3">Título 3</option>
+    </select>
+    <button type="button" class="note-editor__toolbar-btn note-editor__toolbar-btn--bold" data-toolbar-format="bold"
+            data-action="mousedown->editor#keepSelection click->editor#toolbarFormatAction"
+            aria-label="Negrita" title="Negrita" aria-pressed="false">N</button>
+    <button type="button" class="note-editor__toolbar-btn note-editor__toolbar-btn--italic" data-toolbar-format="italic"
+            data-action="mousedown->editor#keepSelection click->editor#toolbarFormatAction"
+            aria-label="Cursiva" title="Cursiva" aria-pressed="false">C</button>
+    <button type="button" class="note-editor__toolbar-btn note-editor__toolbar-btn--strike" data-toolbar-format="strike"
+            data-action="mousedown->editor#keepSelection click->editor#toolbarFormatAction"
+            aria-label="Tachado" title="Tachado" aria-pressed="false">S</button>
+    <button type="button" class="note-editor__toolbar-btn" data-toolbar-list="bulletList"
+            data-action="mousedown->editor#keepSelection click->editor#toolbarListAction"
+            aria-label="Lista con viñetas" title="Lista con viñetas" aria-pressed="false">•</button>
+    <button type="button" class="note-editor__toolbar-btn" data-toolbar-list="orderedList"
+            data-action="mousedown->editor#keepSelection click->editor#toolbarListAction"
+            aria-label="Lista numerada" title="Lista numerada" aria-pressed="false">1.</button>
+    <button type="button" class="note-editor__toolbar-btn" data-toolbar-list="taskList"
+            data-action="mousedown->editor#keepSelection click->editor#toolbarListAction"
+            aria-label="Lista de tareas" title="Lista de tareas" aria-pressed="false">☑</button>
+  </div>
   <%= render 'notes/title', note: note %>
   <%# continuous-editor T1 (S7) + T2a: the note's ONE continuous rich-text
       document, edited by editor_controller.js (Tiptap), autosaved as JSON
@@ -24,10 +75,7 @@
       the first save). This is the note's ONLY content surface: the old
       block list was removed in T7b (S5) — the note page shows just the
       title and this document. %>
-  <div class="note-editor__document-group"
-       data-controller="editor"
-       data-editor-url-value="<%= note_path(note) %>"
-       data-editor-body-value="<%= note.body.to_json %>">
+  <div class="note-editor__document-group">
     <div class="note-editor__document" data-editor-target="surface"></div>
     <%# continuous-editor T2b (S3): the FLOATING formatting bar. Rendered
         server-side, positioned over the text selection by the Tiptap

@@ -163,7 +163,7 @@ RSpec.describe 'Note editor callouts and emojis (continuous-editor T6)', type: :
       editor.click
 
       editor.send_keys('/')
-      expect(page).to have_selector('[role="option"]', count: 12)
+      expect(page).to have_selector('[role="option"]', count: 13)
       editor.send_keys('emoji')
       expect(page).to have_selector('[role="option"]', count: 16)
       expect(all('[role="option"]').map(&:text)).to include("\u{1F525} Fuego", "\u{2764}\u{FE0F} Corazón")

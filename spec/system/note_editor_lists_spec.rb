@@ -44,6 +44,56 @@ RSpec.describe 'Note editor lists and code block (continuous-editor T3)', type: 
     expect(stored_types).to eq(%w[bulletList paragraph])
   end
 
+  it 'typing "1. " starts a numbered list, Enter adds a second item (V5/S5)' do
+    editor = start_editor
+
+    editor.send_keys('1. Uno')
+    editor.send_keys(:enter)
+    editor.send_keys('Dos')
+
+    wait_for_stored_state { ordered_items == %w[Uno Dos] }
+    expect(ordered_items).to eq(%w[Uno Dos])
+    # The exact attrs Tiptap's OrderedList serializes (measured in the
+    # browser): start always present, type nil — the shape the server
+    # validator accepts (spec/models/notes/document_spec.rb).
+    expect(body.dig('content', 0, 'attrs')).to eq('start' => 1, 'type' => nil)
+  end
+
+  it 'a non-default typed number is stored in start (typing "5. ")' do
+    editor = start_editor
+
+    editor.send_keys('5. Cinco')
+
+    wait_for_stored_state { body.dig('content', 0, 'type') == 'orderedList' }
+    expect(body.dig('content', 0, 'attrs')).to eq('start' => 5, 'type' => nil)
+  end
+
+  it 'Enter on an empty numbered item leaves the list' do
+    editor = start_editor
+
+    editor.send_keys('1. Uno')
+    editor.send_keys(:enter)
+    editor.send_keys(:enter)
+
+    wait_for_stored_state { stored_types == %w[orderedList paragraph] }
+    expect(stored_types).to eq(%w[orderedList paragraph])
+  end
+
+  # Tiptap's own default shortcut (Mod-Shift-7); BOTH variants are sent
+  # (same pattern as the formatting spec): on any platform exactly one
+  # fires, so one pair = exactly one toggle.
+  it 'Mod-Shift-7 toggles a numbered list (V5/S5)' do
+    editor = start_editor
+
+    editor.send_keys('Uno')
+    select_backwards(editor, 3)
+    editor.send_keys([:control, :shift, '7'])
+    editor.send_keys([:meta, :shift, '7'])
+
+    wait_for_stored_state { stored_types == %w[orderedList] }
+    expect(stored_types).to eq(%w[orderedList])
+  end
+
   it 'typing "[ ] " starts a checklist and clicking the checkbox stores checked: true, surviving a reload' do
     editor = start_editor
 
@@ -157,6 +207,10 @@ RSpec.describe 'Note editor lists and code block (continuous-editor T3)', type: 
   end
 
   def bullet_items
+    body.dig('content', 0, 'content')&.map { |item| item.dig('content', 0, 'content', 0, 'text') }
+  end
+
+  def ordered_items
     body.dig('content', 0, 'content')&.map { |item| item.dig('content', 0, 'content', 0, 'text') }
   end
 

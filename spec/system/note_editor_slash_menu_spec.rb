@@ -37,8 +37,9 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     expect(page).to have_selector('.note-editor__slash-menu[role="listbox"]')
     options = all('[role="option"]')
     expect(options.map(&:text)).to eq(
-      ['Título 1', 'Título 2', 'Título 3', 'Lista con viñetas', 'Lista de tareas', 'Bloque de código', 'Tabla',
-       'Nota informativa', 'Nota de éxito', 'Nota de advertencia', 'Nota de error', 'Texto normal']
+      ['Título 1', 'Título 2', 'Título 3', 'Lista con viñetas', 'Lista numerada', 'Lista de tareas',
+       'Bloque de código', 'Tabla', 'Nota informativa', 'Nota de éxito', 'Nota de advertencia',
+       'Nota de error', 'Texto normal']
     )
     expect(options.first['aria-selected']).to eq('true')
     expect(options.last['aria-selected']).to eq('false')
@@ -57,7 +58,7 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     expect(page).to have_selector('[role="option"]', count: 1)
 
     3.times { editor.send_keys(:backspace) }
-    expect(page).to have_selector('[role="option"]', count: 12)
+    expect(page).to have_selector('[role="option"]', count: 13)
 
     editor.send_keys('h2')
     expect(page).to have_selector('[role="option"]', text: 'Título 2')
@@ -74,15 +75,15 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     editor.click
 
     editor.send_keys('/')
-    expect(page).to have_selector('[role="option"]', count: 12)
+    expect(page).to have_selector('[role="option"]', count: 13)
 
     editor.send_keys(:arrow_down)
     expect(editor['aria-activedescendant']).to eq(option_at(1)['id'])
     expect(option_at(1)['aria-selected']).to eq('true')
 
     2.times { editor.send_keys(:arrow_up) } # wraps to the last item
-    expect(editor['aria-activedescendant']).to eq(option_at(11)['id'])
-    expect(option_at(11)['aria-selected']).to eq('true')
+    expect(editor['aria-activedescendant']).to eq(option_at(12)['id'])
+    expect(option_at(12)['aria-selected']).to eq('true')
     expect(option_at(0)['aria-selected']).to eq('false')
 
     editor.send_keys(:arrow_down) # wraps back to the first item
@@ -98,6 +99,7 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     ['/h2', 'heading', 2],
     ['/h3', 'heading', 3],
     ['/lista', 'bulletList', nil],
+    ['/numerada', 'orderedList', nil],
     ['/tareas', 'taskList', nil],
     ['/texto', 'paragraph', nil],
     ['/code', 'codeBlock', nil]
@@ -446,7 +448,11 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     ['/tareas', 'Tarea', '/lista', 'bulletList', nil],
     ['/lista', 'Punto', '/tareas', 'taskList', nil],
     ['/h1', 'Titulo', '/texto', 'paragraph', nil],
-    ['/lista', 'Punto', '/texto', 'paragraph', nil]
+    ['/lista', 'Punto', '/texto', 'paragraph', nil],
+    # V5 (S5): the numbered list converts both ways like the other lists.
+    ['/lista', 'Punto', '/numerada', 'orderedList', nil],
+    ['/numerada', 'Uno', '/lista', 'bulletList', nil],
+    ['/numerada', 'Uno', '/texto', 'paragraph', nil]
   ].each do |start_command, typed, command, node_type, level|
     it "converting a #{start_command} block with '#{typed} #{command}' stores #{node_type}" do
       visit note_path(note)
@@ -557,6 +563,8 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
     editor.send_keys('Intro', :enter)
     run_via_enter('/lista')
     editor.send_keys('Punto', :enter, :enter)
+    run_via_enter('/numerada')
+    editor.send_keys('Numero', :enter, :enter)
     run_via_enter('/tareas')
     editor.send_keys('Tarea', :enter, :enter)
     run_via_enter('/code')
@@ -758,7 +766,7 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
   def parity_commands
     [
       ['/h1', 'heading', 1], ['/h2', 'heading', 2], ['/h3', 'heading', 3],
-      ['/lista', 'bulletList', nil], ['/tareas', 'taskList', nil],
+      ['/lista', 'bulletList', nil], ['/numerada', 'orderedList', nil], ['/tareas', 'taskList', nil],
       ['/texto', 'paragraph', nil], ['/code', 'codeBlock', nil]
     ]
   end
@@ -766,24 +774,26 @@ RSpec.describe 'Note editor slash menu (continuous-editor T4)', type: :system do
   def parity_document_stored?
     content = body['content'] || []
     return false unless content.map { |node| node['type'] } ==
-                        %w[heading bulletList taskList codeBlock heading heading paragraph]
+                        %w[heading bulletList orderedList taskList codeBlock heading heading paragraph]
 
     parity_heading_stored?(content) && parity_lists_stored?(content) && parity_code_stored?(content)
   end
 
   def parity_heading_stored?(content)
     content.dig(0, 'attrs', 'level') == 1 && content.dig(0, 'content', 0, 'text') == 'Intro' &&
-      content.dig(4, 'attrs', 'level') == 2 && content.dig(4, 'content', 0, 'text') == 'Seccion' &&
-      content.dig(5, 'attrs', 'level') == 3 && content.dig(5, 'content', 0, 'text') == 'Detalle'
+      content.dig(5, 'attrs', 'level') == 2 && content.dig(5, 'content', 0, 'text') == 'Seccion' &&
+      content.dig(6, 'attrs', 'level') == 3 && content.dig(6, 'content', 0, 'text') == 'Detalle'
   end
 
   def parity_lists_stored?(content)
     content.dig(1, 'content', 0, 'content', 0, 'content', 0, 'text') == 'Punto' &&
-      content.dig(2, 'content', 0, 'attrs', 'checked') == false &&
-      content.dig(2, 'content', 0, 'content', 0, 'content', 0, 'text') == 'Tarea'
+      content.dig(2, 'attrs') == { 'start' => 1, 'type' => nil } &&
+      content.dig(2, 'content', 0, 'content', 0, 'content', 0, 'text') == 'Numero' &&
+      content.dig(3, 'content', 0, 'attrs', 'checked') == false &&
+      content.dig(3, 'content', 0, 'content', 0, 'content', 0, 'text') == 'Tarea'
   end
 
   def parity_code_stored?(content)
-    content.dig(3, 'content', 0, 'text') == 'x = 1' && content.dig(6, 'content', 0, 'text') == 'Normal'
+    content.dig(4, 'content', 0, 'text') == 'x = 1' && content.dig(7, 'content', 0, 'text') == 'Normal'
   end
 end
