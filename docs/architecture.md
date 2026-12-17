@@ -111,8 +111,10 @@ erDiagram
 
 Notes always live inside a folder (`notes.folder_id` is `NOT NULL`). Deleting a
 parent destroys its children (`dependent: :destroy`). A note's content is its
-`body` document — the legacy `blocks` rows stay in the database until the
-explicit discard step (continuous-editor T7e/S8) runs.
+`body` document. The legacy `blocks` table still exists (empty in the
+development database, where the old rows were discarded after a backup in
+continuous-editor T7e/S8); a production database, if any, needs its own
+backup and confirmation before its old block content is discarded.
 
 ## 4. Request flows
 
@@ -197,10 +199,11 @@ contents-aware (`DeleteConfirmable`). Failures go through
   JSON document; `Notes::Document` allowlists every node type, mark,
   attribute and parent/child relation, so a hand-crafted document can never
   reach the database (a rejected save answers 422 and changes nothing).
-- **Legacy blocks, pending discard.** The old per-block note UI (typed JSONB
+- **Legacy blocks, table kept.** The old per-block note UI (typed JSONB
   `blocks.content`, drag handles, click-to-edit frames) was removed by the
-  continuous editor; the table and rows stay until the owner-confirmed
-  discard step (with a database backup first) runs.
+  continuous editor. The table and the `Block` model remain, empty in
+  development; dropping them is a separate migration (backup first), and any
+  production rows need the owner-confirmed discard step first.
 - **Denormalized ownership.** `user_id` on every table (and `board_id` on
   tasks) keeps authorization scoping and the sidebar queries join-free.
 - **Positions are first-class.** One concern owns ordering; the database
