@@ -23,10 +23,10 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [ ] B4 (S2) due date — commit: pending
 - [ ] B5 (S3) color labels — commit: pending
 - [ ] B6 (S4) checklist with progress — commit: pending
-- [ ] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: pending
+- [x] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: 48ba14a
 - [ ] B9 (S9) narrower columns so at least 8 are visible; agree the target screen width first — commit: pending
 - [ ] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: pending
-- [ ] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: pending
+- [x] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: d4ec8ca
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -44,3 +44,5 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L13 (agent): B3 done (worker). Full suite 962 examples / 0 failures, rubocop 161 clean; parent checked the board in the browser at 1280px (5 columns at 250px, horizontal scroll). The add-column button sits in the header until B10 moves it.
 - L14 (user, verbatim): "Revisa el reordenamiento de las columnas ya que no me deja moverlas libremente." Widens S8 to every column; forwarded to the B8 worker.
 - L15 (user, verbatim, with a screenshot of the empty drop area): "[Image #1] El arrastrar trajeta aqui, estaria bien que solo aparesca cuando intento hacer drag and drop de una tarjeta, y estaria bien el que pudiera tambien reordenarla verticalmente en la misma columna."
+- L16 (user, verbatim): "Cuando termibes ek todo actual, para hast aque te diga que continues". Agent reading: finish the work in progress (B8, B11), then stop; B10, B7, B4-B6, B9 wait for the owner.
+- L17 (agent): B8 done: a column drag died after the first swap because nested task sortables were destroyed when Stimulus disconnected them mid-drag. B11 done: the drop area shows only during card drags; vertical reorder could not be reproduced as broken (5 new specs pass), no change for it. Full suite 972 examples / 0 failures, rubocop 161 clean. Owner to confirm the feel in their browser. PAUSED here.
