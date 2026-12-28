@@ -33,7 +33,7 @@ Sizes (board): title 2rem/700, column name and card name 0.875rem/700, descripti
 
 ## Spacing
 
-4, 8, 12, 16, 24, 32 px (`board_view.css`). Board padding 32px, column gap 24px, column width 280px.
+4, 8, 12, 16, 24, 32 px (`board_view.css`). Board padding 32px, column gap 24px, column width 250-360px.
 
 ## Radius
 

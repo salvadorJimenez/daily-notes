@@ -16,7 +16,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
 - [x] B2 (S1, S5) drag and drop: whole-card drag, animation, drop placeholder, usable empty columns, touch — commit: 6ffe440
-- [ ] B3 (S1, S7) cards view redesigned as mockup B — commit: pending
+- [x] B3 (S1, S7) cards view redesigned as mockup B — commit: ccce68f
 - [ ] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: pending
 - [ ] B4 (S2) due date — commit: pending
 - [ ] B5 (S3) color labels — commit: pending
@@ -38,3 +38,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L10 (user, verbatim): "Anota tambien que el ancho de las columnas sea un poco mas pequeño para que quepan almenoz unas 8 columnas a la vista." Agent: 8 readable columns depend on the window width (about 190px each on a 1920px window, about 115px on 1280px); settle the target before building.
 - L11 (user, verbatim): "La manera de agregar tarjeta y columna, (un input ahi al aire) no me agrada tanto, ayudame a mejorar esa experiencia." Agent: two proposals, design/boards-redesign/04-agregar-en-el-lugar.html and 05-agregar-ventana.html; waiting for the choice.
 - L12 (owner choice): "04 · En el lugar". B10 follows design/boards-redesign/04-agregar-en-el-lugar.html: card-like composer (Agregar, close, Más opciones; Enter adds and stays open, Esc closes), add-column trigger and composer at the end of the columns (replaces the header placement of mockup B).
+- L13 (agent): B3 done (worker). Full suite 962 examples / 0 failures, rubocop 161 clean; parent checked the board in the browser at 1280px (5 columns at 250px, horizontal scroll). The add-column button sits in the header until B10 moves it.
