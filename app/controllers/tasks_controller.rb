@@ -32,10 +32,10 @@ class TasksController < ApplicationController
   module Creation
     private
 
-    # The composer sends `:name` only; the creation dialog adds `:description`
-    # and `:column_id`.
+    # The composer sends `:name` only; the creation dialog adds `:description`,
+    # `:column_id` and `:due_on`.
     def task_params
-      permitted = params.expect(task: %i[name description column_id])
+      permitted = params.expect(task: %i[name description column_id due_on])
       permitted[:name] = single_line(permitted[:name]) if permitted.key?(:name)
       permitted
     end
@@ -305,10 +305,10 @@ class TasksController < ApplicationController
     @task = current_user.tasks.find(params.expect(:id))
   end
 
-  # Full Task Detail modal Save — `:name`, `:description`, and `:column_id`
-  # (the non-drag move mechanism, spec: task-detail).
+  # Full Task Detail modal Save — `:name`, `:description`, `:due_on` and
+  # `:column_id` (the non-drag move mechanism, spec: task-detail).
   def task_update_params
-    params.expect(task: %i[name description column_id])
+    params.expect(task: %i[name description column_id due_on])
   end
 
   # `@column` (set for `create`) is checked first: a `create` failure can

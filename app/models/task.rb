@@ -6,6 +6,7 @@
 #
 #  id          :bigint           not null, primary key
 #  description :text
+#  due_on      :date
 #  name        :string           not null
 #  position    :integer          not null
 #  created_at  :datetime         not null
@@ -40,12 +41,26 @@ class Task < ApplicationRecord
 
   positioned_within :column
 
+  ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
+
   validates :name, presence: true
+  validate :due_on_must_be_a_date
 
   before_validation :assign_board_and_user_from_column
   before_validation :default_name
 
   private
+
+  # boards-redesign B4 (S2): the date is optional, but a value that is not one
+  # must be rejected. Left to the type cast it would become nil and silently
+  # clear the stored date (or be read loosely, like "2026-12-22x").
+  def due_on_must_be_a_date
+    given = due_on_before_type_cast
+    return if given.blank?
+    return if due_on&.year&.positive? && (!given.is_a?(String) || given.match?(ISO_DATE))
+
+    errors.add(:due_on, :invalid)
+  end
 
   # spec: boards-data-model "Denormalized board and user scoping on Task" —
   # both are write-once, derived from the owning Column, so authz checks

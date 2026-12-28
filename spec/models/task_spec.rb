@@ -143,4 +143,32 @@ RSpec.describe Task, type: :model do
       expect(third.position).to eq(2)
     end
   end
+
+  describe 'due date (boards-redesign B4, S2)' do
+    let!(:task) { described_class.create!(column: column, name: 'With date', due_on: Date.new(2026, 12, 22)) }
+
+    it 'is optional' do
+      expect(described_class.create!(column: column, name: 'No date').due_on).to be_nil
+    end
+
+    it 'stores a date given as a date or as an ISO string' do
+      task.update!(due_on: '2027-01-05')
+
+      expect(task.reload.due_on).to eq(Date.new(2027, 1, 5))
+    end
+
+    it 'is cleared by a blank value' do
+      task.update!(due_on: '')
+
+      expect(task.reload.due_on).to be_nil
+    end
+
+    ['2026-02-30', '2026-13-01', '22/12/2026', '2026-12-22x', 'mañana', '0000-01-01'].each do |value|
+      it "rejects #{value.inspect}, keeping the stored date" do
+        expect(task.update(due_on: value)).to be(false)
+        expect(task.errors[:due_on]).to be_present
+        expect(task.reload.due_on).to eq(Date.new(2026, 12, 22))
+      end
+    end
+  end
 end

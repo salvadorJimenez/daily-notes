@@ -45,6 +45,24 @@
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
 
+    <%# boards-redesign B4 (S2): the server needs the browser's time zone to
+        know the user's local day (DueDateHelper). The login page stores it
+        before the first signed-in page; a signed-in page that was rendered
+        with a missing or old zone is loaded again, once (only if the cookie
+        could be stored). %>
+    <script>
+      (function () {
+        try {
+          var cookie = 'time_zone=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
+          if (('; ' + document.cookie + ';').indexOf('; ' + cookie + ';') !== -1) return;
+          document.cookie = cookie + '; path=/; max-age=31536000; samesite=lax';
+          <% if user_signed_in? %>
+            if (document.cookie.indexOf(cookie) !== -1) window.location.reload();
+          <% end %>
+        } catch (e) { /* blocked storage must never break the page */ }
+      })();
+    </script>
+
     <%# V4/S4 (odd/tasks/visual-improvements.md): apply the remembered sidebar
         width BEFORE first paint so a full page load never shows the default
         260px and then jumps to the stored width. Same storage key and clamp

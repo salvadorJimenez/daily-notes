@@ -130,6 +130,33 @@
   outline: none;
 }
 
+/* "Fecha límite" and its clear button (boards-redesign B4). */
+.task-detail-form__date {
+  display: flex;
+  gap: 8px;
+}
+
+.task-detail-form__date .task-detail-form__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-detail-form__clear {
+  flex-shrink: 0;
+  padding: 0 12px;
+  color: var(--color-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.task-detail-form__clear:hover {
+  background-color: var(--color-inset);
+}
+
 .task-detail-dialog__footer {
   display: flex;
   align-items: center;

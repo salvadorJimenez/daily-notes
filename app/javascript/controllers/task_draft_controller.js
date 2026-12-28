@@ -65,6 +65,8 @@ export default class extends Controller {
   }
 
   worthKeeping(field) {
+    // A half-typed date reads as "": keeping it would look like a cleared one.
+    if (field.validity.badInput) return false
     if (this.unsavedValue) return true
     if (field.tagName === "SELECT") return !field.options[field.selectedIndex]?.defaultSelected
     if (this.creationValue) return field.value.trim() !== ""

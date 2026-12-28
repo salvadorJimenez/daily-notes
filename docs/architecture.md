@@ -24,7 +24,7 @@ frontend and no JS build step.
 flowchart TB
   subgraph Browser
     TD[Turbo Drive / Frames / Streams]
-    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · theme · password_visibility]
+    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · date_field · theme · password_visibility]
   end
 
   subgraph Rails["Rails application"]
@@ -105,6 +105,7 @@ erDiagram
   TASKS {
     string name
     text description
+    date due_on "optional"
     int position
   }
 ```
@@ -177,6 +178,20 @@ default), rendered by the server on first paint. The header switcher changes
 the attribute in place and saves it with `PATCH /preference` through
 `settings_controller.js`, which also clears Turbo's snapshot cache so that
 browser Back cannot bring the previous view back.
+
+### Due dates
+
+`tasks.due_on` is an optional date, set, changed and cleared in the task
+detail and creation dialogs; a value that is not an ISO date is a validation
+error, never a silent clear. Cards and list rows show it through
+`DueDateHelper`: "Hoy", "Mañana", "22 dic" (with the year when it is not the
+current one) or "Venció 15 dic". "Today" is the user's local day: an inline
+script in the layout stores the browser's time zone in the `time_zone`
+cookie (loading a signed-in page again when it was missing or old), and UTC is
+the fallback. A card in a Done column is never shown as overdue:
+`board_view.css` hides the prefix and the colour under `data-muted`, which
+also follows a card dragged across columns. Labels are rendered by the server,
+so a page left open past midnight keeps yesterday's until its next render.
 
 ### Sidebar rendering and navigation
 

@@ -244,6 +244,54 @@
   white-space: normal;
 }
 
+/* "Fecha límite" (boards-redesign B4, S2, mockup 02 ".due"). The overdue
+   colour mirrors theme.css's layering, like the destructive menu option in
+   notes_crud.css: error-strong reads on the light surface, error on the dark
+   one. */
+.task-card__due {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.task-card__due::before {
+  content: "◷ ";
+}
+
+.task-card__due--soon {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.task-card__due--overdue {
+  color: var(--color-error-strong);
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .task-card__due--overdue {
+    color: var(--color-error);
+  }
+}
+
+:root[data-theme="dark"] .task-card__due--overdue {
+  color: var(--color-error);
+}
+
+/* A card in Done is never overdue. Keyed on `data-muted`, which follows the
+   card on drag and drop (see below); must stay after the rules above. */
+.task-card[data-muted='true'] .task-card__due--overdue {
+  color: var(--color-secondary);
+  font-weight: 400;
+}
+
+.task-card[data-muted='true'] .task-card__due-prefix {
+  display: none;
+}
+
 /* Done-column muted styling (design-brief §5 Screen 3: Done-column task
    cards signal completion via a muted tone) — purely presentational, keyed
    off the Column's own name in the views (tasks/_task.html.erb renders the
@@ -691,6 +739,38 @@ body:has(.board-view[data-view='list']) .task-card__row {
 
 body:has(.board-view[data-view='list']) .task-card__description {
   display: none;
+}
+
+/* A dated row puts the date between the name and the menu: the name row gives
+   its two children to the card's grid. */
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-auto-rows: minmax(32px, auto);
+  align-items: center;
+  column-gap: 12px;
+}
+
+/* `:not([hidden])`: the rename form hides this row. */
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) .task-card__row:not([hidden]) {
+  display: contents;
+}
+
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) .task-card__name {
+  grid-area: 1 / 1;
+}
+
+body:has(.board-view[data-view='list']) .task-card__due {
+  grid-area: 1 / 2;
+  margin: 0;
+}
+
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) .task-card__actions {
+  grid-area: 1 / 3;
+}
+
+body:has(.board-view[data-view='list']) .task-card__inline-form {
+  grid-column: 1 / -1;
 }
 
 /* A lower drop area than the cards view's (same specificity, so this must

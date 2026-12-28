@@ -56,6 +56,9 @@
   <% if task.description.present? %>
     <p class="task-card__description"><%= task.description %></p>
   <% end %>
+  <% if task.due_on %>
+    <%= due_date_tag(task.due_on) %>
+  <% end %>
   <div class="task-card__inline-form" data-inline-edit-target="form" hidden>
     <%= render 'folders/inline_form', url: task_path(task), method: :patch, value: task.name,
           placeholder: 'Sin título', field_name: 'task[name]' %>

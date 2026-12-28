@@ -297,14 +297,17 @@ export default class extends Controller {
     const rect = item.getBoundingClientRect()
     const preview = item.cloneNode(true)
     // The preview is inert: no ids (a stale clone must never make scoped
-    // queries ambiguous) and no `data-*` attributes at all — no Stimulus
-    // controller may connect inside it, and it must never surface in
-    // `data-id`-based enumerations (e.g. a column preview clone carrying
-    // its nested task cards).
+    // queries ambiguous) and no `data-*` attributes — no Stimulus controller
+    // may connect inside it, and it must never surface in `data-id`-based
+    // enumerations (e.g. a column preview clone carrying its nested task
+    // cards). `data-muted` is style only and stays: without it a Done card
+    // would be previewed as overdue.
     preview.removeAttribute("id")
     for (const el of [preview, ...preview.querySelectorAll("*")]) {
       for (const attr of Array.from(el.attributes)) {
-        if (attr.name === "id" || attr.name.startsWith("data-")) el.removeAttribute(attr.name)
+        if (attr.name === "id" || (attr.name.startsWith("data-") && attr.name !== "data-muted")) {
+          el.removeAttribute(attr.name)
+        }
       }
     }
     preview.classList.remove("sortable-chosen", "sortable-ghost", "sortable-drag")
