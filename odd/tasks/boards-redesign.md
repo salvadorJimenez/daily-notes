@@ -25,7 +25,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [x] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: 50727fe
 - [x] B4 (S2) due date — commit: f2229a7
 - [x] B5 (S3) color labels — commit: 945e5be
-- [ ] B6 (S4) checklist with progress — commit: pending
+- [x] B6 (S4) checklist with progress — commit: 30b9949
 - [x] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: 48ba14a
 - [ ] B9 (S9) narrower columns so at least 8 are visible; agree the target screen width first — commit: pending
 - [x] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: 4878173
@@ -62,3 +62,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L27 (user, verbatim): "tambien cuando los cambios ya esten en main haz push". Push of main is authorized right after the approved merge (L26).
 - L28 (agent): B5 done (worker): labels and task_labels (migration 20261229180000, dev DB migrated by the parent), per board, scoped under the board routes. Full suite 1230 examples / 0 failures, rubocop 180 clean, brakeman none. Amber text is #7A460C for AA contrast.
 - L29 (owner choices): B9 = "Angostas y que se ajusten" (about 200px columns, so about 8 fit on windows of 1920px or more, fewer on smaller ones). Warm theme = "Tercer tema con intensidad": Claro, Oscuro and Cálido in the settings menu, with soft / medium / strong.
+- L30 (agent): B6 done (worker): checklist_items (migration 20261229200000, dev DB migrated by the parent). Emptying a stored item and saving removes it; 200 chars per item, 50 per task. Full suite 1272 examples / 0 failures, rubocop 186 clean, brakeman none. Known: saving a dialog that lists an item removed in another tab returns 404 with no friendly message.
