@@ -618,11 +618,11 @@ RSpec.describe 'Board View composers (B10, add card and column in place)', type:
   end
 
   describe 'composer buttons in a narrow column (S13)' do
-    it 'keeps Agregar, close and Más opciones on one row at the 250px column minimum' do
+    it 'keeps Agregar, close and Más opciones on one row at the 188px column minimum' do
       create_list(:column, 3, board: board)
       page.driver.browser.manage.window.resize_to(1280, 900)
       visit board_path(board)
-      expect(find(".column[data-id='#{todo.id}']")['offsetWidth'].to_i).to eq(250)
+      expect(find(".column[data-id='#{todo.id}']")['offsetWidth'].to_i).to eq(188)
 
       open_card_composer
 

@@ -7,8 +7,9 @@ require 'rails_helper'
 # specs pin the CARDS-VIEW LAYOUT/STYLE the redesign changes, asserting
 # computed style/geometry in a real browser:
 #
-# - columns are FLEXIBLE: they share the available board width (about 250px
-#   min, 360px max) instead of the old fixed 280px;
+# - columns are FLEXIBLE: they share the available board width (188px min,
+#   260px max since B9, board_view_narrow_columns_spec.rb) instead of the old
+#   fixed 280px;
 # - each column header carries a 3px bottom rule keyed by the column NAME
 #   (accent for "In Progress", success for "Done", muted otherwise — the
 #   same name-keying rule as the existing Done-card muting);
@@ -64,27 +65,26 @@ RSpec.describe 'Board View cards redesign (B3 mockup B layout)', type: :system d
     JS
   end
 
-  describe 'flexible columns (mockup .col flex 1 1 0 / min 250 / max 360)' do
-    it 'columns share the available width instead of staying at the fixed 280px' do
-      # Wide enough for three columns plus the B10 add-column slot.
+  describe 'flexible columns (mockup .col flex 1 1 0, 188px to 260px since B9)' do
+    it 'columns share the available width instead of staying at a fixed one' do
+      create_list(:column, 2, board: board)
       page.driver.browser.manage.window.resize_to(1600, 900)
       visit board_path(board)
 
       widths = page.all('.column[data-id]').map { |el| el['offsetWidth'].to_i }
-      expect(widths.size).to eq(3)
-      expect(widths).to all(be_between(250, 360))
-      # Uses the available width: at 1600x900 each of the 3 columns is well
-      # past the old fixed 280px.
-      expect(widths).to all(be > 300)
+      expect(widths.size).to eq(5)
+      expect(widths.uniq.size).to eq(1)
+      expect(widths).to all(be_between(188, 260))
+      expect(widths).to all(be > 188)
     end
 
-    it 'a lone column grows to the 360px cap' do
+    it 'a lone column grows to the 260px cap' do
       board.columns.where.not(name: 'To Do').destroy_all
 
       visit board_path(board)
 
       expect(page.all('.column[data-id]').size).to eq(1)
-      expect(page.first('.column[data-id]')['offsetWidth'].to_i).to eq(360)
+      expect(page.first('.column[data-id]')['offsetWidth'].to_i).to eq(260)
     end
   end
 
@@ -113,7 +113,7 @@ RSpec.describe 'Board View cards redesign (B3 mockup B layout)', type: :system d
 
       name_el = find(".task-card[data-id='#{task.id}'] .task-card__name")
       expect(computed_style(name_el, ['whiteSpace'])['whiteSpace']).to eq('normal')
-      # At ~341px column width this name needs more than one ~17px line — the
+      # At the 260px column width this name needs more than one ~17px line — the
       # old nowrap/ellipsis rendering stayed at a single line height.
       expect(name_el['offsetHeight'].to_i).to be >= 28
       card = find(".task-card[data-id='#{task.id}']")

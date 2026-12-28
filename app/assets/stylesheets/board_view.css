@@ -68,20 +68,17 @@
   display: contents;
 }
 
-/* Boards-redesign B3 (mockup ".col" `flex: 1 1 0; min-width: 250px;
-   max-width: 360px`): columns are FLEXIBLE — they share the available
-   board width instead of the old fixed 280px, so wide boards use the row
-   and a lone column grows to the 360px cap; many columns shrink to the
-   250px floor and the row scrolls horizontally
-   (.board-view's overflow-x). The responsive stacking that takes over
-   when the board area itself is narrow lives in the @container rule at
-   the bottom of this file. */
+/* Boards-redesign B3 (mockup ".col" `flex: 1 1 0`): columns are FLEXIBLE —
+   they share the available board width, and many columns shrink to their
+   floor and the row scrolls horizontally (.board-view's overflow-x). The
+   cards view's row layout uses the narrow widths of B9, near the end of this
+   file next to the stacking that takes over when the board area is narrow;
+   the 250px floor here is what that stacked layout keeps. */
 .column {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
   min-width: 250px;
-  max-width: 360px;
   gap: 8px;
 }
 
@@ -520,9 +517,11 @@
 
 /* "+ Agregar tarjeta" per-column quick-add (spec: board-view "Inline
    quick-add for task cards per column"). */
-/* No side padding: the composer is as wide as the cards above it. */
+/* No side padding: the composer is as wide as the cards above it. A query
+   container, so the composer can tighten in a narrow column (end of file). */
 .add-task {
   padding: 4px 0;
+  container: composer-slot / inline-size;
 }
 
 .add-task__trigger {
@@ -562,7 +561,6 @@
 .board-view__add-column:has(.composer:not([hidden])) {
   flex: 1 1 0;
   min-width: 250px;
-  max-width: 360px;
 }
 
 .column__add-trigger {
@@ -643,7 +641,7 @@
   font-size: 0.8125rem;
 }
 
-/* One row, down to the 250px column minimum (S13); "Más opciones" is the only
+/* One row (S13), also in the narrowest column; "Más opciones" is the only
    button allowed to shrink, should a wider fallback font ever need it. */
 .composer__actions {
   display: flex;
@@ -743,7 +741,7 @@ body:has(.task-card.sortable-ghost) .column__tasks:not(:has(> *))::after {
    media query: the app sidebar — fixed 260px and user-resizable — eats
    into the viewport, so what matters is the space the columns actually
    get, whatever the viewport and sidebar width are. Columns go full
-   width (no 360px cap) and drop their flex sizing. */
+   width and drop their flex sizing. */
 @container (max-width: 700px) {
   .board-view__columns {
     flex-direction: column;
@@ -755,6 +753,65 @@ body:has(.task-card.sortable-ghost) .column__tasks:not(:has(> *))::after {
     flex: none;
     width: 100%;
     max-width: none;
+  }
+}
+
+/* Narrow columns (boards-redesign B9, S9): in the cards view's row layout
+   columns are about 200px wide, so 8 are in view on a 1920px window with the
+   default sidebar; fewer on smaller windows, where the row scrolls. The list
+   view and the stacked layout above keep their own sizes. */
+@container (width > 700px) {
+  .board-view:not([data-view='list']) .board-view__columns {
+    gap: 10px;
+  }
+
+  .board-view:not([data-view='list']) .column,
+  .board-view:not([data-view='list']) .board-view__add-column:has(.composer:not([hidden])) {
+    min-width: 188px;
+    max-width: 260px;
+  }
+
+  /* Room for the name between the grip, the count and the menu; a long name
+     wraps instead of being cut. */
+  .board-view:not([data-view='list']) .column__header {
+    gap: 4px;
+    padding-inline: 0;
+  }
+
+  .board-view:not([data-view='list']) .column__name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* The card composer in a narrow column: tighter and smaller, so that its
+   three buttons stay on one row (S13). Should a wider fallback font need it,
+   "Más opciones" wraps inside its own button rather than being cut. */
+@container composer-slot (max-width: 240px) {
+  .composer {
+    padding: 8px;
+  }
+
+  .composer__actions {
+    gap: 2px;
+  }
+
+  .composer__submit,
+  .composer__close,
+  .composer__more {
+    padding-inline: 3px;
+    font-size: 0.75rem;
+  }
+
+  .composer__close {
+    min-width: 24px;
+    padding-inline: 0;
+    font-size: 1.125rem;
+  }
+
+  .composer__more {
+    line-height: 1.15;
+    white-space: normal;
   }
 }
 

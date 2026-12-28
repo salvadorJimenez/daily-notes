@@ -173,7 +173,7 @@ RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
   end
 
   it 'reorders columns while the board is horizontally scrolled (5+ columns at 1280px)' do
-    # 6 columns overflow the 1280px window's board area (min 250px + 24px gap
+    # 6 columns overflow the 1280px window's board area (min 188px + 10px gap
     # each) and scroll the row horizontally (.board-view overflow-x).
     %w[C1 C2 C3].each { |name| board.columns.create!(name: name) }
     page.driver.browser.manage.window.resize_to(1280, 900)
