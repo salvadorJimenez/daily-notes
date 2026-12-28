@@ -17,6 +17,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S13: "En el pequeño formulatio de agregar tarjeta o columnda, cerrarlo cuando pierda el foco" (card and column composers; buttons stay on one row).
 - S14: "Lo mismo cuando este visualizando la tarea con su descripcion y demas" (the task dialog closes on an outside click).
 - S15: color labels are created by the owner with name and color, and each board has its own ("Propias por tablero").
+- S16: "estaria bien agregar un tema para vista cansada tipo amarillo calido configurable": a third theme, Cálido, next to Claro and Oscuro in the settings menu, with soft / medium / strong intensity; applies to the whole app, first paint included; text keeps AA contrast.
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
@@ -31,6 +32,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [x] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: 4878173
 - [x] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: d4ec8ca
 - [x] B12 (agent finding) column count stays stale after deleting a task or moving it from the edit dialog; hidden rename inputs reuse the `task_name` id — commit: 96657db
+- [ ] B13 (S16) warm eye-comfort theme — commit: pending
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
