@@ -423,12 +423,18 @@
 }
 
 /* Empty states (CSS-only: the sortable lists must keep only tagged
-   children). Empty COLUMN drop area (boards-redesign B2, mockup
-   ".list:empty::after"): an empty column shows "Arrastra una tarjeta
-   aquí" as a dashed drop area instead of the old "Sin tarjetas" text, and
-   SortableJS's `emptyInsertThreshold` makes the whole area a usable drop
-   target. Replaces the old "Sin tarjetas" text. */
-.column__tasks:not(:has(> *))::after {
+   children). Empty COLUMN drop area (boards-redesign B2, now S11 — owner:
+   "El arrastrar trajeta aqui, estaria bien que solo aparesca cuando intento
+   hacer drag and drop de una tarjeta"): the dashed "Arrastra una tarjeta
+   aquí" area exists ONLY while a card drag is underway. The drag signal is
+   pure SortableJS state: the dragged card wears the `ghostClass`
+   (`sortable-ghost`) for the whole drag session — from dragstart to drop or
+   cancel — so `body:has(.task-card.sortable-ghost)` is true exactly while a
+   CARD is being dragged (a COLUMN drag ghosts the `.column`, never a
+   `.task-card`, so the area stays hidden then too), and false at rest and
+   after the drop. Inside the drag window the area doubles as the visible
+   drop target (SortableJS's `emptyInsertThreshold` accepts the drop). */
+body:has(.task-card.sortable-ghost) .column__tasks:not(:has(> *))::after {
   content: "Arrastra una tarjeta aquí";
   display: flex;
   align-items: center;

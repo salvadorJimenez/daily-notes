@@ -206,8 +206,107 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
     expect(task_ids_in(todo)).to eq([new_task.id, task_a.id, task_b.id])
   end
 
+  # ------------------------------------------------------------------
+  # boards-redesign S12 (owner: "estaria bien el que pudiera tambien
+  # reordenarla verticalmente en la misma columna"): vertical reorder of a
+  # card WITHIN its column, driven along a real cursor path — the pointer
+  # sweeps over the cards themselves and over the area BELOW the last card
+  # (the "+ Agregar tarjeta" zone, outside the `<ul>` list target), exactly
+  # where a user releases the mouse. Order is asserted on screen and after
+  # a reload.
+  # ------------------------------------------------------------------
+
+  it 'dragging the first card to the last place over the target card\'s lower half persists on reload' do
+    visit board_path(board)
+
+    source = card(task_a)
+    drop_point = element_point(card(task_b).native, width_fraction: 0.5, height_fraction: 0.75) # lower half of B
+
+    native_drag_along_path(source.native, drop_point)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+
+    visit board_path(board)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+  end
+
+  it 'dragging the first card to the last place by dropping BELOW the last card persists on reload' do
+    visit board_path(board)
+
+    source = card(task_a)
+    # Below B's bottom edge — the "+ Agregar tarjeta" zone a user naturally
+    # releases the mouse over when moving a card to the end of its column.
+    drop_point = element_point(card(task_b).native, width_fraction: 0.5, height_fraction: 1.6)
+
+    native_drag_along_path(source.native, drop_point)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+
+    visit board_path(board)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+  end
+
+  it 'dragging the last card to the first place over the upper half of the target card persists on reload' do
+    visit board_path(board)
+
+    source = card(task_b)
+    drop_point = element_point(card(task_a).native, width_fraction: 0.5, height_fraction: 0.25) # upper half of A
+
+    native_drag_along_path(source.native, drop_point)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+
+    visit board_path(board)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+  end
+
+  it 'moves the first card to the last place and back within the same column' do
+    visit board_path(board)
+
+    # Move A below B (drop on B's lower half), then back above it. The return
+    # trip's drop point is computed AFTER the first drag: B physically moved
+    # up one slot, so its pre-drag rect no longer matches what the user sees.
+    below_b = element_point(card(task_b).native, width_fraction: 0.5, height_fraction: 0.75)
+
+    native_drag_along_path(card(task_a).native, below_b)
+    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id])
+
+    above_b = element_point(card(task_b).native, width_fraction: 0.5, height_fraction: 0.25)
+    native_drag_along_path(card(task_a).native, above_b)
+    expect(task_ids_in(todo)).to eq([task_a.id, task_b.id])
+
+    visit board_path(board)
+
+    expect(task_ids_in(todo)).to eq([task_a.id, task_b.id])
+  end
+
+  it 'moves the first card past two cards to the last place of its column' do
+    task_c = create(:task, column: todo, name: 'C')
+    visit board_path(board)
+
+    expect(task_ids_in(todo)).to eq([task_a.id, task_b.id, task_c.id])
+
+    # Sweep from A down to BELOW the last card — the pointer crosses B's and
+    # C's cards along the way, exactly like a real drag to the column's end.
+    below_c = element_point(card(task_c).native, width_fraction: 0.5, height_fraction: 1.6)
+    native_drag_along_path(card(task_a).native, below_c)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_c.id, task_a.id])
+
+    visit board_path(board)
+
+    expect(task_ids_in(todo)).to eq([task_b.id, task_c.id, task_a.id])
+  end
+
   def task_ids_in(column)
     page.all("#column-#{column.id}-tasks .task-card[data-id]").map { |el| el['data-id'].to_i }
+  end
+
+  def card(task)
+    find(".task-card[data-id='#{task.id}']")
   end
 
   def drag_task(task, before:)

@@ -35,6 +35,7 @@ RSpec.describe 'Board View task drag experience (B2 whole-card drag and drop fee
   let!(:task_a) { create(:task, column: todo, name: 'A', description: 'Primera') }
   let!(:task_b) { create(:task, column: todo, name: 'B', description: 'Segunda') }
   let!(:task_z) { create(:task, column: in_progress, name: 'Z') }
+  let(:empty_list_selector) { "#column-#{done.id}-tasks" }
 
   before do
     driven_by(:selenium_chrome_headless)
@@ -75,29 +76,53 @@ RSpec.describe 'Board View task drag experience (B2 whole-card drag and drop fee
     expect(page).to have_field('task[name]', with: 'A')
   end
 
-  it 'shows the dashed drop area on an empty column and accepts a drop into it' do
+  # boards-redesign S11 (L13 follow-up: "El arrastrar trajeta aqui, estaria
+  # bien que solo aparesca cuando intento hacer drag and drop de una
+  # tarjeta"): the dashed "Arrastra una tarjeta aquí" area must exist ONLY
+  # while a CARD drag is underway — hidden at rest, hidden while a COLUMN is
+  # dragged, gone again after the drop — while the empty column keeps
+  # accepting a drop during a card drag (B2 behavior).
+  it 'shows the dashed drop area on an empty column only while a card is being dragged, and accepts a drop into it' do
     visit board_path(board)
 
-    empty_list_selector = "#column-#{done.id}-tasks"
-    style = page.evaluate_script(<<~JS)
-      (() => {
-        const s = getComputedStyle(document.querySelector('#{empty_list_selector}'), '::after');
-        return { content: s.content, borderTopStyle: s.borderTopStyle };
-      })()
-    JS
-    expect(style['content']).to eq('"Arrastra una tarjeta aquí"')
-    expect(style['borderTopStyle']).to eq('dashed')
+    # At rest (no drag anywhere): no drop area at all.
+    expect(empty_area_style['content']).to eq('none')
+    expect(empty_area_style['borderTopStyle']).to eq('none')
 
-    # Target is the empty list itself — the drop area is its whole box.
-    native_drag(card(task_b).native, find(empty_list_selector).native)
+    # While a CARD drag is underway the area appears.
+    begin_native_drag(card(task_b).native)
+    expect(empty_area_style['content']).to eq('"Arrastra una tarjeta aquí"')
+    expect(empty_area_style['borderTopStyle']).to eq('dashed')
 
+    # ...and the empty column still accepts the drop into the area.
+    complete_native_drag(find(empty_list_selector).native)
     expect(task_ids_in(done)).to eq([task_b.id])
     expect(task_ids_in(todo)).to eq([task_a.id])
 
+    # After the drop the area is gone again.
+    expect(empty_area_style['content']).to eq('none')
+    expect(empty_area_style['borderTopStyle']).to eq('none')
+
     visit board_path(board)
 
     expect(task_ids_in(done)).to eq([task_b.id])
     expect(task_ids_in(todo)).to eq([task_a.id])
+  end
+
+  it 'keeps the empty-column drop area hidden while a column is being dragged' do
+    visit board_path(board)
+
+    begin_native_drag(find(".column[data-id='#{todo.id}'] .block-row__handle").native)
+    expect(empty_area_style['content']).to eq('none')
+    expect(empty_area_style['borderTopStyle']).to eq('none')
+
+    # Dropping the dragged column onto the empty column still reorders the
+    # board (column drag) — and the area stays hidden after the drop.
+    complete_native_drag(find(".column[data-id='#{done.id}']").native)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([in_progress.id, done.id, todo.id])
+    expect(empty_area_style['content']).to eq('none')
   end
 
   it 'shows a dashed drop placeholder in the list while dragging and cleans it up on drop' do
@@ -231,6 +256,18 @@ RSpec.describe 'Board View task drag experience (B2 whole-card drag and drop fee
 
   def card(task)
     find(".task-card[data-id='#{task.id}']")
+  end
+
+  # Computed style of the empty column's ::after drop area — the dashed
+  # "Arrastra una tarjeta aquí" box (board_view.css). `content: none` means
+  # the area does not exist.
+  def empty_area_style
+    page.evaluate_script(<<~JS)
+      (() => {
+        const s = getComputedStyle(document.querySelector('#{empty_list_selector}'), '::after');
+        return { content: s.content, borderTopStyle: s.borderTopStyle };
+      })()
+    JS
   end
 
   # Via Selenium's own `HasCDP` extension on the browser object (Selenium
