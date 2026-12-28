@@ -192,15 +192,18 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
 
     expect(page).to have_selector('.task-card__name', text: 'Revisar PR')
     new_task = todo.tasks.order(:position).last
-    expect(page).to have_selector(".task-card[data-id='#{new_task.id}'] .block-row__handle")
 
-    drag_task(task_b, before: task_a)
+    # boards-redesign B2: whole-card drag — the freshly rendered card is
+    # immediately draggable itself (dragged here by its own card), and the
+    # drag does not break reordering the rest of its column (the other two
+    # cards end up in their original relative order).
+    drag_task(new_task, before: task_a)
 
-    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id, new_task.id])
+    expect(task_ids_in(todo)).to eq([new_task.id, task_a.id, task_b.id])
 
     visit board_path(board)
 
-    expect(task_ids_in(todo)).to eq([task_b.id, task_a.id, new_task.id])
+    expect(task_ids_in(todo)).to eq([new_task.id, task_a.id, task_b.id])
   end
 
   def task_ids_in(column)
@@ -208,7 +211,9 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
   end
 
   def drag_task(task, before:)
-    source = find(".task-card[data-id='#{task.id}'] .block-row__handle")
+    # boards-redesign B2: no grip handle on cards — the drag source is the
+    # card itself (whole-card drag, spec S5 "Toda la tarjeta").
+    source = find(".task-card[data-id='#{task.id}']")
     target = find(".task-card[data-id='#{before.id}']")
 
     native_drag(source.native, target.native)
@@ -219,7 +224,7 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
   # needs no special cross-list handling, unlike the `forceFallback`-mode
   # hybrid approach this replaced.
   def drag_task_across_columns(task, before:)
-    source = find(".task-card[data-id='#{task.id}'] .block-row__handle")
+    source = find(".task-card[data-id='#{task.id}']")
     target = find(".task-card[data-id='#{before.id}']")
 
     native_drag(source.native, target.native)

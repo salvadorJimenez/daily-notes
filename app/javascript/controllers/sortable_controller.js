@@ -19,6 +19,44 @@ import Sortable from "sortablejs"
 // (block/column mounts), `group` stays `undefined`, and a list can never
 // receive drops from elsewhere — identical to the pre-WU4 behavior.
 //
+// boards-redesign B2 (spec S1 "el drag and drop no se siente natural", S5
+// cards are dragged from "Toda la tarjeta"; mockup
+// design/boards-redesign/02-tarjetas-ricas.html) turns the drag into a
+// felt one, entirely through mount-level options + two generic mechanisms,
+// still with zero per-surface branching:
+//
+// - WHOLE-ITEM DRAG: `handle` became an OPTIONAL value. A mount that
+//   renders a grip (columns, boards/show.html.erb) keeps it via
+//   `data-sortable-handle-value`; a mount without one (task cards) makes
+//   every item a drag surface. Elements a drag must never start from
+//   (task cards: the context menu and the inline rename form) are declared
+//   per-mount with `data-sortable-filter-value`; `preventOnFilter: false`
+//   keeps those elements' own click/focus behavior fully intact.
+// - FEEL: `animation: 150` + the mockup's easing give the ~150ms reflow
+//   when the list reorders; `delay` + `delayOnTouchOnly` mean a touch drag
+//   starts only after a short hold (moving a finger during the delay past
+//   Sortable's `touchStartThreshold` cancels it), so scrolling the board on
+//   touch keeps working. Edge auto-scroll is the bundled AutoScroll plugin
+//   (on by default, `scroll: true`).
+// - DROP PLACEHOLDER: in native mode the dragged item stays in the list
+//   wearing SortableJS's `ghostClass` (`sortable-ghost`); board_view.css
+//   styles it as the mockup's dashed drop slot (scoped to task cards).
+// - LIFTED DRAG PREVIEW (showDragPreview): the native HTML5 drag image is
+//   a flat browser snapshot, not the mockup's tilted floating card — a
+//   `dragstart` listener on the list target hands the browser a custom
+//   image via `setDragImage` instead. It must be registered in connect()
+//   because Sortable binds its own `dragstart` handler on the same list
+//   element only at `_triggerDragStart` time (first pointerdown) — same-
+//   element listeners fire in registration order, so ours runs first and
+//   the preview is cloned BEFORE the dragged item gains its ghost classes.
+// - UI SYNC AFTER A CROSS-COLUMN MOVE (syncAfterMove): a successful
+//   cross-list move changes server-rendered UI the optimistic DOM move
+//   leaves stale; the views declare the values (`data-count-badge`,
+//   `data-muted-column`) and this controller applies them generically.
+//   Empty-column drops need no code: SortableJS's `emptyInsertThreshold`
+//   already accepts drops into an empty list, and board_view.css gives the
+//   empty task list the mockup's visible drop area.
+//
 // `forceFallback: false` (native HTML5 Drag-and-Drop, the SortableJS
 // default) — NOT `true`. WU2/WU3 originally chose `forceFallback: true`
 // deliberately for headless-Selenium testability, on the assumption that
@@ -39,23 +77,52 @@ import Sortable from "sortablejs"
 // and does not reproduce the bug (verified: no `sortable-fallback` clone
 // is ever created, `end` fires reliably on the correct instance every
 // time, even with a nested Sortable present) — so this is the
-// production-correct default, not merely a test-automation choice.
+// production-correct default, not merely a test-automation choice. B2
+// keeps native mode for exactly this reason (the mockup's floating-card
+// feel comes from the `setDragImage` preview above, which native mode
+// supports; fallback mode would re-open the nested bug).
 export default class extends Controller {
   static targets = ["list"]
-  static values = { url: String, group: String }
+  static values = { url: String, group: String, handle: String, filter: String }
 
   connect() {
-    this.sortable = Sortable.create(this.listTarget, {
-      handle: ".block-row__handle",
+    // boards-redesign B2: none of the drag motion under
+    // prefers-reduced-motion (mockup media query) — the JS-side reflow
+    // animation switches off here; board_view.css handles the CSS side.
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+    const options = {
       forceFallback: false,
       group: this.hasGroupValue ? this.groupValue : undefined,
+      delay: 150,
+      delayOnTouchOnly: true,
+      animation: reduceMotion ? 0 : 150,
+      easing: "cubic-bezier(.2,.8,.2,1)",
+      preventOnFilter: false,
       onStart: () => this.capturePreDragOrder(),
       onEnd: (event) => this.persist(event)
-    })
+    }
+
+    // Absent `handle` value = every item is a drag surface (task cards, B2
+    // "Toda la tarjeta"); a mount that must keep a grip sets
+    // `data-sortable-handle-value` (columns).
+    if (this.hasHandleValue) options.handle = this.handleValue
+
+    // Elements a drag must never start from (task cards: `.context-menu`,
+    // `.inline-form` — set in columns/_column.html.erb).
+    if (this.hasFilterValue) options.filter = this.filterValue
+
+    this.sortable = Sortable.create(this.listTarget, options)
+
+    // Registered BEFORE Sortable's own dragstart listener — see the class
+    // comment ("LIFTED DRAG PREVIEW").
+    this.boundShowDragPreview = (event) => this.showDragPreview(event)
+    this.listTarget.addEventListener("dragstart", this.boundShowDragPreview)
   }
 
   disconnect() {
     this.sortable?.destroy()
+    this.listTarget?.removeEventListener("dragstart", this.boundShowDragPreview)
   }
 
   capturePreDragOrder() {
@@ -84,7 +151,8 @@ export default class extends Controller {
       // (reorder-persistence spec "The UI reflects confirmed order or
       // reverts on failure") — revert the optimistic DOM move and surface
       // visible feedback instead of leaving a silently-rejected order shown.
-      if (!response.ok) this.revert(event)
+      if (response.ok) this.syncAfterMove(event)
+      else this.revert(event)
     } catch {
       // `fetch()` itself REJECTS on a network-level failure (connection
       // drop, tab losing connectivity mid-drag) — distinct from a resolved
@@ -133,6 +201,84 @@ export default class extends Controller {
     ids.forEach((id) => body.append("ids[]", id))
     if (this.crossList(event)) body.append("column_id", event.to.dataset.columnId)
     return body
+  }
+
+  // boards-redesign B2: a successful CROSS-LIST move changes server-rendered
+  // UI the optimistic DOM move alone leaves stale — the two columns' task
+  // count badges and the moved card's Done-column muted state. Applied only
+  // AFTER the server confirms (a failure path goes to `revert()` with the
+  // DOM/counts/muted state untouched, so no counter-updates are needed).
+  // Every value is declared by the views, not here — no per-surface
+  // branching: mounts that never cross lists (no `group`) and lists without
+  // the `data-count-badge`/`data-muted-column` attributes are inert.
+  // - `data-count-badge` (columns/_column.html.erb): DOM id of that column's
+  //   count badge, recounted from the list's tagged children.
+  // - `data-muted-column` (columns/_column.html.erb): whether cards in that
+  //   column render muted — the SAME rule the initial card render applies
+  //   in tasks/_task.html.erb (`data-muted`).
+  syncAfterMove(event) {
+    for (const list of new Set([event.from, event.to])) {
+      const badge = list.dataset.countBadge && document.getElementById(list.dataset.countBadge)
+      if (badge) badge.textContent = list.querySelectorAll(":scope > [data-id]").length
+    }
+
+    if (event.to.dataset.mutedColumn !== undefined) {
+      event.item.dataset.muted = event.to.dataset.mutedColumn
+    }
+  }
+
+  // boards-redesign B2 (mockup ".floating"): the native HTML5 drag image is
+  // a flat, browser-generated snapshot — hand the browser a custom one. A
+  // clone of the dragged item is parked off-screen and passed to
+  // `setDragImage`; board_view.css tilts and lifts it. The clone is taken
+  // BEFORE Sortable adds its ghost/placeholder classes (this listener runs
+  // first — see connect()), so the preview shows the intact card. The
+  // browser renders the element for the whole drag session; `dragend`
+  // always fires after the drop (even a cancelled one), so removing on
+  // `dragend` covers every ending.
+  showDragPreview(event) {
+    // Nested mounts: a dragstart inside a nested list (a task card inside a
+    // column) BUBBLES through this mount's list target too — the SAME event
+    // object passes this instance's listener AND an outer mount's. The drag
+    // belongs to the DEEPEST list containing the event target (the one
+    // SortableJS claims — inner listeners run first during bubbling), so a
+    // mount skips any drag whose owning list is not its own, or a card drag
+    // would preview both the card and its column.
+    if (event.target.closest('[data-sortable-target="list"]') !== this.listTarget) return
+
+    const item = Array.from(this.listTarget.children).find((child) => child.contains(event.target))
+    if (!item || !event.dataTransfer || !event.dataTransfer.setDragImage) return
+
+    const rect = item.getBoundingClientRect()
+    const preview = item.cloneNode(true)
+    // The preview is inert: no ids (a stale clone must never make scoped
+    // queries ambiguous) and no `data-*` attributes at all — no Stimulus
+    // controller may connect inside it, and it must never surface in
+    // `data-id`-based enumerations (e.g. a column preview clone carrying
+    // its nested task cards).
+    preview.removeAttribute("id")
+    for (const el of [preview, ...preview.querySelectorAll("*")]) {
+      for (const attr of Array.from(el.attributes)) {
+        if (attr.name === "id" || attr.name.startsWith("data-")) el.removeAttribute(attr.name)
+      }
+    }
+    preview.classList.remove("sortable-chosen", "sortable-ghost", "sortable-drag")
+    preview.classList.add("sortable-drag-preview")
+    preview.setAttribute("aria-hidden", "true")
+    // The clone leaves the list's layout context (it hangs off <body>), so
+    // pin the dragged item's width — block content would otherwise fill the
+    // page width and wrap differently than the real card.
+    preview.style.width = `${rect.width}px`
+    document.body.appendChild(preview)
+
+    try {
+      event.dataTransfer.setDragImage(preview, event.clientX - rect.left, event.clientY - rect.top)
+    } catch {
+      // Some engines reject setDragImage on a synthetic/restricted
+      // dataTransfer — the browser's default image remains the fallback.
+    }
+
+    document.addEventListener("dragend", () => preview.remove(), { once: true })
   }
 
   // On a same-list revert, `movedItem` is already among `this.listTarget`'s
@@ -189,7 +335,7 @@ export default class extends Controller {
   // instead of the column's own "No se pudo reordenar" on a genuine
   // column-reorder failure. Scoping to a direct child fixes this for
   // every mount, including the pre-WU4 block/column ones (where the
-  // banner was already a direct child, so this is a no-op there).
+  // banner was already a direct child, so this was already a no-op there).
   showError() {
     const banner = this.element.querySelector(":scope > .sortable-error")
     if (banner) banner.hidden = false

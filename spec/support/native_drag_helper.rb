@@ -71,34 +71,51 @@ module NativeDragHelper
   # `sortable_controller.js#persist` fires an ASYNC `fetch` from `onEnd`
   # (awaited internally, but not by anything in the DOM the test can
   # observe). Firing the synthetic drag sequence below is much faster than
-  # a real Actions-API gesture (each step is a single CDP round-trip, not a
-  # multi-hundred-millisecond scripted pointer path) — fast enough that a
-  # fixed trailing `sleep` is not reliably longer than the in-flight fetch,
-  # so a test's own subsequent `visit` can navigate away and abort the
-  # PATCH before the server ever receives it (observed directly: the
-  # optimistic DOM move landed correctly, but a reload right afterwards
-  # showed the ORIGINAL pre-drag order, meaning the request never
-  # persisted). `wait_for_fetch_settle` tracks real `window.fetch` calls
-  # via a tiny instrumented wrapper and blocks until one that started
-  # AFTER this `native_drag` call began has fully resolved, instead of
-  # guessing at a "long enough" sleep.
-  # `wait_for_persist: false` skips the trailing wait for the fetch to
-  # settle — needed by specs that deliberately fire a SECOND drag while a
-  # FIRST request is still in flight (e.g. an in-flight-guard regression
-  # test): waiting here would let the first request's slow response land
-  # before the second drag starts, defeating the very race the test wants
-  # to exercise.
+  # a real Actions-API gesture, so a fixed trailing `sleep` is not reliably
+  # longer than the in-flight fetch: a test's own subsequent `visit` can
+  # navigate away and abort the PATCH before the server receives it
+  # (observed directly: the optimistic DOM move landed, but a reload showed
+  # the ORIGINAL order — the request never persisted).
+  # `wait_for_fetch_settle` tracks real `window.fetch` calls via a tiny
+  # instrumented wrapper and blocks until one that started AFTER this
+  # `native_drag` call began has fully resolved, instead of guessing at a
+  # "long enough" sleep. `wait_for_persist: false` skips that wait — needed
+  # by specs that deliberately fire a SECOND drag while a FIRST request is
+  # still in flight (an in-flight-guard regression test): waiting would let
+  # the first response land before the second drag starts, defeating the
+  # race the test wants to exercise.
   def native_drag(source, target, wait_for_persist: true)
+    begin_native_drag(source)
+    complete_native_drag(target, wait_for_persist: wait_for_persist)
+  end
+
+  # Phase-based variant of `native_drag` for specs that must observe the
+  # board's UI BETWEEN the drag start and the drop (boards-redesign B2: the
+  # drop placeholder, the lifted drag preview —
+  # spec/system/board_view_task_drag_spec.rb): `begin_native_drag` performs
+  # the pointerdown + dragstart half, `complete_native_drag` the
+  # dragenter/dragover-burst + drop + dragend half, mirroring `native_drag`'s
+  # trailing waits (animation settle + fetch settle).
+  def begin_native_drag(source)
     install_fetch_tracker
-    fetches_before = page.evaluate_script('window.__fetchTracker.started')
+    @native_drag_fetches_before = page.evaluate_script('window.__fetchTracker.started')
+    @native_drag_source = source
 
     dispatch_pointerdown(source)
     sleep 0.05
     dispatch_dragstart(source)
     sleep 0.1
+  end
+
+  def complete_native_drag(target, wait_for_persist: true)
     dispatch_dragover_and_drop(target)
 
-    wait_for_fetch_settle(fetches_before) if wait_for_persist
+    # `animation: 150` (boards-redesign B2) leaves an `animated` timer on
+    # every reflowed item; SortableJS's `_onTapStart` ignores a tap on an
+    # item while `animated` is truthy, so a follow-up drag on the SAME item
+    # must wait for that timer (same settle discipline as the fetch wait).
+    wait_for_animation_settle
+    wait_for_fetch_settle(@native_drag_fetches_before) if wait_for_persist
   end
 
   private
@@ -127,8 +144,8 @@ module NativeDragHelper
   # Not every drag necessarily fires a request (e.g. a genuine no-op drop);
   # the timeout is a ceiling, not an expected wait — real assertions in the
   # calling spec surface a stalled/failed request as their own failure
-  # instead of this helper hanging indefinitely. The deadline is checked
-  # BETWEEN Selenium calls (never with Timeout.timeout: firing it mid-call
+  # instead of this helper hanging indefinitely. Deadline checks run BETWEEN
+  # Selenium calls (never with Timeout.timeout: firing it mid-call
   # interrupts an in-flight driver HTTP request and corrupts the whole
   # session for the rest of the run).
   def wait_for_fetch_settle(fetches_before, timeout: 5)
@@ -136,6 +153,21 @@ module NativeDragHelper
     loop do
       state = page.evaluate_script('window.__fetchTracker')
       return if state['started'] > fetches_before && state['pending'].zero?
+      return if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+      sleep 0.02
+    end
+  end
+
+  # Waits until no item still carries SortableJS's `animated` marker (the
+  # pending reflow-animation timer). Same deadline discipline as above.
+  def wait_for_animation_settle(timeout: 2)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    loop do
+      settled = page.evaluate_script(
+        '[...document.querySelectorAll("[data-id]")].every((el) => !el.animated)'
+      )
+      return if settled
       return if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
       sleep 0.02
@@ -167,33 +199,32 @@ module NativeDragHelper
   end
 
   # `dragenter` + a small `dragover` burst compute the reorder insertion
-  # (mirrors a real cursor hovering); `drop` fires immediately afterwards
-  # IN THE SAME SCRIPT — see the file header comment for why both of these
-  # matter (cross-list settling, and closing the round-trip gap where an
-  # unrelated cleanup can tear down SortableJS's own `drop` listener).
+  # (mirrors a real cursor hovering); `drop` fires immediately afterwards and
+  # the browser's `dragend` fires on the SOURCE right after the drop — all
+  # IN THE SAME SCRIPT — see the file header comment for why this matters
+  # (cross-list settling, the round-trip gap where an unrelated cleanup can
+  # tear down SortableJS's own `drop` listener, and dragend cleanup
+  # listeners — e.g. the lifted drag preview is removed on dragend).
   # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
   # drag simulation; splitting it further would obscure the single
-  # dragenter -> dragover-burst -> drop sequence.
+  # dragenter -> dragover-burst -> drop -> dragend sequence.
   def dispatch_dragover_and_drop(target, dragover_repeats: 6)
-    page.execute_script(<<~JS, target)
-      const [target] = arguments;
+    source = @native_drag_source
+    page.execute_script(<<~JS, target, source)
+      const [target, source] = arguments;
+      const dragEvent = (type, x, y) => new DragEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+        dataTransfer: window.__nativeDragDataTransfer
+      });
       const tr = target.getBoundingClientRect();
       const cx = tr.x + tr.width / 2;
       const cy = tr.y + tr.height / 2;
-      target.dispatchEvent(new DragEvent('dragenter', {
-        bubbles: true, cancelable: true, clientX: cx, clientY: cy,
-        dataTransfer: window.__nativeDragDataTransfer
-      }));
+      target.dispatchEvent(dragEvent('dragenter', cx, cy));
       for (let i = 0; i < #{dragover_repeats}; i++) {
-        target.dispatchEvent(new DragEvent('dragover', {
-          bubbles: true, cancelable: true, clientX: cx, clientY: cy + i,
-          dataTransfer: window.__nativeDragDataTransfer
-        }));
+        target.dispatchEvent(dragEvent('dragover', cx, cy + i));
       }
-      target.dispatchEvent(new DragEvent('drop', {
-        bubbles: true, cancelable: true, clientX: cx, clientY: cy,
-        dataTransfer: window.__nativeDragDataTransfer
-      }));
+      target.dispatchEvent(dragEvent('drop', cx, cy));
+      if (source) source.dispatchEvent(dragEvent('dragend', cx, cy));
     JS
   end
   # rubocop:enable Metrics/MethodLength

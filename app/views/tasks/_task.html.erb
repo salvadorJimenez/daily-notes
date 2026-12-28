@@ -2,12 +2,39 @@
     their column"; boards-crud "Rename via Context Menu", "Contents-aware
     delete confirmation copy"; task-reorder "Tasks are drag-reorderable
     within their column", "Tasks are drag-movable across columns of the
-    same board"). The name links into `tasks#show` (WU3's Task Detail
-    modal, spec: task-detail "Task Detail modal opens pre-filled") —
+    same board"; boards-redesign B2/S5 cards are dragged from "Toda la
+    tarjeta"). The name links into `tasks#show` (WU3's Task Detail modal,
+    spec: task-detail "Task Detail modal opens pre-filled") —
     `data-turbo-frame` targets the always-present `task-detail-dialog` frame
     in the layout, so opening a card never navigates the whole page.
 
-    `inline-edit` toggles the card between its display row and the rename
+    B2: a plain click ANYWHERE on the card must open that same detail (a
+    drag never does — native HTML5 drag suppresses the click), so a
+    transparent overlay anchor (`.task-card__overlay-link`, first child of
+    the card) stretches over the whole card and carries the same
+    `turbo_frame` navigation. It is hidden from assistive tech and the tab
+    order (`aria-hidden` + `tabindex: -1`): the visible name link below
+    stays the keyboard/AT way in. The context menu and the inline rename
+    form paint above the overlay (board_view.css positions them) and are
+    excluded from dragging via the mount's
+    `data-sortable-filter-value=".context-menu, .inline-form"`
+    (columns/_column.html.erb), so they keep working.
+
+    `data-id` is the SAME DOM contract `columns/_column.html.erb`
+    established for `sortable_controller.js` — since B2 there is no grip
+    handle on cards (whole-card drag; the column partial keeps its
+    `.block-row__handle`). `data-move-url` (`move_task_path`) is
+    task-reorder's addition: `sortable_controller.js` reads it straight off
+    the dragged row when a drop crosses from one column's task list into
+    another, since a cross-column move targets a Task-specific endpoint
+    (`PATCH /tasks/:id/move`), not the per-mount `#reorder` URL.
+
+    `data-muted` is the Done-column muted styling (design-brief §5 Screen 3)
+    — purely presentational, keyed off the column's name; when the card is
+    later moved via drag-and-drop, `sortable_controller.js` re-applies the
+    SAME rule read from the destination column's `data-muted-column`
+    (columns/_column.html.erb), so the style is right without a reload. %>
+<%# inline-edit toggles the card between its display row and the rename
     form, reused from `folders/_inline_form` exactly like Folder/Note/Board/
     Column rename — this is the lighter-weight, name-only rename (task
     4.5/4.6), distinct from the full Task Detail modal Save above. The
@@ -15,25 +42,12 @@
     Column, and Task rows/cards MUST expose a context-menu icon on hover"),
     reusing the same generic `.context-menu` markup/CSS as Folder/Note/
     Board/Column — its "Eliminar" reuses the confirm_delete/destroy actions
-    already built in WU3 for the modal footer's "Eliminar tarea" link.
-
-    `data-id` + `.block-row__handle` (WU4 task-reorder-ui) are the SAME DOM
-    contract `blocks/_row.html.erb`/`columns/_column.html.erb` established
-    for `sortable_controller.js` — reused verbatim so the controller needs
-    zero per-surface branching. `data-move-url` (`move_task_path`) is
-    task-reorder's addition: `sortable_controller.js` reads it straight off
-    the dragged row when a drop crosses from one column's task list into
-    another, since a cross-column move targets a Task-specific endpoint
-    (`PATCH /tasks/:id/move`), not the per-mount `#reorder` URL. %>
-<%# Done-column muted styling (design-brief §5 Screen 3) — purely
-    presentational, matched by exact column name only (the 3 seeded starter
-    columns), no new data-model field/enum. %>
-<li id="<%= dom_id(task) %>" class="task-card<%= ' task-card--muted' if task.column.name == 'Done' %>" data-id="<%= task.id %>"
+    already built in WU3 for the modal footer's "Eliminar tarea" link. %>
+<li id="<%= dom_id(task) %>" class="task-card" data-id="<%= task.id %>" data-muted="<%= task.column.name == 'Done' %>"
     data-move-url="<%= move_task_path(task) %>" data-controller="inline-edit">
+  <%= link_to '', task_path(task), class: 'task-card__overlay-link', tabindex: -1,
+        aria: { hidden: true }, data: { turbo_frame: 'task-detail-dialog' } %>
   <div class="task-card__row" data-inline-edit-target="display">
-    <span class="block-row__handle" aria-hidden="true">
-      <%= icon('grip-vertical', class: 'block-row__handle-icon') %>
-    </span>
     <%= link_to task.name, task_path(task), class: 'task-card__name', data: { turbo_frame: 'task-detail-dialog' } %>
     <div class="task-card__actions">
       <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_task_path(task) %>

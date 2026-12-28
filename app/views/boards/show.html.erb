@@ -5,8 +5,8 @@
     needed here); the "+ Agregar columna" affordance always renders last
     (see boards/_add_column, columns_controller#create's `turbo_stream.append`).
 
-    `sortable_controller.js` (built WU2 block-reorder-ui, reused UNMODIFIED
-    here) mounts on the outer `data-controller="sortable"` wrapper;
+    `sortable_controller.js` (built WU2 block-reorder-ui, reused here)
+    mounts on the outer `data-controller="sortable"` wrapper;
     `board-<id>-columns-list` is its `list` target and MUST contain ONLY
     Column elements (each carrying `data-id` + a `.block-row__handle` drag
     handle — see columns/_column.html.erb) — the "+ Agregar columna"
@@ -14,7 +14,9 @@
     sibling, so it's never enumerated by `currentIds()`: an untagged child
     there would read `undefined` off its missing `data-id` and break the
     server's membership guard for the WHOLE row on every drag (same failure
-    class WU2 hit and fixed for block-create). `.board-view__columns-list`
+    class WU2 hit and fixed for block-create). Since boards-redesign B2 the
+    mount declares its handle explicitly (`data-sortable-handle-value`) —
+    columns keep their grip while task cards are dragged whole. `.board-view__columns-list`
     is `display: contents` (board_view.css) so this extra nesting level
     doesn't change the visual row layout — the columns still lay out as
     direct flex items of `.board-view__columns`, right where the affordance
@@ -22,7 +24,8 @@
 <% content_for :title, @board.name %>
 <div class="board-view">
   <h1 class="board-view__title"><%= @board.name %></h1>
-  <div data-controller="sortable" data-sortable-url-value="<%= reorder_board_columns_path(@board) %>">
+  <div data-controller="sortable" data-sortable-url-value="<%= reorder_board_columns_path(@board) %>"
+       data-sortable-handle-value=".block-row__handle">
     <div class="board-view__columns" id="board-<%= @board.id %>-columns">
       <div class="board-view__columns-list" id="board-<%= @board.id %>-columns-list" data-sortable-target="list">
         <%= render partial: 'columns/column', collection: @board.columns, as: :column %>

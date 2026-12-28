@@ -18,17 +18,25 @@
   `data-id` + `.block-row__handle` (WU3 column-reorder-ui) are the SAME DOM
   contract `blocks/_row.html.erb` established for `sortable_controller.js`
   in WU2 — reused verbatim (including the class name) so the controller
-  needs zero per-surface branching; this is the ONE shared partial both
-  `boards/show.html.erb`'s initial render and `columns_controller#create`'s
-  `turbo_stream.append` use, so a newly created column gets the same wiring
-  for free. %>
+  needs zero per-surface branching; since boards-redesign B2 the columns
+  mount declares its grip explicitly via
+  `data-sortable-handle-value=".block-row__handle"` (task cards dropped the
+  handle for whole-card drag, so the controller's `handle` is optional).
+  This is the ONE shared partial both `boards/show.html.erb`'s initial
+  render and `columns_controller#create`'s `turbo_stream.append` use, so a
+  newly created column gets the same wiring for free. %>
 <div id="<%= dom_id(column) %>" class="column" data-id="<%= column.id %>" data-controller="inline-edit">
   <div class="column__header" data-inline-edit-target="display">
     <span class="block-row__handle" aria-hidden="true">
       <%= icon('grip-vertical', class: 'block-row__handle-icon') %>
     </span>
     <span class="column__name"><%= column.name %></span>
-    <span class="column__count"><%= column.tasks.size %></span>
+    <%# The count badge's DOM id is read back by `sortable_controller.js`
+        (`data-count-badge` on the task list below) to keep the badge right
+        after a cross-column move without a reload (boards-redesign B2) —
+        the id MUST come before the class: a request spec matches
+        /column__count"><count></ in the rendered body. %>
+    <span id="column-<%= column.id %>-count" class="column__count"><%= column.tasks.size %></span>
     <div class="column__actions">
       <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_column_path(column) %>
     </div>
@@ -60,9 +68,25 @@
     the `<ul>`, never inside it, so it was never at risk of the untagged-
     child bug WU2/WU3 hit for their own affordances. %>
   <div class="column__tasks-wrapper" data-controller="sortable"
-       data-sortable-url-value="<%= reorder_column_tasks_path(column) %>" data-sortable-group-value="tasks">
+       data-sortable-url-value="<%= reorder_column_tasks_path(column) %>" data-sortable-group-value="tasks"
+       data-sortable-filter-value=".context-menu, .inline-form">
+    <%# Whole-card drag (boards-redesign B2): no `data-sortable-handle-value`
+        here — every card is a drag surface — and the filter keeps drags
+        from ever starting on the context menu or the inline rename form
+        (sortable_controller.js). The `<ul>` itself is the `list` target
+        AND carries `data-column-id`, which `sortable_controller.js` reads
+        off the DESTINATION list on a cross-column drop to know which
+        Column to send in the `#move` request — plain data, not a Stimulus
+        value, since it must be readable from a DIFFERENT column's
+        controller instance than the one handling the drag. It also carries
+        the two values `sortable_controller.js` syncs back after a
+        confirmed cross-column move: `data-count-badge` (this column's
+        count badge id) and `data-muted-column` — the SAME 'Done'-column
+        rule tasks/_task.html.erb renders into each card's initial
+        `data-muted` attribute. %>
     <ul class="column__tasks" id="column-<%= column.id %>-tasks" data-sortable-target="list"
-        data-column-id="<%= column.id %>">
+        data-column-id="<%= column.id %>" data-count-badge="column-<%= column.id %>-count"
+        data-muted-column="<%= column.name == 'Done' %>">
       <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
     </ul>
     <p class="sortable-error" hidden aria-live="polite">No se pudo mover la tarea. Inténtalo de nuevo.</p>
