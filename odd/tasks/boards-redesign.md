@@ -34,7 +34,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [x] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: d4ec8ca
 - [x] B12 (agent finding) column count stays stale after deleting a task or moving it from the edit dialog; hidden rename inputs reuse the `task_name` id — commit: 96657db
 - [x] B13 (S16) warm eye-comfort theme — commit: d2a8ae0
-- [ ] B14 (S17) settings modal with a title and description per setting — commit: pending
+- [x] B14 (S17) settings modal with a title and description per setting — commit: 77db774
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -70,3 +70,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L31 (agent): B9 and B13 done (worker). Columns 188-260px: 8 fit at 1920px, 4-5 at 1280px. Cálido with Suave/Medio/Fuerte replaces the sun/moon button in the settings menu with three options; palette chosen by the agent. Full suite 1331 examples / 0 failures, rubocop 189 clean, brakeman none. Signed-out floating button does not cycle back to Cálido; public/ error pages are not themed.
 - L32 (user, verbatim, with a screenshot of the settings popover): "ok ayudame a que esto este en un modal de configuracion, has un diseño desente con texto y descripcion de cada setting [Image #1] ahora mismo cumple pero visualmeente puede mejorar." Agent: two proposals in design/settings-modal/ first; goes into this branch before the merge, which stays unapproved.
 - L33 (owner choice): settings modal "A · Con secciones" (design/settings-modal/01-secciones.html).
+- L34 (agent): B14 done (worker). Full suite 1344 examples / 0 failures, rubocop 189 clean. The sidebar button's name is now Configuración. CI has not run on this branch (GitHub runs it on push to main and on pull requests).
