@@ -8,8 +8,12 @@
   site (task 5.10 refactor check). When nested inside a row with
   `data-controller="inline-edit"`, this partial's `<input>` is the `input`
   target `inline-edit#activate` focuses/selects.
+
+  The input has no `id`: one page renders many of these rows with the same
+  field name, and the default id (`task_name`, `column_name`, ...) would be
+  repeated and capture the task dialog's `<label for>`.
 %>
 <%= form_with url: url, method: method, class: "inline-form" do %>
-  <%= text_field_tag field_name, value, placeholder: placeholder, class: "inline-form__input",
+  <%= text_field_tag field_name, value, id: nil, placeholder: placeholder, class: "inline-form__input",
         autocomplete: "off", data: { "inline-edit-target": "input" } %>
 <% end %>

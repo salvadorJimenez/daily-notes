@@ -54,7 +54,7 @@ class TasksController < ApplicationController
     def task_created_streams
       streams = [
         turbo_stream.append("column-#{@task.column_id}-tasks", partial: 'tasks/task', locals: { task: @task }),
-        turbo_stream.update("column-#{@task.column_id}-count", @task.column.tasks.count.to_s)
+        column_count_stream(@task.column)
       ]
       streams << turbo_stream.update('task-detail-dialog', '') if task_params.key?(:column_id)
       streams
@@ -71,8 +71,45 @@ class TasksController < ApplicationController
     end
   end
 
+  # What keeps the board right after a task changes: its card and the column
+  # header counts.
+  module CardStreams
+    private
+
+    # `turbo_stream.replace` swaps a DOM node IN PLACE — it never relocates a
+    # node between different parent containers. That is correct for a plain
+    # name/description edit (the card must stay exactly where it was in its
+    # column's list), but WRONG for a Column move: the card would keep
+    # rendering inside its old column's `<ul>` until a full reload. When the
+    # column actually changed (`saved_change_to_column_id?`, set by the save
+    # just above), remove the card from wherever it is and append it to the
+    # END of its new column's list instead — matching `Positionable`'s
+    # append-only DB semantics. Both columns' counts change with the move.
+    def task_render_streams
+      unless @task.saved_change_to_column_id?
+        return [turbo_stream.replace(@task, partial: 'tasks/task', locals: { task: @task })]
+      end
+
+      source_column = @task.board.columns.find(@task.column_id_before_last_save)
+
+      [
+        turbo_stream.remove(@task),
+        turbo_stream.append("column-#{@task.column_id}-tasks", partial: 'tasks/task', locals: { task: @task }),
+        column_count_stream(source_column),
+        column_count_stream(@task.column)
+      ]
+    end
+
+    # The column header's card count (columns/_column.html.erb), recounted in
+    # the database after the write.
+    def column_count_stream(column)
+      turbo_stream.update("column-#{column.id}-count", column.tasks.count.to_s)
+    end
+  end
+
   # After WriteFailureHandling, so `handle_write_failure` can `super` into it.
   include Creation
+  include CardStreams
 
   before_action :set_column, only: %i[new create reorder]
   before_action :set_task, only: %i[show update destroy confirm_delete move]
@@ -134,6 +171,7 @@ class TasksController < ApplicationController
 
     render turbo_stream: [
       turbo_stream.remove(@task),
+      column_count_stream(@task.column),
       turbo_stream.update('delete-dialog', ''),
       turbo_stream.update('task-detail-dialog', '')
     ]
@@ -211,26 +249,6 @@ class TasksController < ApplicationController
   end
 
   private
-
-  # `turbo_stream.replace` swaps a DOM node IN PLACE — it never relocates a
-  # node between different parent containers. That is correct for a plain
-  # name/description edit (the card must stay exactly where it was in its
-  # column's list), but WRONG for a Column move: the card would keep
-  # rendering inside its old column's `<ul>` until a full reload. When the
-  # column actually changed (`saved_change_to_column_id?`, set by the save
-  # just above), remove the card from wherever it is and append it to the
-  # END of its new column's list instead — matching `Positionable`'s
-  # append-only DB semantics.
-  def task_render_streams
-    unless @task.saved_change_to_column_id?
-      return [turbo_stream.replace(@task, partial: 'tasks/task', locals: { task: @task })]
-    end
-
-    [
-      turbo_stream.remove(@task),
-      turbo_stream.append("column-#{@task.column_id}-tasks", partial: 'tasks/task', locals: { task: @task })
-    ]
-  end
 
   # spec: boards-crud "Renaming a task via context menu" — the card's
   # inline-input rename form (`app/views/tasks/_task.html.erb`) posts

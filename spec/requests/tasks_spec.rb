@@ -13,6 +13,10 @@ RSpec.describe 'Tasks', type: :request do
 
   before { post user_session_path, params: { user: { email: user.email, password: password } } }
 
+  def count_stream(column, count)
+    %(action="update" target="column-#{column.id}-count"><template>#{count}</template>)
+  end
+
   describe 'POST /columns/:id/tasks' do
     it 'creates a name-only task with a blank description, appended at the end' do
       create(:task, column: column, name: 'Existing 1')
@@ -351,6 +355,25 @@ RSpec.describe 'Tasks', type: :request do
       expect(response.body).to match(/<turbo-stream action="append" target="column-#{in_progress.id}-tasks">/)
       expect(response.body).to include(task.name)
     end
+
+    it 'moving to a different column updates the count of both columns' do
+      create(:task, column: column)
+
+      patch task_path(task),
+            params: { task: { name: task.name, description: task.description, column_id: in_progress.id } }
+
+      expect(response.body).to include(count_stream(column, 1))
+      expect(response.body).to include(count_stream(in_progress, 1))
+    end
+
+    it 'leaves the counts alone when the column does not change (Save or card rename)' do
+      patch task_path(task), params: { task: { name: 'Uno', description: task.description, column_id: column.id } }
+      expect(response.body).not_to include("column-#{column.id}-count")
+
+      patch task_path(task), params: { task: { name: 'Dos' } }
+      expect(response.body).not_to include("column-#{column.id}-count")
+      expect(response.body).not_to include('target="task-detail-dialog"')
+    end
   end
 
   # WU3 task-detail (spec: task-detail move mechanism, design.md decision #4
@@ -425,6 +448,14 @@ RSpec.describe 'Tasks', type: :request do
         expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
         expect(response.body).to include('target="delete-dialog"')
         expect(response.body).to include('target="task-detail-dialog"')
+      end
+
+      it "updates the column's count" do
+        create(:task, column: column)
+
+        delete task_path(task)
+
+        expect(response.body).to include(count_stream(column, 1))
       end
     end
 

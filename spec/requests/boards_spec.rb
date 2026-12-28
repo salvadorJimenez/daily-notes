@@ -145,6 +145,24 @@ RSpec.describe 'Boards', type: :request do
     end
   end
 
+  # boards-redesign B12: every rename row (folder, note, board, column, card) is
+  # rendered hidden on the board page, and the task dialog is loaded into it.
+  describe 'GET /boards/:id ids (B12)' do
+    it 'repeats no id across the page and the task dialog loaded into it' do
+      board = create(:board, user: user, name: 'Sprint 12')
+      create(:board, user: user, name: 'Otro')
+      create_list(:folder, 2, user: user).each { |folder| create(:note, folder: folder) }
+      tasks = create_list(:task, 2, column: board.columns.first)
+
+      get board_path(board)
+      ids = response.parsed_body.css('[id]').pluck('id')
+      get task_path(tasks.first)
+      ids += response.parsed_body.css('dialog [id]').pluck('id')
+
+      expect(ids.tally.select { |_, count| count > 1 }.keys).to eq([])
+    end
+  end
+
   describe "GET /boards/:id for another user's board (spec: notes-data-model-style \"User-scoped data access\")" do
     let!(:other_board) { create(:board, name: 'Ajeno') }
 
