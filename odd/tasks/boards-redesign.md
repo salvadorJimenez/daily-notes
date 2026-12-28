@@ -29,7 +29,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [ ] B9 (S9) narrower columns so at least 8 are visible; agree the target screen width first — commit: pending
 - [x] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: 4878173
 - [x] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: d4ec8ca
-- [ ] B12 (agent finding) column count stays stale after deleting a task or moving it from the edit dialog; hidden rename inputs reuse the `task_name` id — commit: pending
+- [x] B12 (agent finding) column count stays stale after deleting a task or moving it from the edit dialog; hidden rename inputs reuse the `task_name` id — commit: 96657db
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -54,3 +54,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L20 (user, verbatim): "Lo mismo cuando este visualizando la tarea con su descripcion y demas". Forwarded to the B10 worker. Agent default: unsaved edits survive an outside-click close as a draft; nothing is auto-saved.
 - L21 (agent): B10 done with S13 and S14 (worker): inline composers, add-column slot at the end of the row, creation dialog (new route GET /columns/:column_id/tasks/new, scoped), close on focus loss / backdrop with in-memory drafts. Full suite 1039 examples / 0 failures, rubocop 163 clean, brakeman none. Not tested on real Safari or iOS. A composer with an error or a request in flight stays open on focus loss. Found two older defects (B12).
 - L22 (agent): B7 done (worker): Tarjetas | Lista switcher, users.board_view (default cards, migration 20261228140000, dev DB migrated by the parent). Full suite 1064 examples / 0 failures, rubocop 165 clean, brakeman none. List rows hide the description, as in mockup C. A failed preference save is silent, like the note settings. Not tried on Safari or touch.
+- L23 (agent): B12 done (worker): counts updated on delete and dialog move; rename inputs no longer repeat ids. Full suite 1074 examples / 0 failures, rubocop 166 clean, brakeman none.
