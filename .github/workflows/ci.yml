@@ -9,9 +9,10 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels its outdated run; main runs always finish.
+# A new push to a pull request cancels its outdated run. Every push to main gets
+# its own group, so none of its runs is cancelled, not even a queued one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

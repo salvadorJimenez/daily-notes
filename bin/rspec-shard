@@ -8,6 +8,7 @@ module RspecShard
   ROOT = File.expand_path('..', __dir__)
   # A browser example costs far more than a model or request one.
   SYSTEM_COST = 10
+  USAGE = 'usage: bin/rspec-shard INDEX TOTAL'
 
   def self.files
     Dir.glob('spec/**/*_spec.rb', base: ROOT).sort
@@ -34,9 +35,13 @@ module RspecShard
 
   def self.shard(args)
     index, total = args.map { |arg| Integer(arg, 10) }
-    raise ArgumentError, 'usage: bin/rspec-shard INDEX TOTAL' unless total && (1..total).cover?(index)
+    raise ArgumentError, USAGE unless args.size == 2 && (1..total).cover?(index)
 
-    split(files, total)[index - 1]
+    selected = split(files, total)[index - 1]
+    # bin/rspec without files would run the whole suite, or nothing and pass.
+    raise ArgumentError, "shard #{index}/#{total} has no spec files" if selected.empty?
+
+    selected
   end
 end
 
