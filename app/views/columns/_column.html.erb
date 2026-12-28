@@ -24,8 +24,18 @@
   handle for whole-card drag, so the controller's `handle` is optional).
   This is the ONE shared partial both `boards/show.html.erb`'s initial
   render and `columns_controller#create`'s `turbo_stream.append` use, so a
-  newly created column gets the same wiring for free. %>
-<div id="<%= dom_id(column) %>" class="column" data-id="<%= column.id %>" data-controller="inline-edit">
+  newly created column gets the same wiring for free.
+
+  boards-redesign B3: `data-column-rule` keys the header's 3px bottom rule
+  off the column NAME — the SAME name-keying pattern as the Done-card
+  muting (`data-muted`/`data-muted-column`): "In Progress" → accent,
+  "Done" → success, anything else → muted (mockup
+  02-tarjetas-ricas.html `[data-col="In Progress"] h2` / `[data-col=Done]
+  h2`). Purely presentational, rendered server-side; a column renamed via
+  the inline form gets a fresh render of this partial
+  (ColumnsController#update), so its rule follows the new name. %>
+<div id="<%= dom_id(column) %>" class="column" data-id="<%= column.id %>" data-controller="inline-edit"
+     data-column-rule="<%= column.name == 'In Progress' ? 'accent' : column.name == 'Done' ? 'success' : 'muted' %>">
   <div class="column__header" data-inline-edit-target="display">
     <span class="block-row__handle" aria-hidden="true">
       <%= icon('grip-vertical', class: 'block-row__handle-icon') %>

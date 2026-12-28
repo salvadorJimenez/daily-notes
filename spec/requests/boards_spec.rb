@@ -107,6 +107,18 @@ RSpec.describe 'Boards', type: :request do
       expect(response.body).to match(/To Do[\s\S]*?column__count">3</)
     end
 
+    # boards-redesign B3 (mockup B ".top"): the "+ Agregar columna"
+    # affordance moves INTO the board header next to the title. Its stable id
+    # is ColumnsController#create's `turbo_stream.replace` target — it must
+    # survive the move (columns_spec.rb pins the create response's other
+    # target, `board-<id>-columns-list`).
+    it 'renders the "+ Agregar columna" affordance in the board header, keeping its turbo target id' do
+      get board_path(board)
+
+      expect(response.body).to include('board-view__header')
+      expect(response.body).to include('id="add-column-affordance"')
+    end
+
     it 'renders task cards in position order within their column' do
       to_do = board.columns.find_by(name: 'To Do')
       card_a = create(:task, column: to_do, name: 'Card A')
@@ -117,11 +129,14 @@ RSpec.describe 'Boards', type: :request do
       expect(response.body.index(card_a.name)).to be < response.body.index(card_b.name)
     end
 
-    it 'renders the "+ Agregar columna" affordance at the end of the row' do
+    it 'renders the "+ Agregar columna" affordance in the board header, ahead of the columns row (B3)' do
       get board_path(board)
 
       expect(response.body).to include('Agregar columna')
-      expect(response.body.index('Agregar columna')).to be > response.body.index('Done')
+      # Mockup B ".top": the header (title + affordance) renders BEFORE the
+      # columns row — the old end-of-row position is gone.
+      expect(response.body.index('Agregar columna')).to be > response.body.index('board-view__header')
+      expect(response.body.index('Agregar columna')).to be < response.body.index('Done')
     end
 
     it 'does not N+1 query columns/tasks across the nested render (Bullet raises on regression)' do

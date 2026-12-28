@@ -43,6 +43,10 @@ RSpec.describe 'Columns', type: :request do
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
       expect(response.body).to include('action="append"')
       expect(response.body).to include(%(target="board-#{board.id}-columns-list"))
+      # boards-redesign B3 moved the affordance into the board header — the
+      # replace-of-a-fresh-blank-copy half of the response must keep its id
+      # so the header affordance resets for the next use.
+      expect(response.body).to include(%(target="add-column-affordance"))
       expect(response.body).to include('Review')
     end
   end
