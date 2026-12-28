@@ -58,3 +58,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L23 (agent): B12 done (worker): counts updated on delete and dialog move; rename inputs no longer repeat ids. Full suite 1074 examples / 0 failures, rubocop 166 clean, brakeman none.
 - L24 (owner choice on labels): "Propias por tablero". Each label has a name and a color; labels belong to one board.
 - L25 (agent): B4 done (worker): tasks.due_on (migration 20261229150000, dev DB migrated by the parent), local day from a time_zone cookie. Full suite 1120 examples / 0 failures, rubocop 170 clean, brakeman none. A page open past midnight keeps old labels until the next render.
+- L26 (user, verbatim): "Una ves que acabes las tareas restantes y yo te apruebe los cambios ahora si mergea a main". Merge authorized only after the remaining tasks (B5, B6, B9, warm theme) AND the owner's approval of the changes; push not mentioned.
