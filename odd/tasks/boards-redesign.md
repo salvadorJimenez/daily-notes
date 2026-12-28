@@ -16,13 +16,14 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S12: "y estaria bien el que pudiera tambien reordenarla verticalmente en la misma columna."
 - S13: "En el pequeño formulatio de agregar tarjeta o columnda, cerrarlo cuando pierda el foco" (card and column composers; buttons stay on one row).
 - S14: "Lo mismo cuando este visualizando la tarea con su descripcion y demas" (the task dialog closes on an outside click).
+- S15: color labels are created by the owner with name and color, and each board has its own ("Propias por tablero").
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
 - [x] B2 (S1, S5) drag and drop: whole-card drag, animation, drop placeholder, usable empty columns, touch — commit: 6ffe440
 - [x] B3 (S1, S7) cards view redesigned as mockup B — commit: ccce68f
 - [x] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: 50727fe
-- [ ] B4 (S2) due date — commit: pending
+- [x] B4 (S2) due date — commit: f2229a7
 - [ ] B5 (S3) color labels — commit: pending
 - [ ] B6 (S4) checklist with progress — commit: pending
 - [x] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: 48ba14a
@@ -55,3 +56,5 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L21 (agent): B10 done with S13 and S14 (worker): inline composers, add-column slot at the end of the row, creation dialog (new route GET /columns/:column_id/tasks/new, scoped), close on focus loss / backdrop with in-memory drafts. Full suite 1039 examples / 0 failures, rubocop 163 clean, brakeman none. Not tested on real Safari or iOS. A composer with an error or a request in flight stays open on focus loss. Found two older defects (B12).
 - L22 (agent): B7 done (worker): Tarjetas | Lista switcher, users.board_view (default cards, migration 20261228140000, dev DB migrated by the parent). Full suite 1064 examples / 0 failures, rubocop 165 clean, brakeman none. List rows hide the description, as in mockup C. A failed preference save is silent, like the note settings. Not tried on Safari or touch.
 - L23 (agent): B12 done (worker): counts updated on delete and dialog move; rename inputs no longer repeat ids. Full suite 1074 examples / 0 failures, rubocop 166 clean, brakeman none.
+- L24 (owner choice on labels): "Propias por tablero". Each label has a name and a color; labels belong to one board.
+- L25 (agent): B4 done (worker): tasks.due_on (migration 20261229150000, dev DB migrated by the parent), local day from a time_zone cookie. Full suite 1120 examples / 0 failures, rubocop 170 clean, brakeman none. A page open past midnight keeps old labels until the next render.
