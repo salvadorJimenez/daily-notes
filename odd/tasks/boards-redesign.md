@@ -9,6 +9,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S5: cards are dragged from "Toda la tarjeta" (a plain click still opens the detail).
 - S6: "Maquetas primero": show 2 or 3 visual proposals and the owner picks one before production code.
 - S7: two board views, rich cards (mockup B) and grouped list (mockup C), with a switcher between them; the choice is remembered per user. Due date, labels, checklist and drag and drop work in both.
+- S8: "las columnas deberian poder reordenarse tambien, ahora mismo pareciera que si me deja hacer drag and drop pero no se puede mover de lugar una columna nueva."
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
@@ -18,6 +19,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [ ] B4 (S2) due date — commit: pending
 - [ ] B5 (S3) color labels — commit: pending
 - [ ] B6 (S4) checklist with progress — commit: pending
+- [ ] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: pending
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -28,3 +30,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L6 (user, verbatim, choosing the mockup): "Me gusta la opcion B y C, pudiera ser que coexistieran las 2? haciendo que pueda cambiar entre una vista u otra?" Agent: yes; S7, B3 rewritten, B7 added (runs after B3); the per-user storage is the agent's default, told to the owner.
 - L7 (agent): B2 done (route: worker, the context backstop fired). Stays on native HTML5 drag (avoids the nested-Sortable bug). Whole-card drag, drop placeholder, tilted preview, animation (off with reduced motion), empty-column drop area, touch delay, counts and Done style updated after a move. Worker full suite 952 examples / 0 failures, rubocop 160 clean; parent checked in the browser that a click on the card body opens the detail. Not exercised end to end: real touch and edge auto-scroll (configuration only); Firefox may not tilt the preview.
 - L8 (agent): slice 1 (mockups, plan, drag and drop) ends at 1aee6ed plus this note; past the ~400 line target, delivery shape to be chosen when publishing. Native assess of B2 (base 9464045): medium, reviewDue false (under_budget).
+- L9 (user, verbatim): "Nota para despues, las columnas deberian poder reordenarse tambien, ahora mismo pareciera que si me deja hacer drag and drop pero no se puede mover de lugar una columna nueva." Also: cards drag is approved by the owner ("ahora si se arrastra facilmente y se ve una animacion muy buena").
