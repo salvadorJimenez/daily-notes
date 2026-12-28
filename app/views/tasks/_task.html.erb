@@ -64,8 +64,23 @@
       <% end %>
     </ul>
   <% end %>
-  <% if task.due_on %>
-    <%= due_date_tag(task.due_on) %>
+  <%# Checklist progress and due date (mockup 02): the bar, then "n/m" beside
+      the date. In the list view they are columns of the row. %>
+  <% done, total = task.checklist_progress %>
+  <% if total || task.due_on %>
+    <div class="task-card__meta">
+      <% if total %>
+        <span class="task-card__progress" aria-hidden="true">
+          <span class="task-card__progress-fill" style="width: <%= (done * 100.0 / total).round %>%"></span>
+        </span>
+        <span class="task-card__checklist<%= ' task-card__checklist--complete' if done == total %>">
+          <span class="task-card__sr">Checklist: </span><span class="task-card__checklist-count"><%= done %>/<%= total %></span>
+        </span>
+      <% end %>
+      <% if task.due_on %>
+        <%= due_date_tag(task.due_on) %>
+      <% end %>
+    </div>
   <% end %>
   <div class="task-card__inline-form" data-inline-edit-target="form" hidden>
     <%= render 'folders/inline_form', url: task_path(task), method: :patch, value: task.name,

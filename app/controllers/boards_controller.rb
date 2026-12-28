@@ -30,7 +30,7 @@ class BoardsController < ApplicationController
   # requesting another user's board raises `ActiveRecord::RecordNotFound`
   # (404, see ApplicationController#render_not_found).
   def show
-    boards = current_user.boards.includes(columns: { tasks: { task_labels: :label } })
+    boards = current_user.boards.includes(columns: { tasks: [{ task_labels: :label }, :checklist_items] })
     @board = boards.find(params.expect(:id))
   end
 

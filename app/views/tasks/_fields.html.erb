@@ -1,5 +1,5 @@
 <%#
-  Name, description, column, due date and label fields shared by the Task Detail
+  Name, description, column, due date, label and checklist fields shared by the Task Detail
   dialog (tasks/show) and the creation dialog (tasks/new). `board` is the
   task's own board; its columns (spec: task-detail "Column field lists the board's own
   columns"), already ordered by `position`. `id_prefix` keeps label/field
@@ -38,3 +38,5 @@
 </div>
 
 <%= render 'tasks/labels', task: f.object, board: board, id_prefix: id_prefix, manage: manage %>
+
+<%= render 'tasks/checklist', task: f.object, id_prefix: id_prefix %>

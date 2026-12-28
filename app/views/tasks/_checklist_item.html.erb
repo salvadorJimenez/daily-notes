@@ -1,0 +1,20 @@
+<%# One checklist row of a task dialog (tasks/_checklist). A removed stored item
+    stays, hidden, so that the save deletes it. %>
+<% field = "task[checklist_items_attributes][#{key}]" %>
+<li class="checklist__item" data-checklist-target="item" data-item-id="<%= item.id %>"
+    <%= 'hidden' if item.marked_for_destruction? %>>
+  <% if item.id %>
+    <input type="hidden" name="<%= field %>[id]" value="<%= item.id %>">
+  <% end %>
+  <input type="hidden" name="<%= field %>[_destroy]" value="<%= item.marked_for_destruction? ? 1 : 0 %>"
+         data-checklist-destroy>
+  <input type="hidden" name="<%= field %>[done]" value="0">
+  <input type="checkbox" class="checklist__check" name="<%= field %>[done]" value="1" autocomplete="off"
+         <%= 'checked' if item.done? %> aria-label="<%= item.text %>"
+         data-action="change->checklist#refresh keydown.enter->checklist#ignore">
+  <input type="text" class="checklist__text" name="<%= field %>[text]" value="<%= item.text %>"
+         maxlength="<%= ChecklistItem::TEXT_MAX_LENGTH %>" autocomplete="off" aria-label="Texto del elemento"
+         data-action="input->checklist#refresh keydown.enter->checklist#leave">
+  <button type="button" class="checklist__remove" data-action="checklist#remove"
+          aria-label="Quitar «<%= item.text %>»" title="Quitar">&times;</button>
+</li>

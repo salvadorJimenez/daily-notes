@@ -59,8 +59,9 @@ class ColumnsController < ApplicationController
   # inline-input pattern as Folder/Note/Board rename, not frame-scoped.
   def update
     @column.update!(column_params)
-    # The column is rendered again with its cards and their labels.
-    ActiveRecord::Associations::Preloader.new(records: [@column], associations: { tasks: { task_labels: :label } }).call
+    # The column is rendered again with its cards, their labels and checklists.
+    cards = { tasks: [{ task_labels: :label }, :checklist_items] }
+    ActiveRecord::Associations::Preloader.new(records: [@column], associations: cards).call
 
     render turbo_stream: turbo_stream.replace(@column, partial: 'columns/column', locals: { column: @column })
   end

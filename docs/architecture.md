@@ -24,7 +24,7 @@ frontend and no JS build step.
 flowchart TB
   subgraph Browser
     TD[Turbo Drive / Frames / Streams]
-    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · date_field · labels · theme · password_visibility]
+    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · date_field · labels · checklist · theme · password_visibility]
   end
 
   subgraph Rails["Rails application"]
@@ -42,7 +42,7 @@ flowchart TB
     end
     subgraph Domain["Models and POROs"]
       M1[User · Folder · Note · Block legacy]
-      M2[Board · Column · Task · Label · TaskLabel]
+      M2[Board · Column · Task · Label · TaskLabel · ChecklistItem]
       PO[Positionable concern]
       BCt[Notes::Document<br/>Tiptap JSON document validator]
       TP[Theming::Preference]
@@ -85,6 +85,8 @@ erDiagram
   BOARDS ||--o{ LABELS : "own color labels"
   TASKS ||--o{ TASK_LABELS : carries
   LABELS ||--o{ TASK_LABELS : "on cards"
+  USERS ||--o{ CHECKLIST_ITEMS : owns
+  TASKS ||--o{ CHECKLIST_ITEMS : "checklist, creation order"
 
   BLOCKS {
     string block_type "legacy: paragraph heading checklist bulleted_list table"
@@ -120,6 +122,10 @@ erDiagram
   TASK_LABELS {
     bigint task_id "unique with label_id"
     bigint label_id
+  }
+  CHECKLIST_ITEMS {
+    string text "at most 200 characters, 50 per task"
+    boolean done
   }
 ```
 
@@ -225,6 +231,24 @@ plain text. Deleting uses the delete confirmation, which says how many cards
 carry the label, and never deletes a card. Deleting a task or column removes
 its assignments; deleting a board removes its labels too.
 
+### Checklists
+
+A task has up to 50 checklist items (`checklist_items`), each one line of at
+most 200 characters, listed in creation order. Both task dialogs edit them as
+rows of the task form (`checklist_controller.js` adds, removes and counts
+them; nothing is sent until the dialog is saved), so Cancelar drops the changes.
+The rows travel as `task[checklist_items_attributes]`, Rails nested attributes
+scoped to the task: another task's item id is a 404 with nothing written, a
+removed row is sent with `_destroy`, a blank one is ignored (an emptied item is
+removed), and a request without the key leaves the items alone. The unsaved
+draft keeps the list as one hidden value, which the checklist controller shows
+again on `task-draft:restored`.
+
+Cards show "n/m" with a progress bar and list rows "n/m", highlighted when
+complete; a task without items shows neither. Pages that render many cards
+preload `checklist_items`. Deleting a task, column or board removes the items;
+moving a task keeps them.
+
 ### Sidebar rendering and navigation
 
 `SidebarNavigable` preloads the user's folders (with notes) and boards once per
@@ -252,7 +276,7 @@ contents-aware (`DeleteConfirmable`). Failures go through
 | Auth | `app/models/user.rb`, `app/controllers/users/registrations_controller.rb`, `app/views/devise/**`, `config/initializers/devise.rb`, `config/initializers/warden_logging.rb` |
 | Registration guard | `config.x.registration_open` (`config/application.rb`, opened in `development.rb`) |
 | Notes domain | `app/models/{folder,note}.rb`, `app/models/notes/**` (the Tiptap document validator), `app/models/block.rb` + `app/models/blocks/**` (legacy, kept for the discard step), `app/controllers/{folders,notes}_controller.rb`, `app/views/{folders,notes}/**` |
-| Boards domain | `app/models/{board,column,task,label,task_label}.rb`, `app/controllers/{boards,columns,tasks,labels}_controller.rb`, `app/views/{boards,columns,tasks,labels}/**` |
+| Boards domain | `app/models/{board,column,task,label,task_label,checklist_item}.rb`, `app/controllers/{boards,columns,tasks,labels}_controller.rb`, `app/views/{boards,columns,tasks,labels}/**` |
 | Ordering | `app/models/concerns/positionable.rb`, `app/controllers/concerns/position_retryable.rb`, `app/javascript/controllers/sortable_controller.js` |
 | Shared UI | `app/views/layouts/application.html.erb`, `app/views/shared/{_sidebar,_context_menu}`, `app/views/delete_confirmations/_dialog`, `app/views/icons/*` (inline SVG via `icon()` helper) |
 | Theming | `app/models/theming/preference.rb`, `app/controllers/concerns/themeable.rb`, `app/assets/stylesheets/theme.css`, `theme_controller.js` |

@@ -80,9 +80,8 @@ class LabelsController < ApplicationController
 
   # The cards that show the label, rendered again.
   def card_streams(task_ids)
-    current_user.tasks.where(id: task_ids).includes(:column, task_labels: :label).map do |task|
-      turbo_stream.replace(task, partial: 'tasks/task', locals: { task: task })
-    end
+    cards = current_user.tasks.where(id: task_ids).includes(:column, :checklist_items, task_labels: :label)
+    cards.map { |task| turbo_stream.replace(task, partial: 'tasks/task', locals: { task: task }) }
   end
 
   def confirmation_locals

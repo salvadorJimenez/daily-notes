@@ -26,16 +26,20 @@ class TasksController < ApplicationController
   include PositionRetryable
   include DeleteConfirmable
 
+  # What the task dialogs send. The checklist comes as an indexed hash of rows.
+  DIALOG_PARAMS = [:name, :description, :column_id, :due_on,
+                   { label_ids: [], checklist_items_attributes: [%i[id text done _destroy]] }].freeze
+
   # Everything only `new`/`create` need (boards-redesign B10, S10): the
   # permitted params, the target column, the response streams and the
   # composer's failure response.
   module Creation
     private
 
-    # The composer sends `:name` only; the creation dialog adds `:description`,
-    # `:column_id`, `:due_on` and `:label_ids`.
+    # The composer sends `:name` only; the creation dialog sends the rest of
+    # `DIALOG_PARAMS`.
     def task_params
-      permitted = params.expect(task: [:name, :description, :column_id, :due_on, { label_ids: [] }])
+      permitted = params.expect(task: DIALOG_PARAMS)
       permitted[:name] = single_line(permitted[:name]) if permitted.key?(:name)
       permitted
     end
@@ -320,11 +324,10 @@ class TasksController < ApplicationController
     @task = current_user.tasks.find(params.expect(:id))
   end
 
-  # Full Task Detail modal Save — `:name`, `:description`, `:due_on`,
-  # `:label_ids` and `:column_id` (the non-drag move mechanism, spec:
-  # task-detail).
+  # Full Task Detail modal Save — `DIALOG_PARAMS`, `:column_id` being the
+  # non-drag move mechanism (spec: task-detail).
   def task_update_params
-    params.expect(task: [:name, :description, :column_id, :due_on, { label_ids: [] }])
+    params.expect(task: DIALOG_PARAMS)
   end
 
   # `@column` (set for `create`) is checked first: a `create` failure can

@@ -19,7 +19,13 @@ export default class extends Controller {
   // look like the defaults but are not stored.
   static values = { key: String, creation: Boolean, unsaved: Boolean }
 
+  // After the controllers inside the dialog have connected: a restored field
+  // may need one of them to show it (`task-draft:restored`).
   connect() {
+    queueMicrotask(() => this.restoreDraft())
+  }
+
+  restoreDraft() {
     const draft = drafts.get(this.keyValue)
     if (!draft) return
 
@@ -94,6 +100,7 @@ export default class extends Controller {
 
     if (field.type === "checkbox") field.checked = value
     else field.value = value
+    this.dispatch("restored", { target: field })
     return true
   }
 }

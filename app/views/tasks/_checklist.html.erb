@@ -1,0 +1,46 @@
+<%#
+  "Checklist" in the task dialogs (boards-redesign B6, S4; mockups 02 and 03).
+  The rows are part of the task form, so Guardar saves them and Cancelar drops
+  them; checklist_controller.js adds, removes and counts them. The "new item"
+  field is itself the next row, so a text left in it is saved too.
+%>
+<% items = task.checklist_items.to_a %>
+<% kept = items.reject(&:marked_for_destruction?) %>
+<% done = kept.count(&:done?) %>
+<div class="task-detail-form__field checklist" role="group" aria-labelledby="<%= id_prefix %>_checklist_title"
+     data-controller="checklist" data-checklist-max-value="<%= Task::CHECKLIST_MAX_ITEMS %>">
+  <div class="checklist__header">
+    <span class="task-detail-form__label" id="<%= id_prefix %>_checklist_title">Checklist</span>
+    <span class="checklist__count" role="status" data-checklist-target="count"
+          <%= 'hidden' if kept.empty? %>><%= "#{done}/#{kept.size}" if kept.any? %></span>
+  </div>
+  <div class="checklist__bar" aria-hidden="true" data-checklist-target="bar" <%= 'hidden' if kept.empty? %>>
+    <span class="checklist__fill" data-checklist-target="fill"
+          style="width: <%= kept.any? ? (done * 100.0 / kept.size).round : 0 %>%"></span>
+  </div>
+
+  <ul class="checklist__items" data-checklist-target="list">
+    <% items.each_with_index do |item, index| %>
+      <% next if item.new_record? && item.marked_for_destruction? %>
+      <%= render 'tasks/checklist_item', item: item, key: index %>
+    <% end %>
+  </ul>
+
+  <div class="checklist__add">
+    <%# The highest key: the server appends it after the rows. %>
+    <input type="text" class="checklist__new" name="task[checklist_items_attributes][99999999999999][text]"
+           maxlength="<%= ChecklistItem::TEXT_MAX_LENGTH %>" autocomplete="off" placeholder="Agregar elemento"
+           aria-label="Nuevo elemento del checklist" enterkeyhint="enter"
+           data-checklist-target="field" data-task-draft-target="field" data-action="keydown.enter->checklist#add">
+    <button type="button" class="checklist__button" data-checklist-target="addButton"
+            data-action="checklist#add">Agregar</button>
+  </div>
+  <p class="checklist__limit" data-checklist-target="limit" hidden>Máximo <%= Task::CHECKLIST_MAX_ITEMS %> elementos.</p>
+
+  <template data-checklist-target="template">
+    <%= render 'tasks/checklist_item', item: ChecklistItem.new, key: '__KEY__' %>
+  </template>
+  <%# The rows as one value, for the unsaved draft; never submitted. %>
+  <input type="text" name="checklist" form="none" hidden data-checklist-target="state"
+         data-task-draft-target="field" data-action="task-draft:restored->checklist#restore">
+</div>
