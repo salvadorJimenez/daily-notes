@@ -23,6 +23,20 @@
       "tradeoff": "Densest and great on narrow screens; stops looking like a kanban",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "04-agregar-en-el-lugar.html",
+      "title": "Agregar · en el lugar",
+      "tradeoff": "Trello-style inline composer with the full form one click away (recommended)",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-agregar-ventana.html",
+      "title": "Agregar · ventana",
+      "tradeoff": "All fields at once; one more interruption per card",
+      "width": 1440,
+      "height": 900
     }
   ]
 }

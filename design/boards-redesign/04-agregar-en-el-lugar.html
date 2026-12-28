@@ -1,0 +1,93 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tarjetas ricas</title><style>
+:root{color-scheme:light;--font:'Atkinson Hyperlegible',system-ui,sans-serif;--bg:#F5F7FA;--surface:#FFFFFF;--inset:#EDF0F4;--text:#1E293B;--secondary:#475569;--tertiary:#94A3B8;--muted:#CBD5E1;--accent:#64748B;--on-accent:#FFFFFF;--border:#E2E8F0;--ok:#15803D;--overdue:#B91C1C;
+--red-bg:#FEE2E2;--red:#991B1B;--amber-bg:#FEF3C7;--amber:#854D0E;--green-bg:#DCFCE7;--green:#166534;--blue-bg:#DBEAFE;--blue:#1E40AF;--violet-bg:#EDE9FE;--violet:#5B21B6;--gray-bg:#E2E8F0;--gray:#334155}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0F172A;--surface:#1E293B;--inset:#26344A;--text:#F1F5F9;--secondary:#CBD5E1;--tertiary:#64748B;--muted:#475569;--accent:#94A3B8;--on-accent:#0F172A;--border:#334155;--ok:#4ADE80;--overdue:#F87171;
+--red-bg:#4C1D24;--red:#FECACA;--amber-bg:#453411;--amber:#FDE68A;--green-bg:#14391F;--green:#BBF7D0;--blue-bg:#172F54;--blue:#BFDBFE;--violet-bg:#32255C;--violet:#DDD6FE;--gray-bg:#334155;--gray:#E2E8F0}
+
+*{box-sizing:border-box}body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);height:100vh;display:grid;grid-template-columns:230px 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+aside{background:var(--surface);border-right:1px solid var(--border);padding:24px 16px;font-size:.875rem}
+aside strong{display:block;font-size:1rem;margin-bottom:24px}aside h2{font-size:.75rem;letter-spacing:.08em;color:var(--secondary);margin:24px 0 8px}
+aside p{margin:0;padding:8px}aside .on{background:var(--inset);border-radius:6px;font-weight:700}
+main{padding:24px 28px;overflow:auto;min-width:0}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}.top h1{margin:0;font-size:1.75rem;flex:1}
+.btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:.8125rem}
+.pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:.6875rem;font-weight:700}
+.red{background:var(--red-bg);color:var(--red)}.amber{background:var(--amber-bg);color:var(--amber)}.green{background:var(--green-bg);color:var(--green)}.blue{background:var(--blue-bg);color:var(--blue)}.violet{background:var(--violet-bg);color:var(--violet)}.gray{background:var(--gray-bg);color:var(--gray)}
+.card{cursor:grab;touch-action:none;user-select:none}
+.meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.75rem;color:var(--secondary)}
+.due.over{color:var(--overdue);font-weight:700}.due.soon{font-weight:700;color:var(--text)}.chk.full{color:var(--ok);font-weight:700}
+.list{min-height:72px}
+.list:empty::after{content:'Arrastra una tarjeta aquí';display:flex;align-items:center;justify-content:center;min-height:96px;border:1px dashed var(--tertiary);border-radius:12px;color:var(--secondary);font-size:.8125rem}
+.placeholder{border:2px dashed var(--accent)!important;background:var(--inset)!important;box-shadow:none!important;border-radius:12px;opacity:1!important}.placeholder>*{visibility:hidden}
+.floating{position:fixed;z-index:10;pointer-events:none;margin:0;transform:rotate(2deg);box-shadow:0 14px 30px rgb(0 0 0/22%)!important;cursor:grabbing;opacity:1!important}
+.floating.settle{transition:left .15s cubic-bezier(.2,.8,.2,1),top .15s cubic-bezier(.2,.8,.2,1),transform .15s}
+.add{width:100%;text-align:left;background:none;border:0;color:var(--secondary);font-size:.8125rem;padding:8px;border-radius:6px}.add:hover{background:var(--inset);color:var(--text)}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);width:min(520px,92vw);padding:24px}
+dialog::backdrop{background:rgb(15 23 42/45%)}
+dialog h2{margin:0 0 16px;font-size:1.125rem}
+dialog label{display:block;font-size:.75rem;font-weight:700;margin:12px 0 4px}
+dialog input[type=text],dialog input[type=date],dialog textarea,dialog select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.checks label{display:flex;gap:8px;align-items:center;font-weight:400;font-size:.875rem;margin:6px 0}
+.bar{height:6px;border-radius:999px;background:var(--inset);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.hint{position:fixed;right:16px;bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:.75rem;color:var(--secondary)}
+@media (max-width:700px){body{grid-template-columns:1fr}aside{display:none}.row2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.floating{transform:none}}
+
+.board{display:flex;gap:28px;align-items:flex-start}
+.col{flex:1 1 0;min-width:250px;max-width:360px}
+.col h2{display:flex;gap:8px;align-items:center;margin:0 0 12px;padding-bottom:10px;border-bottom:3px solid var(--muted);font-size:.9375rem}.count{background:var(--inset);border-radius:999px;padding:2px 8px;font-size:.75rem}
+[data-col="In Progress"] h2{border-color:var(--accent)}[data-col=Done] h2{border-color:var(--ok)}
+.list{display:flex;flex-direction:column;gap:12px;list-style:none;margin:0;padding:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 1px 2px rgb(0 0 0/4%)}.card:hover{box-shadow:0 4px 12px rgb(0 0 0/10%)}
+.name{display:block;font-weight:700;font-size:1rem;line-height:1.3}.desc{margin:6px 0 0;font-size:.8125rem;color:var(--secondary);line-height:1.45}
+.labels{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}.card .bar{margin-top:12px}.card .meta{justify-content:space-between;margin-top:10px}
+[data-col=Done] .list>.card{opacity:.85}
+@media (max-width:700px){.board{flex-direction:column}.col{width:100%;max-width:none}}
+</style></head><body><aside aria-label="Navegación"><strong>Daily Todo List</strong><h2>NOTAS</h2><p>Learning</p><p>Personales</p><h2>TABLEROS</h2><p class="on">Plan de estudio 2027</p><p>Casa</p></aside><main><div class="top"><h1>Plan de estudio 2027</h1><button class="btn" data-toggle-theme>Claro / oscuro</button><button class="btn">+ Agregar columna</button></div><div class="board"><section class="col" data-col="To Do" aria-label="To Do"><h2>To Do<span class="count">3</span></h2><ul class="list"><li class="card" tabindex="0"><span class="name">Probar búsqueda semántica en mis notas</span><p class="desc">Leer sobre embeddings y armar un ejemplo chico.</p><div class="labels"><span class="pill blue">Estudio</span><span class="pill violet">Idea</span></div><div class="bar" aria-hidden="true"><i style="width:50%"></i></div><div class="meta"><span class="chk ">☑ 2/4</span><span class="due ">◷ 22 dic</span></div></li><li class="card" tabindex="0"><span class="name">Renovar el dominio</span><div class="labels"><span class="pill red">Urgente</span></div><div class="meta"><span></span><span class="due over">◷ Venció 15 dic</span></div></li><li class="card" tabindex="0"><span class="name">Ordenar apuntes de Rails 8</span><div class="labels"><span class="pill blue">Estudio</span></div><div class="bar" aria-hidden="true"><i style="width:0%"></i></div><div class="meta"><span class="chk ">☑ 0/3</span></div></li></ul><button class="add">+ Agregar tarjeta</button></section><section class="col" data-col="In Progress" aria-label="In Progress"><h2>In Progress<span class="count">2</span></h2><ul class="list"><li class="card" tabindex="0"><span class="name">Curso de RAG: módulo 3</span><p class="desc">Chunking y evaluación de resultados.</p><div class="labels"><span class="pill blue">Estudio</span></div><div class="bar" aria-hidden="true"><i style="width:60%"></i></div><div class="meta"><span class="chk ">☑ 3/5</span><span class="due soon">◷ Mañana</span></div></li><li class="card" tabindex="0"><span class="name">Pintar el escritorio</span><div class="labels"><span class="pill green">Casa</span></div><div class="meta"><span></span><span class="due ">◷ 28 dic</span></div></li></ul><button class="add">+ Agregar tarjeta</button></section><section class="col" data-col="Revisión" aria-label="Revisión"><h2>Revisión<span class="count">0</span></h2><ul class="list"></ul><button class="add">+ Agregar tarjeta</button></section><section class="col" data-col="Done" aria-label="Done"><h2>Done<span class="count">1</span></h2><ul class="list"><li class="card" tabindex="0"><span class="name">Configurar CI en GitHub</span><div class="labels"><span class="pill gray">Proyecto</span></div><div class="bar" aria-hidden="true"><i style="width:100%"></i></div><div class="meta"><span class="chk full">☑ 4/4</span><span class="due ">◷ 10 dic</span></div></li></ul><button class="add">+ Agregar tarjeta</button></section></div></main><dialog id="detail" aria-labelledby="dt"><form method="dialog">
+<h2 id="dt">Editar tarea</h2>
+<label for="dn">Nombre</label><input id="dn" type="text">
+<label for="dd">Descripción</label><textarea id="dd" rows="2">Leer los capítulos y armar un ejemplo chico que corra local.</textarea>
+<div class="row2"><div><label for="dc">Columna</label><select id="dc"><option>To Do</option><option>In Progress</option><option>Revisión</option><option>Done</option></select></div>
+<div><label for="df">Fecha límite</label><input id="df" type="date" value="2026-12-22"></div></div>
+<label>Etiquetas</label><div class="meta"><button type="button" class="pill blue" aria-pressed="true">✓ Estudio</button><button type="button" class="pill red" aria-pressed="false">Urgente</button><button type="button" class="pill violet" aria-pressed="false">Idea</button><button type="button" class="pill green" aria-pressed="false">Casa</button></div>
+<label>Checklist · <span id="cn">2/4</span></label><div class="bar"><i id="cb" style="width:50%"></i></div>
+<div class="checks"><label><input type="checkbox" checked> Leer la introducción</label><label><input type="checkbox" checked> Instalar pgvector</label><label><input type="checkbox"> Cargar 10 notas de prueba</label><label><input type="checkbox"> Comparar resultados</label></div>
+<div class="foot"><button class="btn">Cancelar</button><button class="btn primary">Guardar</button></div></form></dialog>
+<p class="hint">Prueba «+ Agregar tarjeta» y «+ Agregar columna»</p><script>
+const dlg=document.getElementById('detail');
+document.querySelector('[data-toggle-theme]').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'':'dark'};
+const boxes=[...dlg.querySelectorAll('.checks input')];
+boxes.forEach(b=>b.onchange=()=>{const n=boxes.filter(x=>x.checked).length;cn.textContent=n+'/'+boxes.length;cb.style.width=(n/boxes.length*100)+'%'});
+function open(c){dn.value=c.querySelector('.name').textContent;dc.value=c.closest('[data-col]').dataset.col;dlg.showModal()}
+function counts(){document.querySelectorAll('[data-col]').forEach(col=>{const k=col.querySelector('.count');if(k)k.textContent=col.querySelectorAll('.list>.card').length})}
+function flip(fn){const cs=[...document.querySelectorAll('.list>.card')],a=cs.map(c=>c.getBoundingClientRect());fn();cs.forEach((c,i)=>{const b=c.getBoundingClientRect(),dx=a[i].left-b.left,dy=a[i].top-b.top;if((dx||dy)&&!matchMedia('(prefers-reduced-motion: reduce)').matches)c.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:150,easing:'cubic-bezier(.2,.8,.2,1)'})})}
+let d=null;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('.list>.card');if(!c||e.button||d)return;const r=c.getBoundingClientRect();d={c,x:e.clientX,y:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,w:r.width,h:r.height,f:null}});
+document.addEventListener('pointermove',e=>{if(!d)return;if(!d.f){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;d.f=d.c.cloneNode(true);d.f.classList.add('floating');d.f.style.width=d.w+'px';d.f.style.height=d.h+'px';document.body.appendChild(d.f);d.c.classList.add('placeholder')}
+d.f.style.left=e.clientX-d.ox+'px';d.f.style.top=e.clientY-d.oy+'px';
+const col=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-col]');if(!col)return;const list=col.querySelector('.list');
+const before=[...list.querySelectorAll(':scope>.card')].filter(x=>x!==d.c).find(x=>{const r=x.getBoundingClientRect();return e.clientY<r.top+r.height/2})||null;
+if(d.c.parentElement!==list||d.c.nextElementSibling!==before){flip(()=>list.insertBefore(d.c,before));counts()}});
+function end(cancel){if(!d)return;const s=d;d=null;if(!s.f){if(!cancel)open(s.c);return}const r=s.c.getBoundingClientRect();s.f.classList.add('settle');s.f.style.left=r.left+'px';s.f.style.top=r.top+'px';s.f.style.transform='none';setTimeout(()=>{s.f.remove();s.c.classList.remove('placeholder')},160)}
+document.addEventListener('pointerup',()=>end(false));document.addEventListener('pointercancel',()=>end(true));
+document.addEventListener('keydown',e=>{const c=e.target.closest?.('.list>.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(c)}});
+</script><style>
+.composer{margin-top:12px;background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:12px;box-shadow:0 4px 12px rgb(0 0 0/10%)}
+.composer textarea,.composer input{width:100%;border:0;background:none;resize:none;font-weight:700;font-size:1rem;outline:none;padding:4px}
+.composer:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.composer .act{display:flex;gap:8px;align-items:center;margin-top:8px}.composer small{margin-left:auto;color:var(--secondary);font-size:.6875rem}
+.newcol{flex:1 1 0;min-width:250px;max-width:360px}.slot{flex:0 0 190px;border:1px dashed var(--tertiary);border-radius:12px;background:none;color:var(--secondary);padding:12px;font-size:.875rem}.slot:hover{background:var(--inset);color:var(--text)}.composer .btn{white-space:nowrap}.composer .more{margin-left:auto}
+</style><script>
+const colBtn=[...document.querySelectorAll('.top .btn')].pop();
+function addCard(col,name,extra=''){const li=document.createElement('li');li.className='card';li.tabIndex=0;const s=document.createElement('span');s.className='name';s.textContent=name;li.appendChild(s);li.insertAdjacentHTML('beforeend',extra);col.querySelector('.list').appendChild(li);counts()}
+function addColumn(name){const s=document.createElement('section');s.className='col';s.dataset.col=name;s.innerHTML='<h2><span class="t"></span><span class="count">0</span></h2><ul class="list"></ul><button class="add">+ Agregar tarjeta</button>';s.querySelector('.t').textContent=name;document.querySelector('.board').appendChild(s);dc.add(new Option(name,name));wire(s.querySelector('.add'));s.scrollIntoView({inline:'nearest'})}
+
+function composer(label,placeholder,submit,done){const f=document.createElement('form');f.className='composer';f.innerHTML=`<textarea rows="2" aria-label="${label}" placeholder="${placeholder}"></textarea><div class="act"><button class="btn primary">${submit}</button><button type="button" class="btn x" aria-label="Cancelar" title="Cancelar (Esc)">✕</button><button type="button" class="btn more">Más opciones</button></div>`;const t=f.querySelector('textarea');f.onsubmit=e=>{e.preventDefault();const v=t.value.trim();if(v){done(v);t.value=''}t.focus()};t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}if(e.key==='Escape')f.close()};f.querySelector('.x').onclick=()=>f.close();return f}
+function wire(b){b.onclick=()=>{const col=b.closest('.col');const f=composer('Nombre de la tarjeta','¿Qué hay que hacer?','Agregar',v=>{addCard(col,v);col.appendChild(f)});f.close=()=>{f.remove();b.hidden=false;b.focus()};b.hidden=true;col.appendChild(f);f.querySelector('.more').onclick=()=>{dn.value=f.querySelector('textarea').value;dc.value=col.dataset.col;f.close();dlg.showModal()};f.querySelector('textarea').focus()}}
+document.querySelectorAll('.add').forEach(wire);
+colBtn.remove();const colSlot=document.createElement('button');colSlot.className='slot';colSlot.textContent='+ Agregar columna';document.querySelector('.board').appendChild(colSlot);colSlot.onclick=()=>{if(document.querySelector('.newcol'))return;const w=document.createElement('section');w.className='newcol';colSlot.hidden=true;const f=composer('Nombre de la columna','Nombre de la columna','Crear columna',v=>{w.remove();addColumn(v);colSlot.hidden=false;document.querySelector('.board').appendChild(colSlot)});f.close=()=>{w.remove();colSlot.hidden=false;colSlot.focus()};f.querySelector('.more').remove();w.appendChild(f);document.querySelector('.board').appendChild(w);w.scrollIntoView({inline:'end'});f.querySelector('textarea').focus()};
+</script></body></html>

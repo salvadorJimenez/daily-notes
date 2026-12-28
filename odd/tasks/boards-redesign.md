@@ -11,6 +11,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S7: two board views, rich cards (mockup B) and grouped list (mockup C), with a switcher between them; the choice is remembered per user. Due date, labels, checklist and drag and drop work in both.
 - S8: "las columnas deberian poder reordenarse tambien, ahora mismo pareciera que si me deja hacer drag and drop pero no se puede mover de lugar una columna nueva."
 - S9: "que el ancho de las columnas sea un poco mas pequeño para que quepan almenoz unas 8 columnas a la vista."
+- S10: "La manera de agregar tarjeta y columna, (un input ahi al aire) no me agrada tanto, ayudame a mejorar esa experiencia."
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
@@ -22,6 +23,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [ ] B6 (S4) checklist with progress — commit: pending
 - [ ] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: pending
 - [ ] B9 (S9) narrower columns so at least 8 are visible; agree the target screen width first — commit: pending
+- [ ] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: pending
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -34,3 +36,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L8 (agent): slice 1 (mockups, plan, drag and drop) ends at 1aee6ed plus this note; past the ~400 line target, delivery shape to be chosen when publishing. Native assess of B2 (base 9464045): medium, reviewDue false (under_budget).
 - L9 (user, verbatim): "Nota para despues, las columnas deberian poder reordenarse tambien, ahora mismo pareciera que si me deja hacer drag and drop pero no se puede mover de lugar una columna nueva." Also: cards drag is approved by the owner ("ahora si se arrastra facilmente y se ve una animacion muy buena").
 - L10 (user, verbatim): "Anota tambien que el ancho de las columnas sea un poco mas pequeño para que quepan almenoz unas 8 columnas a la vista." Agent: 8 readable columns depend on the window width (about 190px each on a 1920px window, about 115px on 1280px); settle the target before building.
+- L11 (user, verbatim): "La manera de agregar tarjeta y columna, (un input ahi al aire) no me agrada tanto, ayudame a mejorar esa experiencia." Agent: two proposals, design/boards-redesign/04-agregar-en-el-lugar.html and 05-agregar-ventana.html; waiting for the choice.
