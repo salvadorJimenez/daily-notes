@@ -21,7 +21,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
 - [x] B2 (S1, S5) drag and drop: whole-card drag, animation, drop placeholder, usable empty columns, touch — commit: 6ffe440
 - [x] B3 (S1, S7) cards view redesigned as mockup B — commit: ccce68f
-- [ ] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: pending
+- [x] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: 50727fe
 - [ ] B4 (S2) due date — commit: pending
 - [ ] B5 (S3) color labels — commit: pending
 - [ ] B6 (S4) checklist with progress — commit: pending
@@ -53,3 +53,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L19 (user, verbatim, with a screenshot showing "Más opciones" wrapped to a second row): "En el pequeño formulatio de agregar tarjeta o columnda, cerrarlo cuando pierda el foco [Image #1]". Forwarded to the B10 worker. Agent default: typed text is kept as a draft when closed by focus loss.
 - L20 (user, verbatim): "Lo mismo cuando este visualizando la tarea con su descripcion y demas". Forwarded to the B10 worker. Agent default: unsaved edits survive an outside-click close as a draft; nothing is auto-saved.
 - L21 (agent): B10 done with S13 and S14 (worker): inline composers, add-column slot at the end of the row, creation dialog (new route GET /columns/:column_id/tasks/new, scoped), close on focus loss / backdrop with in-memory drafts. Full suite 1039 examples / 0 failures, rubocop 163 clean, brakeman none. Not tested on real Safari or iOS. A composer with an error or a request in flight stays open on focus loss. Found two older defects (B12).
+- L22 (agent): B7 done (worker): Tarjetas | Lista switcher, users.board_view (default cards, migration 20261228140000, dev DB migrated by the parent). Full suite 1064 examples / 0 failures, rubocop 165 clean, brakeman none. List rows hide the description, as in mockup C. A failed preference save is silent, like the note settings. Not tried on Safari or touch.
