@@ -1,0 +1,49 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs one slice of the suite: `bin/rspec-shard INDEX TOTAL` (INDEX from 1).
+# CI runs the slices on separate machines, each with its own database, so no
+# test is skipped. Locally `bin/rspec` is unchanged.
+module RspecShard
+  ROOT = File.expand_path('..', __dir__)
+  # A browser example costs far more than a model or request one.
+  SYSTEM_COST = 10
+
+  def self.files
+    Dir.glob('spec/**/*_spec.rb', base: ROOT).sort
+  end
+
+  def self.weight(file)
+    examples = File.foreach(File.join(ROOT, file), encoding: 'UTF-8').count do |line|
+      line.match?(/^\s*(it|specify|scenario)\b/)
+    end
+    [examples, 1].max * (file.start_with?('spec/system/') ? SYSTEM_COST : 1)
+  end
+
+  # Heaviest file first, always into the lightest slice.
+  def self.split(files, total)
+    slices = Array.new(total) { [] }
+    loads = Array.new(total, 0)
+    files.sort_by { |file| [-weight(file), file] }.each do |file|
+      lightest = loads.index(loads.min)
+      slices[lightest] << file
+      loads[lightest] += weight(file)
+    end
+    slices
+  end
+
+  def self.shard(args)
+    index, total = args.map { |arg| Integer(arg, 10) }
+    raise ArgumentError, 'usage: bin/rspec-shard INDEX TOTAL' unless total && (1..total).cover?(index)
+
+    split(files, total)[index - 1]
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  selected = RspecShard.shard(ARGV)
+  Dir.chdir(RspecShard::ROOT)
+  puts "Shard #{ARGV[0]}/#{ARGV[1]}: #{selected.size} spec files"
+  $stdout.flush
+  exec 'bin/rspec', *selected
+end

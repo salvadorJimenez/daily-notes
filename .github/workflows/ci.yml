@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its outdated run; main runs always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   scan_ruby:
     runs-on: ubuntu-latest
@@ -69,8 +74,14 @@ jobs:
       - name: Lint code for consistent style
         run: bin/rubocop -f github
 
-  test:
+  # The suite runs split across machines, each with its own Postgres.
+  test_shard:
+    name: test (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     services:
       postgres:
@@ -111,5 +122,13 @@ jobs:
         run: bin/rails db:test:prepare
 
       - name: Run test suite
-        run: bin/rspec
+        run: bin/rspec-shard ${{ matrix.shard }} 4
 
+  # One check that is green only when every shard passed.
+  test:
+    runs-on: ubuntu-latest
+    needs: test_shard
+    if: always()
+    steps:
+      - name: Require every shard to pass
+        run: test "${{ needs.test_shard.result }}" = "success"
