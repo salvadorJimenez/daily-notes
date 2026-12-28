@@ -1,0 +1,43 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Design system</title><style>
+:root{color-scheme:light;--font:'Atkinson Hyperlegible',system-ui,sans-serif;--bg:#F5F7FA;--surface:#FFFFFF;--inset:#EDF0F4;--text:#1E293B;--secondary:#475569;--tertiary:#94A3B8;--muted:#CBD5E1;--accent:#64748B;--on-accent:#FFFFFF;--border:#E2E8F0;--ok:#15803D;--overdue:#B91C1C;
+--red-bg:#FEE2E2;--red:#991B1B;--amber-bg:#FEF3C7;--amber:#854D0E;--green-bg:#DCFCE7;--green:#166534;--blue-bg:#DBEAFE;--blue:#1E40AF;--violet-bg:#EDE9FE;--violet:#5B21B6;--gray-bg:#E2E8F0;--gray:#334155}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0F172A;--surface:#1E293B;--inset:#26344A;--text:#F1F5F9;--secondary:#CBD5E1;--tertiary:#64748B;--muted:#475569;--accent:#94A3B8;--on-accent:#0F172A;--border:#334155;--ok:#4ADE80;--overdue:#F87171;
+--red-bg:#4C1D24;--red:#FECACA;--amber-bg:#453411;--amber:#FDE68A;--green-bg:#14391F;--green:#BBF7D0;--blue-bg:#172F54;--blue:#BFDBFE;--violet-bg:#32255C;--violet:#DDD6FE;--gray-bg:#334155;--gray:#E2E8F0}
+
+*{box-sizing:border-box}body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);height:100vh;display:grid;grid-template-columns:230px 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+aside{background:var(--surface);border-right:1px solid var(--border);padding:24px 16px;font-size:.875rem}
+aside strong{display:block;font-size:1rem;margin-bottom:24px}aside h2{font-size:.75rem;letter-spacing:.08em;color:var(--secondary);margin:24px 0 8px}
+aside p{margin:0;padding:8px}aside .on{background:var(--inset);border-radius:6px;font-weight:700}
+main{padding:24px 28px;overflow:auto;min-width:0}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}.top h1{margin:0;font-size:1.75rem;flex:1}
+.btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:.8125rem}
+.pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:.6875rem;font-weight:700}
+.red{background:var(--red-bg);color:var(--red)}.amber{background:var(--amber-bg);color:var(--amber)}.green{background:var(--green-bg);color:var(--green)}.blue{background:var(--blue-bg);color:var(--blue)}.violet{background:var(--violet-bg);color:var(--violet)}.gray{background:var(--gray-bg);color:var(--gray)}
+.card{cursor:grab;touch-action:none;user-select:none}
+.meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.75rem;color:var(--secondary)}
+.due.over{color:var(--overdue);font-weight:700}.due.soon{font-weight:700;color:var(--text)}.chk.full{color:var(--ok);font-weight:700}
+.list{min-height:72px}
+.list:empty::after{content:'Arrastra una tarjeta aquí';display:flex;align-items:center;justify-content:center;min-height:96px;border:1px dashed var(--tertiary);border-radius:12px;color:var(--secondary);font-size:.8125rem}
+.placeholder{border:2px dashed var(--accent)!important;background:var(--inset)!important;box-shadow:none!important;border-radius:12px;opacity:1!important}.placeholder>*{visibility:hidden}
+.floating{position:fixed;z-index:10;pointer-events:none;margin:0;transform:rotate(2deg);box-shadow:0 14px 30px rgb(0 0 0/22%)!important;cursor:grabbing;opacity:1!important}
+.floating.settle{transition:left .15s cubic-bezier(.2,.8,.2,1),top .15s cubic-bezier(.2,.8,.2,1),transform .15s}
+.add{width:100%;text-align:left;background:none;border:0;color:var(--secondary);font-size:.8125rem;padding:8px;border-radius:6px}.add:hover{background:var(--inset);color:var(--text)}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);width:min(520px,92vw);padding:24px}
+dialog::backdrop{background:rgb(15 23 42/45%)}
+dialog h2{margin:0 0 16px;font-size:1.125rem}
+dialog label{display:block;font-size:.75rem;font-weight:700;margin:12px 0 4px}
+dialog input[type=text],dialog input[type=date],dialog textarea,dialog select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.checks label{display:flex;gap:8px;align-items:center;font-weight:400;font-size:.875rem;margin:6px 0}
+.bar{height:6px;border-radius:999px;background:var(--inset);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.hint{position:fixed;right:16px;bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:.75rem;color:var(--secondary)}
+@media (max-width:700px){body{grid-template-columns:1fr}aside{display:none}.row2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.floating{transform:none}}
+body{display:block;height:auto;overflow:auto;padding:32px;width:1440px}.g{display:flex;gap:12px;flex-wrap:wrap}.s{font-size:.75rem}.s i{display:block;width:110px;height:64px;border-radius:12px;border:1px solid var(--border)}</style></head><body>
+<h1>Daily Todo List · design system</h1><h2>Colors</h2><div class="g"><div class="s"><i style="background:var(--bg)"></i>bg</div><div class="s"><i style="background:var(--surface)"></i>surface</div><div class="s"><i style="background:var(--inset)"></i>inset</div><div class="s"><i style="background:var(--text)"></i>text</div><div class="s"><i style="background:var(--secondary)"></i>secondary</div><div class="s"><i style="background:var(--tertiary)"></i>tertiary</div><div class="s"><i style="background:var(--muted)"></i>muted</div><div class="s"><i style="background:var(--accent)"></i>accent</div><div class="s"><i style="background:var(--border)"></i>border</div><div class="s"><i style="background:var(--ok)"></i>ok</div><div class="s"><i style="background:var(--overdue)"></i>overdue</div></div>
+<h2>Type</h2><p style="font-size:2rem;font-weight:700">Título 2rem</p><p style="font-size:.875rem;font-weight:700">Tarjeta 0.875rem</p><p style="font-size:.75rem;color:var(--secondary)">Metadato 0.75rem</p>
+<h2>Spacing</h2><p>4 · 8 · 12 · 16 · 24 · 32 px</p><h2>Radius</h2><p>6 · 8 · 12 · 999 px</p><h2>Shadows</h2><p>Card: 0 1px 2px rgb(0 0 0 / 4%)</p><h2>Motion (proposed)</h2><p>150ms cubic-bezier(.2,.8,.2,1); none with reduced motion</p>
+<h2>Labels (proposed)</h2><p><span class="pill red">red</span> <span class="pill amber">amber</span> <span class="pill green">green</span> <span class="pill blue">blue</span> <span class="pill violet">violet</span> <span class="pill gray">gray</span> </p><h2>Buttons</h2><p><button class="btn">Cancelar</button> <button class="btn primary">Guardar</button></p></body></html>

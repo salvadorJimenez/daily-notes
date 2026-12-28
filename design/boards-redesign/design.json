@@ -1,0 +1,28 @@
+{
+  "title": "Boards redesign",
+  "brief": "Kanban boards with due dates, color labels, checklists and whole-card drag and drop",
+  "feature": "odd/tasks/boards-redesign.md",
+  "artboards": [
+    {
+      "file": "01-carriles.html",
+      "title": "A · Carriles",
+      "tradeoff": "Compact and familiar, all columns fit; descriptions only in the detail",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-tarjetas-ricas.html",
+      "title": "B · Tarjetas ricas",
+      "tradeoff": "Description and progress at a glance; fewer cards per screen",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-lista-agrupada.html",
+      "title": "C · Lista agrupada",
+      "tradeoff": "Densest and great on narrow screens; stops looking like a kanban",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}
