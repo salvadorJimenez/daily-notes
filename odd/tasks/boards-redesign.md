@@ -12,6 +12,8 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S8: "las columnas deberian poder reordenarse tambien, ahora mismo pareciera que si me deja hacer drag and drop pero no se puede mover de lugar una columna nueva."
 - S9: "que el ancho de las columnas sea un poco mas pequeño para que quepan almenoz unas 8 columnas a la vista."
 - S10: "La manera de agregar tarjeta y columna, (un input ahi al aire) no me agrada tanto, ayudame a mejorar esa experiencia."
+- S11: "El arrastrar trajeta aqui, estaria bien que solo aparesca cuando intento hacer drag and drop de una tarjeta" (empty-column drop area).
+- S12: "y estaria bien el que pudiera tambien reordenarla verticalmente en la misma columna."
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
@@ -24,6 +26,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [ ] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: pending
 - [ ] B9 (S9) narrower columns so at least 8 are visible; agree the target screen width first — commit: pending
 - [ ] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: pending
+- [ ] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: pending
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -40,3 +43,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L12 (owner choice): "04 · En el lugar". B10 follows design/boards-redesign/04-agregar-en-el-lugar.html: card-like composer (Agregar, close, Más opciones; Enter adds and stays open, Esc closes), add-column trigger and composer at the end of the columns (replaces the header placement of mockup B).
 - L13 (agent): B3 done (worker). Full suite 962 examples / 0 failures, rubocop 161 clean; parent checked the board in the browser at 1280px (5 columns at 250px, horizontal scroll). The add-column button sits in the header until B10 moves it.
 - L14 (user, verbatim): "Revisa el reordenamiento de las columnas ya que no me deja moverlas libremente." Widens S8 to every column; forwarded to the B8 worker.
+- L15 (user, verbatim, with a screenshot of the empty drop area): "[Image #1] El arrastrar trajeta aqui, estaria bien que solo aparesca cuando intento hacer drag and drop de una tarjeta, y estaria bien el que pudiera tambien reordenarla verticalmente en la misma columna."
