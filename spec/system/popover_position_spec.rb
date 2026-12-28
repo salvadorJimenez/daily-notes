@@ -59,7 +59,7 @@ RSpec.describe 'Popover panel positioning', type: :system do
 
   # Geometry of the ONE open popover panel and its trigger. `null` when no
   # panel is open (used to assert closing behaviour too).
-  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # rubocop:disable-next Metrics/MethodLength -- embedded JS heredoc, test-only
   def open_panel_geometry
     page.evaluate_script(<<~JS)
       (() => {
@@ -78,12 +78,11 @@ RSpec.describe 'Popover panel positioning', type: :system do
       })()
     JS
   end
-  # rubocop:enable Metrics/MethodLength
 
   # For each rendered option label: is the topmost element at the option's
   # center (inside the viewport, over any clip/stacking context) really the
   # option? A clipped or covered menu fails this even when it "exists".
-  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # rubocop:disable-next Metrics/MethodLength -- embedded JS heredoc, test-only
   def option_clickable?(labels)
     page.evaluate_script(<<~JS)
       (() => {
@@ -103,7 +102,6 @@ RSpec.describe 'Popover panel positioning', type: :system do
       })()
     JS
   end
-  # rubocop:enable Metrics/MethodLength
 
   def open_note_row_menu(title)
     row = find('.note', text: title)

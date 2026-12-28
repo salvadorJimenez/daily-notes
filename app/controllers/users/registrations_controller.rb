@@ -7,9 +7,8 @@ module Users
   class RegistrationsController < Devise::RegistrationsController
     # :new and :create are defined by Devise::RegistrationsController, not
     # lexically in this subclass — that's the whole point of overriding it.
-    # rubocop:disable Rails/LexicallyScopedActionFilter
+    # rubocop:disable-next Rails/LexicallyScopedActionFilter
     before_action :ensure_registration_open!, only: %i[new create]
-    # rubocop:enable Rails/LexicallyScopedActionFilter
 
     private
 

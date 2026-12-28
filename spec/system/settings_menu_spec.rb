@@ -347,7 +347,7 @@ RSpec.describe 'Settings dialog', type: :system do
                                       width: width, height: height, deviceScaleFactor: 1, mobile: false)
     end
 
-    # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+    # rubocop:disable-next Metrics/MethodLength -- embedded JS heredoc, test-only
     def layout
       page.evaluate_script(<<~JS)
         (() => {
@@ -371,7 +371,6 @@ RSpec.describe 'Settings dialog', type: :system do
         })()
       JS
     end
-    # rubocop:enable Metrics/MethodLength
 
     it 'scrolls inside the dialog on a short window' do
       resize(1200, 420)

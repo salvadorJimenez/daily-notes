@@ -264,7 +264,7 @@ RSpec.describe 'Warm theme', type: :system do
   # Every piece of text on the main screens, measured in the browser against
   # the background it really sits on.
   describe 'text contrast on screen' do
-    # rubocop:disable Metrics/MethodLength -- one in-browser script
+    # rubocop:disable-next Metrics/MethodLength -- one in-browser script
     def low_contrast
       page.evaluate_script(<<~JS)
         (() => {
@@ -306,7 +306,6 @@ RSpec.describe 'Warm theme', type: :system do
         })()
       JS
     end
-    # rubocop:enable Metrics/MethodLength
 
     let!(:todo) { board.columns.find_by(name: 'To Do') }
     let!(:task) do
