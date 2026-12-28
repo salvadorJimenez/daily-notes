@@ -25,6 +25,9 @@ class ColumnsController < ApplicationController
   before_action :set_column, only: %i[update confirm_delete]
   before_action :set_column_with_tasks, only: [:destroy]
 
+  # boards-redesign B10: the replacement slot asks to be focused again, and a
+  # name is one line whatever the multiline composer field sends.
+  #
   # `turbo_stream.append` (not `.before`) targets `sortable_controller.js`'s
   # `list` target directly (drag-and-drop-reorder WU3, spec:
   # reorder-persistence) — see app/views/boards/show.html.erb. The "+
@@ -36,18 +39,19 @@ class ColumnsController < ApplicationController
   # read `undefined` off its missing `data-id` and break `currentIds()`'s
   # membership guard for the WHOLE row on every drag — the same failure
   # class `BlocksController#create` hit and fixed in WU2). The affordance
-  # itself is then replaced with a fresh, blank copy so its inline input
-  # resets for the next use (mirrors FoldersController#create's
-  # `new-folder-form` replace); it still renders visually last because it's
-  # the next flex sibling after the list target (`.board-view__columns-list`
+  # itself is then replaced with a fresh, closed copy, ready for the next use
+  # (mirrors FoldersController#create's `new-folder-form` replace); it still
+  # renders visually last because it's the next flex sibling after the list
+  # target (`.board-view__columns-list`
   # is `display: contents`, see board_view.css).
   def create
-    @column = @board.columns.build(column_params)
+    @column = @board.columns.build(name: column_params[:name].to_s.gsub(/\s*[\r\n]+\s*/, ' ').strip)
     save_with_position_retry!(@column)
 
     render turbo_stream: [
       turbo_stream.append("board-#{@board.id}-columns-list", partial: 'columns/column', locals: { column: @column }),
-      turbo_stream.replace('add-column-affordance', partial: 'boards/add_column', locals: { board: @board })
+      turbo_stream.replace('add-column-affordance', partial: 'boards/add_column',
+                                                    locals: { board: @board, focus_trigger: true })
     ]
   end
 
@@ -122,6 +126,16 @@ class ColumnsController < ApplicationController
   def column_delete_copy
     task_count = @column.tasks.count
     cascade_delete_copy(task_count, 'tareas')
+  end
+
+  # The composer's form is not frame-wrapped: the default redirect would
+  # reload the board and lose the typed name, so answer it with a plain 422
+  # (composer_controller.js keeps the text and shows the error).
+  def handle_write_failure(exception)
+    return super unless action_name == 'create' && request.format.turbo_stream?
+
+    Log.warn('write action failed', message: exception.message, path: request.path, method: request.method)
+    head :unprocessable_content
   end
 
   # `@board` (set for `create`) is used first; `update`/`confirm_delete`/

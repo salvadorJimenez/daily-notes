@@ -24,7 +24,7 @@ frontend and no JS build step.
 flowchart TB
   subgraph Browser
     TD[Turbo Drive / Frames / Streams]
-    ST[Stimulus controllers<br/>editor · autosave · collapse · dialog · inline_edit<br/>popover · sortable · theme · password_visibility]
+    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · theme · password_visibility]
   end
 
   subgraph Rails["Rails application"]
@@ -147,6 +147,25 @@ renumbers the whole sibling scope with `Positionable#reposition_scope!`
 once when two concurrent inserts compute the same next position. Note blocks
 are no longer reorderable (continuous-editor T7b/S5): the note is one
 continuous document and content is moved by cut and paste.
+
+### Adding cards and columns
+
+`composer_controller.js` turns "+ Agregar tarjeta" (foot of a column) and
+"+ Agregar columna" (slot at the end of the columns row) into an in-place
+composer; only one is open at a time and a request in flight blocks a second
+submit. `POST /columns/:id/tasks` answers with the appended card and the new
+column count, leaving the composer open; `POST /boards/:id/columns` appends
+the column and replaces the slot. "Más opciones" loads
+`GET /columns/:id/tasks/new` into the `task-detail-dialog` frame; its Save
+posts to the same create action with `column_id`, limited to that board. A
+failed create answers 422 (never a redirect), so the typed text stays.
+
+A composer closes when focus leaves it, keeping the typed text as a draft
+(Esc and the close button discard it); a request in flight or a shown error
+keeps it open. `task_draft_controller.js` does the same for the two task
+dialogs on a backdrop click: unsaved edits stay in memory (never saved on
+their own) until that dialog is reopened, saved or cancelled. The delete
+confirmation does not use it.
 
 ### Sidebar rendering and navigation
 

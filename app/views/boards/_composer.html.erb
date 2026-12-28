@@ -1,0 +1,28 @@
+<%#
+  Card-like composer shared by "+ Agregar tarjeta" (columns/_add_task) and
+  "+ Agregar columna" (boards/_add_column) — boards-redesign B10, spec S10,
+  mockup 04-agregar-en-el-lugar.html. Behavior lives in
+  composer_controller.js; the parent element carries the controller and the
+  trigger button. The field is a textarea so a long name wraps while typing;
+  it is saved as a single line. `with_options` adds "Más opciones".
+%>
+<div class="composer <%= css_class %>" data-composer-target="panel"
+     data-action="keydown.esc->composer#cancel mousedown->composer#keepFocus focusout->composer#focusLeft" hidden>
+  <%= form_with url: url, method: :post,
+        data: { composer_target: 'form',
+                action: 'submit->composer#submit turbo:submit-start->composer#started ' \
+                        'turbo:before-fetch-response->composer#checkResponse turbo:submit-end->composer#ended' } do %>
+    <%= text_area_tag field_name, '', id: field_id, rows: 2, class: 'composer__field',
+          placeholder: placeholder, autocomplete: 'off', enterkeyhint: 'done', aria: { label: label },
+          data: { composer_target: 'field', action: 'keydown.enter->composer#enter' } %>
+    <p class="composer__error" data-composer-target="error" role="alert" hidden><%= error_message %></p>
+    <div class="composer__actions">
+      <button type="submit" class="composer__submit"><%= submit_label %></button>
+      <button type="button" class="composer__close" data-action="composer#close"
+              aria-label="Cancelar" title="Cancelar (Esc)">&times;</button>
+      <% if local_assigns[:with_options] %>
+        <button type="button" class="composer__more" data-action="composer#more">Más opciones</button>
+      <% end %>
+    </div>
+  <% end %>
+</div>

@@ -14,10 +14,6 @@ require 'rails_helper'
 #   same name-keying rule as the existing Done-card muting);
 # - cards are roomier: the name wraps instead of being cut, the description
 #   stays clamped to 2 lines, and the card lifts (hover shadow);
-# - "+ Agregar columna" lives in the board header, next to the title (its
-#   turbo target id and append-into-list behavior are unchanged — covered
-#   at the request level in spec/requests/columns_spec.rb and by
-#   spec/system/board_view_spec.rb);
 # - the columns stack vertically when the BOARD AREA is narrow (about
 #   700px of content) — a container query, so the app sidebar's width is
 #   naturally accounted for (it is fixed/resizable, not part of the
@@ -70,12 +66,14 @@ RSpec.describe 'Board View cards redesign (B3 mockup B layout)', type: :system d
 
   describe 'flexible columns (mockup .col flex 1 1 0 / min 250 / max 360)' do
     it 'columns share the available width instead of staying at the fixed 280px' do
+      # Wide enough for three columns plus the B10 add-column slot.
+      page.driver.browser.manage.window.resize_to(1600, 900)
       visit board_path(board)
 
       widths = page.all('.column[data-id]').map { |el| el['offsetWidth'].to_i }
       expect(widths.size).to eq(3)
       expect(widths).to all(be_between(250, 360))
-      # Uses the available width: at 1400x900 each of the 3 columns is well
+      # Uses the available width: at 1600x900 each of the 3 columns is well
       # past the old fixed 280px.
       expect(widths).to all(be > 300)
     end
@@ -142,31 +140,6 @@ RSpec.describe 'Board View cards redesign (B3 mockup B layout)', type: :system d
 
       card.hover
       expect(computed_style(card, ['boxShadow'])['boxShadow']).to include('0px 4px 12px')
-    end
-  end
-
-  describe '" + Agregar columna" in the board header (mockup .top)' do
-    it 'renders the affordance next to the title, not at the end of the columns row' do
-      visit board_path(board)
-
-      header = find('.board-view__header')
-      expect(header).to have_selector('.board-view__title', text: 'Sprint 12')
-      expect(header).to have_selector('.column__add-trigger')
-      # The columns row holds only real columns (the sortable list contract).
-      expect(page).to have_selector('.board-view__columns .column[data-id]', count: 3)
-    end
-
-    it 'still appends a created column at the end of the row and resets the header affordance' do
-      visit board_path(board)
-
-      find('.board-view__header .column__add-trigger').click
-      field = find('.board-view__header .column__add-form .inline-form__input')
-      field.set('Review')
-      field.send_keys(:enter)
-
-      expect(page).to have_selector('.column__name', text: 'Review')
-      expect(page.all('.column__name').map(&:text).last).to eq('Review')
-      expect(page).to have_selector('.board-view__header .column__add-trigger')
     end
   end
 

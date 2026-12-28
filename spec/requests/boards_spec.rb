@@ -107,16 +107,16 @@ RSpec.describe 'Boards', type: :request do
       expect(response.body).to match(/To Do[\s\S]*?column__count">3</)
     end
 
-    # boards-redesign B3 (mockup B ".top"): the "+ Agregar columna"
-    # affordance moves INTO the board header next to the title. Its stable id
-    # is ColumnsController#create's `turbo_stream.replace` target — it must
-    # survive the move (columns_spec.rb pins the create response's other
-    # target, `board-<id>-columns-list`).
-    it 'renders the "+ Agregar columna" affordance in the board header, keeping its turbo target id' do
+    # boards-redesign B10 (mockup 04): the "+ Agregar columna" slot sits at the
+    # end of the columns row, outside the sortable list. Its stable id is
+    # ColumnsController#create's `turbo_stream.replace` target.
+    it 'renders the "+ Agregar columna" slot after the sortable columns list, keeping its turbo target id' do
       get board_path(board)
 
-      expect(response.body).to include('board-view__header')
-      expect(response.body).to include('id="add-column-affordance"')
+      page = response.parsed_body
+      list_id = "board-#{board.id}-columns-list"
+      expect(page.css('.board-view__columns > *').pluck('id')).to eq([list_id, 'add-column-affordance'])
+      expect(page.at_css('.board-view__header #add-column-affordance')).to be_nil
     end
 
     it 'renders task cards in position order within their column' do
@@ -127,16 +127,6 @@ RSpec.describe 'Boards', type: :request do
       get board_path(board)
 
       expect(response.body.index(card_a.name)).to be < response.body.index(card_b.name)
-    end
-
-    it 'renders the "+ Agregar columna" affordance in the board header, ahead of the columns row (B3)' do
-      get board_path(board)
-
-      expect(response.body).to include('Agregar columna')
-      # Mockup B ".top": the header (title + affordance) renders BEFORE the
-      # columns row — the old end-of-row position is gone.
-      expect(response.body.index('Agregar columna')).to be > response.body.index('board-view__header')
-      expect(response.body.index('Agregar columna')).to be < response.body.index('Done')
     end
 
     it 'does not N+1 query columns/tasks across the nested render (Bullet raises on regression)' do

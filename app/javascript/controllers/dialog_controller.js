@@ -18,6 +18,10 @@ import { Controller } from "@hotwired/stimulus"
 // and a network-level failure, so a single handler surfaces both.
 export default class extends Controller {
   static targets = ["error"]
+  // Creation dialog only (boards-redesign B10): closing on success lets the
+  // native <dialog> return focus to where it came from before the frame is
+  // emptied.
+  static values = { closeOnSuccess: Boolean }
 
   connect() {
     this.element.showModal()
@@ -27,8 +31,25 @@ export default class extends Controller {
     this.element.close()
   }
 
+  // Creation dialog only: a second submit while one is in flight would
+  // create a duplicate. Runs before Turbo's document-level submit listener.
+  guardSubmit(event) {
+    if (this.submitting) event.preventDefault()
+    else this.submitting = true
+  }
+
+  // Creation dialog only: a 404 or 500 page has no matching frame, so Turbo
+  // would replace the dialog and lose the typed values. A 422 is the server's
+  // own re-render of this dialog and goes through.
+  checkResponse(event) {
+    const { succeeded, statusCode } = event.detail.fetchResponse
+    if (!succeeded && statusCode !== 422) event.preventDefault()
+  }
+
   handleSubmitEnd(event) {
+    this.submitting = false
     if (!event.detail.success) this.showError()
+    else if (this.closeOnSuccessValue) this.close()
   }
 
   showError() {

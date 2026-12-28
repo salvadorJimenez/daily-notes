@@ -70,7 +70,7 @@ RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
     visit board_path(board)
 
     find('.column__add-trigger').click
-    field = find('.column__add-form .inline-form__input')
+    field = find('.column__add-form .composer__field')
     field.set('Review')
     field.send_keys(:enter)
 
@@ -151,7 +151,7 @@ RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
     visit board_path(board)
 
     find('.column__add-trigger').click
-    field = find('.column__add-form .inline-form__input')
+    field = find('.column__add-form .composer__field')
     field.set('Review')
     field.send_keys(:enter)
 
@@ -184,11 +184,16 @@ RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
     )
     expect(overflow).to be(true)
 
-    # Scroll fully right so the last column's handle AND the drop target are
+    # Scroll to the right end of the columns (stopping short of the B10
+    # add-column slot) so the last column's handle AND the drop target are
     # on-screen (the cursor never reaches the auto-scroll edge zone mid-drag),
     # then drag the LAST column leftward onto the Done column's body — the
     # sweep crosses the columns between them, exactly like a real drag.
-    page.execute_script("document.querySelector('.board-view').scrollLeft = 1e6")
+    page.execute_script(<<~JS)
+      const view = document.querySelector('.board-view')
+      view.scrollLeft = 1e6
+      view.scrollLeft -= document.querySelector('#add-column-affordance').offsetWidth + 24
+    JS
     c1, c2, c3 = board.columns.order(:position).to_a.last(3)
 
     source = find(".column[data-id='#{c3.id}'] .block-row__handle")

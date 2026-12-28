@@ -25,9 +25,7 @@
   container-type: inline-size;
 }
 
-/* Boards-redesign B3 (mockup ".top"): the board header is a flex row
-   holding the title and the "+ Agregar columna" affordance (moved here
-   from the end of the columns row — see boards/show.html.erb). The header
+/* Boards-redesign B3 (mockup ".top"): the board header holds the title and
    keeps the title's old right padding clear of the fixed .theme-toggle
    (occupies the top-right 60px). */
 .board-view__header {
@@ -344,8 +342,9 @@
 
 /* "+ Agregar tarjeta" per-column quick-add (spec: board-view "Inline
    quick-add for task cards per column"). */
+/* No side padding: the composer is as wide as the cards above it. */
 .add-task {
-  padding: 4px 8px;
+  padding: 4px 0;
 }
 
 .add-task__trigger {
@@ -353,7 +352,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 8px;
+  padding: 8px 16px;
   /* Readable text (ui-ux-polish T2/S5): tertiary was 2.56:1 on the light
      surface; secondary clears 4.5:1 in both themes. */
   color: var(--color-secondary);
@@ -374,30 +373,32 @@
   height: 16px;
 }
 
-.add-task__form[hidden] {
-  display: none;
+/* "+ Agregar columna" — since boards-redesign B10 (mockup 04 ".slot") a
+   dashed slot at the end of the columns row (boards/_add_column.html.erb).
+   Open, it takes a column's width (mockup ".newcol"). Text stays at the
+   AA-safe secondary token. */
+.board-view__add-column {
+  flex: 0 0 190px;
 }
 
-/* "+ Agregar columna" affordance — since boards-redesign B3 (mockup B
-   ".top" + ".btn") it renders in the BOARD HEADER next to the title (see
-   boards/show.html.erb / boards/_add_column.html.erb), styled as the
-   mockup's bordered header button instead of the old dashed ghost column
-   at the end of the row. Text/border stay at the AA-safe secondary/border
-   tokens (ui-ux-polish T2/S5). */
-.board-view__add-column {
-  flex-shrink: 0;
+.board-view__add-column:has(.composer:not([hidden])) {
+  flex: 1 1 0;
+  min-width: 250px;
+  max-width: 360px;
 }
 
 .column__add-trigger {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 8px 12px;
+  width: 100%;
+  padding: 12px;
   color: var(--color-secondary);
   font-size: 0.875rem;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  background: none;
+  border: 1px dashed var(--color-tertiary);
+  border-radius: 12px;
   cursor: pointer;
 }
 
@@ -406,20 +407,123 @@
   background-color: var(--color-inset);
 }
 
-/* The open inline form needs a usable width in the header context (the
-   wrapper is shrink-to-fit; the shared `.inline-form__input` is 100%
-   wide). */
-.board-view__add-column .column__add-form {
-  min-width: 220px;
-}
-
 .column__add-icon {
   width: 16px;
   height: 16px;
 }
 
-.column__add-form[hidden] {
+/* The triggers are flex boxes, which would override the `hidden` attribute
+   the composer toggles. */
+.add-task__trigger[hidden],
+.column__add-trigger[hidden] {
   display: none;
+}
+
+/* In-place composer (boards-redesign B10, mockup 04 ".composer"): a card-like
+   form where the trigger was, shared by both triggers. */
+.composer {
+  padding: 12px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
+}
+
+.composer:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The composer's own outline is the field's focus indicator. */
+.composer__field {
+  display: block;
+  width: 100%;
+  padding: 4px;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  background: none;
+  border: none;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.composer__field:focus-visible {
+  outline: none;
+}
+
+.composer__field::placeholder {
+  color: var(--color-secondary);
+  font-weight: 400;
+}
+
+.composer__error {
+  margin: 4px 0 0;
+  color: var(--color-error);
+  font-size: 0.8125rem;
+}
+
+/* One row, down to the 250px column minimum (S13); "Más opciones" is the only
+   button allowed to shrink, should a wider fallback font ever need it. */
+.composer__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.composer__submit,
+.composer__close,
+.composer__more {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.composer__submit {
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.composer__submit:hover {
+  background-color: var(--color-accent-hover);
+}
+
+.composer__close,
+.composer__more {
+  color: var(--color-secondary);
+  background-color: var(--color-surface);
+}
+
+.composer__close {
+  min-width: 32px;
+  padding: 0;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.composer__more {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: auto;
+}
+
+.composer__close:hover,
+.composer__more:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
 }
 
 /* Empty states (CSS-only: the sortable lists must keep only tagged
@@ -467,7 +571,9 @@ body:has(.task-card.sortable-ghost) .column__tasks:not(:has(> *))::after {
     flex-direction: column;
   }
 
-  .column {
+  .column,
+  .board-view__add-column,
+  .board-view__add-column:has(.composer:not([hidden])) {
     flex: none;
     width: 100%;
     max-width: none;

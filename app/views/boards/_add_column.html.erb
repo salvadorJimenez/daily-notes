@@ -1,27 +1,24 @@
 <%#
   "+ Agregar columna" affordance (spec: board-view "Add-column affordance
   appends a new column", boards-crud "Inline column creation"). Since
-  boards-redesign B3 (mockup B ".top") it renders in the BOARD HEADER next
-  to the title (see boards/show.html.erb) instead of at the end of the
-  columns row — out of the sortable row entirely, so it was never part of
-  `sortable_controller.js`'s list target and never will be. The stable id
-  is unchanged: `columns_controller#create` inserts new columns by
-  `turbo_stream.append` into `board-<id>-columns-list` and replaces THIS
-  element with a fresh, blank copy (`turbo_stream.replace`), keeping the
-  inline input reset for the next use. Reuses the generic `inline-edit`
-  controller + the shared `folders/_inline_form` partial — no new Stimulus
-  controller, no modal. The trigger/form classes keep their names
-  (`.column__add-trigger`/`.column__add-form`) — system specs
-  (board_view_spec, board_view_reorder_spec) target them.
+  boards-redesign B10 (mockup 04-agregar-en-el-lugar.html) it is a dashed
+  slot at the END of the columns row that turns into the in-place composer —
+  a sibling of the sortable list target, never a child of it (see
+  boards/show.html.erb). The stable id is unchanged:
+  `columns_controller#create` appends the new column into
+  `board-<id>-columns-list` and replaces THIS element with a fresh copy
+  (`turbo_stream.replace`), passing `focus_trigger` so the new slot is
+  brought back into view and focused.
 %>
-<div id="add-column-affordance" class="board-view__add-column" data-controller="inline-edit">
-  <button type="button" class="column__add-trigger" data-inline-edit-target="display"
-        data-action="click->inline-edit#activate">
+<div id="add-column-affordance" class="board-view__add-column" data-controller="composer"
+     data-composer-focus-trigger-value="<%= local_assigns.fetch(:focus_trigger, false) %>"
+     data-action="composer:opened@window->composer#closeOther">
+  <button type="button" class="column__add-trigger" data-composer-target="trigger" data-action="composer#open">
     <%= icon('plus', class: 'column__add-icon') %>
     Agregar columna
   </button>
-  <div class="column__add-form" data-inline-edit-target="form" hidden>
-    <%= render 'folders/inline_form', url: board_columns_path(board), method: :post, value: nil,
-          placeholder: 'Nueva columna', field_name: 'column[name]' %>
-  </div>
+  <%= render 'boards/composer', url: board_columns_path(board), css_class: 'column__add-form',
+        field_name: 'column[name]', field_id: 'composer-column-name', label: 'Nombre de la columna',
+        placeholder: 'Nombre de la columna', submit_label: 'Crear columna',
+        error_message: 'No se pudo crear la columna. Inténtalo de nuevo.' %>
 </div>

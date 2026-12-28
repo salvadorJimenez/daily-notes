@@ -90,9 +90,10 @@ Rails.application.routes.draw do
   # reorder-persistence): `PATCH /columns/:column_id/tasks/reorder` is a
   # collection route (renumbers the whole sibling scope from a synthetic
   # `ids[]` order, same shape as blocks#reorder/columns#reorder above),
-  # nested alongside `create` under its Column.
+  # nested alongside `create` under its Column. `GET /columns/:id/tasks/new`
+  # (boards-redesign B10) renders the creation dialog ("Más opciones").
   resources :columns, only: %i[update destroy] do
-    resources :tasks, only: [:create], shallow: true do
+    resources :tasks, only: %i[new create], shallow: true do
       collection { patch :reorder }
     end
     member { get :confirm_delete }

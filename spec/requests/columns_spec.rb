@@ -51,6 +51,28 @@ RSpec.describe 'Columns', type: :request do
     end
   end
 
+  # boards-redesign B10 (S10): the in-place column composer.
+  describe 'POST /boards/:id/columns from the composer (B10)' do
+    let(:turbo) { { Accept: 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' } }
+
+    it 'saves a multiline name as a single line' do
+      post board_columns_path(board), params: { column: { name: "En\r\nrevisión" } }, headers: turbo
+
+      expect(board.columns.order(:position).last.name).to eq('En revisión')
+    end
+
+    it 'answers a write failure with 422 instead of redirecting' do
+      allow_any_instance_of(Column).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+
+      expect do
+        post board_columns_path(board), params: { column: { name: 'Review' } }, headers: turbo
+      end.not_to(change { board.columns.count })
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+  end
+
   describe 'cross-user authorization' do
     let!(:other_board) { create(:board, name: 'Ajeno') }
 

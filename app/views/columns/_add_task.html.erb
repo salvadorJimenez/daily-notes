@@ -1,17 +1,19 @@
 <%#
-  "+ Agregar tarjeta" inline quick-add (spec: board-view "Inline quick-add
-  for task cards per column"). Reuses the generic `inline-edit` controller +
-  the shared `folders/_inline_form` partial — name-only fast path, no modal
-  (full detail is WU3's `tasks#show` dialog).
+  "+ Agregar tarjeta" at the foot of a column (spec: board-view "Inline
+  quick-add for task cards per column"; boards-redesign B10, S10): the
+  trigger turns into the in-place composer, which stays open after each card
+  (TasksController#create only appends the card and updates the count).
+  "Más opciones" opens the creation dialog (tasks/new).
 %>
-<div id="add-task-<%= column.id %>" class="add-task" data-controller="inline-edit">
-  <button type="button" class="add-task__trigger" data-inline-edit-target="display"
-        data-action="click->inline-edit#activate">
+<div id="add-task-<%= column.id %>" class="add-task" data-controller="composer"
+     data-composer-options-url-value="<%= new_column_task_path(column) %>"
+     data-action="composer:opened@window->composer#closeOther">
+  <button type="button" class="add-task__trigger" data-composer-target="trigger" data-action="composer#open">
     <%= icon('plus', class: 'add-task__icon') %>
     Agregar tarjeta
   </button>
-  <div class="add-task__form" data-inline-edit-target="form" hidden>
-    <%= render 'folders/inline_form', url: column_tasks_path(column), method: :post, value: nil,
-          placeholder: 'Nueva tarjeta', field_name: 'task[name]' %>
-  </div>
+  <%= render 'boards/composer', url: column_tasks_path(column), css_class: 'add-task__form',
+        field_name: 'task[name]', field_id: "composer-task-name-#{column.id}", label: 'Nombre de la tarjeta',
+        placeholder: '¿Qué hay que hacer?', submit_label: 'Agregar', with_options: true,
+        error_message: 'No se pudo agregar la tarjeta. Inténtalo de nuevo.' %>
 </div>

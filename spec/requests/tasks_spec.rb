@@ -43,6 +43,117 @@ RSpec.describe 'Tasks', type: :request do
     end
   end
 
+  # boards-redesign B10 (S10): the in-place composer keeps itself open, so the
+  # response only appends the card and refreshes the column's count.
+  describe 'POST /columns/:id/tasks from the composer (B10)' do
+    let(:turbo) { { Accept: 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' } }
+
+    it 'updates the column count without replacing the composer or closing a dialog' do
+      create(:task, column: column)
+
+      post column_tasks_path(column), params: { task: { name: 'Revisar PR' } }, headers: turbo
+
+      expect(response.body).to include(%(action="update" target="column-#{column.id}-count"><template>2</template>))
+      expect(response.body).not_to include(%(target="add-task-#{column.id}"))
+      expect(response.body).not_to include('target="task-detail-dialog"')
+    end
+
+    it 'saves a multiline name as a single line' do
+      post column_tasks_path(column), params: { task: { name: "Uno \r\n  dos\ntres" } }, headers: turbo
+
+      expect(column.tasks.order(:position).last.name).to eq('Uno dos tres')
+    end
+
+    it 'answers a write failure with 422 instead of redirecting' do
+      allow_any_instance_of(Task).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+
+      post column_tasks_path(column), params: { task: { name: 'Revisar PR' } }, headers: turbo
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(column.tasks.count).to eq(0)
+    end
+  end
+
+  # boards-redesign B10: "Más opciones" opens a creation dialog; nothing is
+  # created until it is saved.
+  describe 'GET /columns/:id/tasks/new' do
+    it 'renders the creation dialog prefilled with the name and column, creating nothing' do
+      expect do
+        get new_column_task_path(column, name: 'Con detalle')
+      end.not_to change(Task, :count)
+
+      expect(response).to have_http_status(:ok)
+      page = response.parsed_body
+      form = page.at_css('turbo-frame#task-detail-dialog form')
+      expect(form['action']).to eq(column_tasks_path(column))
+      expect(form.at_css('input[name="task[name]"]')['value']).to eq('Con detalle')
+      expect(form.at_css('select[name="task[column_id]"] option[selected]').text).to eq('To Do')
+      expect(form.css('select[name="task[column_id]"] option').map(&:text)).to eq(['To Do', 'In Progress', 'Done'])
+    end
+
+    it "returns 404 for another user's column" do
+      get new_column_task_path(create(:board, name: 'Ajeno').columns.first)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe 'POST /columns/:id/tasks from the creation dialog (B10)' do
+    let!(:done) { board.columns.find_by(name: 'Done') }
+    let(:headers) do
+      { 'Turbo-Frame' => 'task-detail-dialog',
+        Accept: 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
+    end
+
+    it 'creates the task in the chosen column, updates its count and closes the dialog' do
+      post column_tasks_path(column),
+           params: { task: { name: 'Revisar PR', description: 'Hoy', column_id: done.id } }, headers: headers
+
+      expect(done.tasks.reload.map(&:name)).to eq(['Revisar PR'])
+      expect(done.tasks.first.description).to eq('Hoy')
+      expect(column.tasks.count).to eq(0)
+      expect(response.body).to include(%(action="append" target="column-#{done.id}-tasks"))
+      expect(response.body).to include(%(action="update" target="column-#{done.id}-count"><template>1</template>))
+      expect(response.body).to include(%(action="update" target="task-detail-dialog"))
+    end
+
+    it 'returns 404 for a column of another board, even one the user owns' do
+      foreign = create(:board, user: user).columns.first
+
+      expect do
+        post column_tasks_path(column), params: { task: { name: 'X', column_id: foreign.id } }, headers: headers
+      end.not_to change(Task, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns 404 for another user's column" do
+      foreign = create(:board, name: 'Ajeno').columns.first
+
+      expect do
+        post column_tasks_path(column), params: { task: { name: 'X', column_id: foreign.id } }, headers: headers
+      end.not_to change(Task, :count)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it 're-renders the dialog with the typed values and a 422 on a write failure' do
+      allow_any_instance_of(Task).to receive(:save!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+
+      post column_tasks_path(column),
+           params: { task: { name: 'Falla', description: 'Sigue', column_id: done.id } }, headers: headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = response.parsed_body
+      expect(page.at_css('input[name="task[name]"]')['value']).to eq('Falla')
+      expect(page.at_css('textarea[name="task[description]"]').text.strip).to eq('Sigue')
+      expect(page.at_css('option[selected]').text).to eq('Done')
+      expect(page.at_css('.task-detail-dialog__error')['hidden']).to be_nil
+    end
+  end
+
   describe 'cross-user authorization' do
     let!(:other_board) { create(:board, name: 'Ajeno') }
     let!(:other_column) { other_board.columns.first }

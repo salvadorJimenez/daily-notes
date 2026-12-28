@@ -1,0 +1,42 @@
+<%#
+  Creation dialog, opened by the card composer's "Más opciones"
+  (boards-redesign B10, S10). Same frame, look and `dialog` controller as the
+  Task Detail dialog (tasks/show). Nothing is created until "Guardar"; the
+  form posts to the column the composer belongs to and TasksController#create
+  honors the column chosen here. Also re-rendered with `write_failed` on a
+  DB-level failure, keeping the typed values.
+%>
+<%= turbo_frame_tag 'task-detail-dialog' do %>
+  <dialog class="task-detail-dialog" data-controller="dialog task-draft" data-dialog-close-on-success-value="true"
+          data-task-draft-key-value="new-task-<%= @column.id %>" data-task-draft-creation-value="true"
+          data-task-draft-unsaved-value="<%= local_assigns.fetch(:write_failed, false) %>"
+          data-action="submit->dialog#guardSubmit submit->task-draft#keep
+                       turbo:before-fetch-response->dialog#checkResponse
+                       turbo:submit-end->dialog#handleSubmitEnd
+                       pointerdown->task-draft#pressed click->task-draft#clicked
+                       cancel->task-draft#discard turbo:submit-end->task-draft#submitEnded">
+    <div class="task-detail-dialog__header">
+      <h2 class="task-detail-dialog__title">Nueva tarea</h2>
+      <button type="button" class="task-detail-dialog__close"
+              data-action="click->task-draft#discard click->dialog#close" aria-label="Cerrar">&times;</button>
+    </div>
+
+    <p class="task-detail-dialog__draft" data-task-draft-target="notice" role="status" hidden>Cambios sin guardar</p>
+
+    <%= form_with model: @task, url: column_tasks_path(@column), method: :post, class: 'task-detail-form' do |f| %>
+      <%= render 'tasks/fields', f: f, columns: @column.board.columns, id_prefix: 'new_task',
+            name_options: { required: true, pattern: '.*\S.*', autofocus: true } %>
+
+      <p class="task-detail-dialog__error" data-dialog-target="error" aria-live="polite"
+         <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
+
+      <div class="task-detail-dialog__footer">
+        <div class="task-detail-dialog__actions">
+          <button type="button" class="task-detail-dialog__cancel"
+                  data-action="click->task-draft#discard click->dialog#close">Cancelar</button>
+          <%= f.submit 'Guardar', class: 'task-detail-dialog__save' %>
+        </div>
+      </div>
+    <% end %>
+  </dialog>
+<% end %>

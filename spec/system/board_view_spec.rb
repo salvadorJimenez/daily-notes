@@ -66,7 +66,7 @@ RSpec.describe 'Board View (Kanban render, append-only column/card creation)', t
       visit board_path(board)
 
       find('.column__add-trigger').click
-      field = find('.column__add-form .inline-form__input')
+      field = find('.column__add-form .composer__field')
       field.set('Review')
       field.send_keys(:enter)
 
@@ -86,7 +86,7 @@ RSpec.describe 'Board View (Kanban render, append-only column/card creation)', t
 
       column = find('.column', text: 'To Do')
       column.find('.add-task__trigger').click
-      field = column.find('.add-task__form .inline-form__input')
+      field = column.find('.add-task__form .composer__field')
       field.set('Revisar PR')
       field.send_keys(:enter)
 

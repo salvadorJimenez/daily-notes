@@ -64,6 +64,14 @@
   color: var(--color-text);
 }
 
+/* Edits restored after closing from the backdrop (spec S14). */
+.task-detail-dialog__draft {
+  margin: -8px 0 16px;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
 .task-detail-dialog__error {
   margin: -8px 0 16px;
   color: var(--color-error);
@@ -146,10 +154,13 @@
   text-decoration: underline;
 }
 
+/* The auto margin keeps the actions on the right when there is no delete
+   link (creation dialog). */
 .task-detail-dialog__actions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+  margin-left: auto;
 }
 
 /* T5/S9: one consistent 40px min-height for the modal action buttons

@@ -186,7 +186,7 @@ RSpec.describe 'Board View task reorder and cross-column move (drag-and-drop)', 
     visit board_path(board)
 
     find("#add-task-#{todo.id} .add-task__trigger").click
-    field = find("#add-task-#{todo.id} .inline-form__input")
+    field = find("#add-task-#{todo.id} .composer__field")
     field.set('Revisar PR')
     field.send_keys(:enter)
 

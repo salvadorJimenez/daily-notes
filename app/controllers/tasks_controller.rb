@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 # Task CRUD (boards-core WU2 create + WU3 task-detail, spec: board-view
-# "Inline quick-add for task cards per column", task-detail). `create` is
-# the name-only fast path — no `description`, no modal. `show`/`update`/
+# "Inline quick-add for task cards per column", task-detail). `create` serves
+# both the column's in-place composer (name only) and the creation dialog
+# that `new` renders (boards-redesign B10: name, description and column; the
+# request carrying `column_id` is what tells them apart). `show`/`update`/
 # `destroy`/`confirm_delete` are WU3's Task Detail modal: `show` loads the
 # edit form into the `task-detail-dialog` Turbo Frame (reuses
 # `dialog_controller.js`, zero new Stimulus controllers — design.md
@@ -24,7 +26,55 @@ class TasksController < ApplicationController
   include PositionRetryable
   include DeleteConfirmable
 
-  before_action :set_column, only: %i[create reorder]
+  # Everything only `new`/`create` need (boards-redesign B10, S10): the
+  # permitted params, the target column, the response streams and the
+  # composer's failure response.
+  module Creation
+    private
+
+    # The composer sends `:name` only; the creation dialog adds `:description`
+    # and `:column_id`.
+    def task_params
+      permitted = params.expect(task: %i[name description column_id])
+      permitted[:name] = single_line(permitted[:name]) if permitted.key?(:name)
+      permitted
+    end
+
+    # A name is one line, whatever the multiline composer field sends.
+    def single_line(name) = name.to_s.gsub(/\s*[\r\n]+\s*/, ' ').strip
+
+    # The column chosen in the creation dialog, limited to the composer's own
+    # board (same cross-board guard as `resolve_task_target_column!`); the
+    # composer's column otherwise.
+    def creation_target_column
+      column_id = task_params[:column_id]
+      column_id.present? ? @column.board.columns.find(column_id) : @column
+    end
+
+    def task_created_streams
+      streams = [
+        turbo_stream.append("column-#{@task.column_id}-tasks", partial: 'tasks/task', locals: { task: @task }),
+        turbo_stream.update("column-#{@task.column_id}-count", @task.column.tasks.count.to_s)
+      ]
+      streams << turbo_stream.update('task-detail-dialog', '') if task_params.key?(:column_id)
+      streams
+    end
+
+    # The composer's form is not frame-wrapped: the default redirect would
+    # reload the board and lose the typed name, so answer it with a plain 422
+    # (composer_controller.js keeps the text and shows the error).
+    def handle_write_failure(exception)
+      return super unless action_name == 'create' && !turbo_frame_request? && request.format.turbo_stream?
+
+      Log.warn('write action failed', message: exception.message, path: request.path, method: request.method)
+      head :unprocessable_content
+    end
+  end
+
+  # After WriteFailureHandling, so `handle_write_failure` can `super` into it.
+  include Creation
+
+  before_action :set_column, only: %i[new create reorder]
   before_action :set_task, only: %i[show update destroy confirm_delete move]
 
   # spec: task-detail "Task Detail modal opens pre-filled", "Column field
@@ -33,14 +83,19 @@ class TasksController < ApplicationController
   # ivar juggling needed beyond `@task` itself.
   def show; end
 
+  # boards-redesign B10: the creation dialog, prefilled with the name typed in
+  # the composer. Builds nothing in the database.
+  def new
+    @task = Task.new(column: @column, name: single_line(params[:name]))
+  end
+
+  # The composer stays open after each card, so the response never replaces
+  # it: append the card and refresh the column's count.
   def create
-    @task = @column.tasks.build(task_params)
+    @task = creation_target_column.tasks.build(task_params.except(:column_id))
     save_with_position_retry!(@task)
 
-    render turbo_stream: [
-      turbo_stream.append("column-#{@column.id}-tasks", partial: 'tasks/task', locals: { task: @task }),
-      turbo_stream.replace("add-task-#{@column.id}", partial: 'columns/add_task', locals: { column: @column })
-    ]
+    render turbo_stream: task_created_streams
   end
 
   # spec: task-detail "Changing and saving the Column field moves the task",
@@ -232,11 +287,6 @@ class TasksController < ApplicationController
     @task = current_user.tasks.find(params.expect(:id))
   end
 
-  # `:name` only — `description` stays blank, per the quick-add fast path.
-  def task_params
-    params.expect(task: [:name])
-  end
-
   # Full Task Detail modal Save — `:name`, `:description`, and `:column_id`
   # (the non-drag move mechanism, spec: task-detail).
   def task_update_params
@@ -251,16 +301,13 @@ class TasksController < ApplicationController
     board_path(@column&.board || @task.board)
   end
 
-  # `update`/`destroy` are the only frame-scoped write actions here (`show`
-  # loads the form into `task-detail-dialog`; `confirm_delete` loads the
-  # confirmation into `delete-dialog`) — `create`'s quick-add form is not
-  # frame-wrapped, so it never reaches this method (see
-  # WriteFailureHandling#handle_write_failure's `turbo_frame_request?`
-  # branch). Re-rendering `@task`'s current in-memory state (edits already
+  # `create` (from the creation dialog), `update` and `destroy` are the
+  # frame-scoped write actions here. Re-rendering `@task`'s current in-memory state (edits already
   # `assign_attributes`-applied, just not persisted) means a failed Save
   # doesn't discard what the user typed.
   def render_write_failure_in_frame
     case action_name
+    when 'create' then render 'tasks/new', locals: { write_failed: true }, status: :unprocessable_content
     when 'update' then render_task_detail_write_failure
     when 'destroy' then render_delete_confirmation_write_failure
     else super
