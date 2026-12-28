@@ -1,0 +1,145 @@
+<%# boards-redesign B14 (S17), design/settings-modal/01-secciones.html: the
+    "Configuración" modal, opened by the sidebar's settings button. A native
+    <dialog> (focus trap, backdrop, Esc); `settings-modal` opens and closes it
+    and drives the two tabs. Every choice applies and saves at once:
+    `settings` for the note display preferences (PATCH /preference),
+    `theme` for the theme cookies. It is never restored open. %>
+<%
+  note_settings = [
+    ['font', 'note_font', 'data-note-font', 'Tipografía',
+     'La letra del contenido de tus notas. Los menús no cambian.',
+     User::NOTE_FONTS, { 'sans' => 'Sans', 'serif' => 'Serif', 'mono' => 'Mono' }],
+    ['size', 'note_text_size', 'data-note-size', 'Tamaño de texto',
+     'Qué tan grande se lee el texto y sus títulos.',
+     User::NOTE_TEXT_SIZES, { 'sm' => 'Pequeño', 'md' => 'Normal', 'lg' => 'Grande', 'xl' => 'Muy grande' }],
+    ['line-height', 'note_line_height', 'data-note-line-height', 'Interlineado',
+     'El espacio entre renglones. Más amplio cansa menos en textos largos.',
+     User::NOTE_LINE_HEIGHTS, { 'compact' => 'Compacto', 'normal' => 'Normal', 'roomy' => 'Amplio' }],
+    ['width', 'note_width', 'data-note-width', 'Ancho del documento',
+     'Cuánto ocupa la nota a lo ancho de la pantalla.',
+     User::NOTE_WIDTHS, { 'narrow' => 'Angosto', 'normal' => 'Normal', 'wide' => 'Ancho', 'full' => 'Completo' }]
+  ]
+  themes = {
+    'light' => ['Claro', 'Fondo blanco, ideal de día.'],
+    'dark' => ['Oscuro', 'Para ambientes con poca luz.'],
+    'warm' => ['Cálido', 'Tonos amarillentos que cansan menos la vista.']
+  }
+%>
+<dialog class="settings-dialog" aria-labelledby="settings-title" aria-describedby="settings-subtitle"
+        data-controller="settings" data-settings-modal-target="dialog"
+        data-settings-url-value="<%= preference_path %>"
+        data-action="change->settings#changePreference
+                     close->settings-modal#closed
+                     pointerdown->settings-modal#pressed
+                     click->settings-modal#clicked">
+  <div class="settings-dialog__head">
+    <div>
+      <h2 class="settings-dialog__title" id="settings-title">Configuración</h2>
+      <p class="settings-dialog__subtitle" id="settings-subtitle">Los cambios se aplican y se guardan al instante.</p>
+    </div>
+    <button type="button" class="settings-dialog__close" data-action="settings-modal#close" aria-label="Cerrar">×</button>
+  </div>
+
+  <div class="settings-dialog__columns">
+    <div class="settings-dialog__nav" role="tablist" aria-label="Secciones" aria-orientation="vertical"
+         data-settings-modal-target="tablist" data-action="keydown->settings-modal#navigate">
+      <% { 'appearance' => ['sun', 'Apariencia'], 'notes' => ['file', 'Notas'] }.each do |key, (icon_name, label)| %>
+        <% selected = key == 'appearance' %>
+        <button type="button" role="tab" class="settings-dialog__tab" id="settings-tab-<%= key %>"
+                aria-controls="settings-panel-<%= key %>" aria-selected="<%= selected %>"
+                tabindex="<%= selected ? 0 : -1 %>"
+                data-settings-modal-target="tab" data-action="settings-modal#select">
+          <%= icon(icon_name, class: 'settings-dialog__tab-icon') %>
+          <%= label %>
+        </button>
+      <% end %>
+    </div>
+
+    <div class="settings-dialog__body">
+      <%# boards-redesign B13 (S16): Claro / Oscuro / Cálido, and the warm
+          theme's intensity, shown only while Cálido is active. Native radios,
+          applied and stored in cookies by the `theme` controller. With no
+          cookie the server checks none and the controller marks the one the
+          computer's setting resolves to. %>
+      <section role="tabpanel" id="settings-panel-appearance" aria-labelledby="settings-tab-appearance"
+               data-controller="theme" data-settings-modal-target="panel">
+        <div class="settings-row">
+          <div class="settings-row__text">
+            <h3 class="settings-row__title" id="settings-theme-title">Tema</h3>
+            <p class="settings-row__description" id="settings-theme-description">Los colores de toda la aplicación, incluidos tus tableros y notas.</p>
+          </div>
+          <fieldset class="settings-themes" role="radiogroup" aria-labelledby="settings-theme-title"
+                    aria-describedby="settings-theme-description">
+            <% themes.each do |value, (label, hint)| %>
+              <label class="settings-theme">
+                <%= radio_button_tag 'theme_choice', value, current_theme.value == value,
+                      class: 'settings-theme__input', autocomplete: 'off',
+                      aria: { labelledby: "settings-theme-#{value}", describedby: "settings-theme-#{value}-hint" },
+                      data: { theme_target: 'choice', action: 'change->theme#choose' } %>
+                <span class="settings-theme__swatch settings-theme__swatch--<%= value %>" aria-hidden="true"><i></i><b></b></span>
+                <span class="settings-theme__name" id="settings-theme-<%= value %>"><%= label %></span>
+                <span class="settings-theme__hint" id="settings-theme-<%= value %>-hint"><%= hint %></span>
+              </label>
+            <% end %>
+          </fieldset>
+        </div>
+
+        <div class="settings-row" data-theme-target="intensityGroup" <%= 'hidden' unless current_theme.warm? %>>
+          <div class="settings-row__text">
+            <h3 class="settings-row__title" id="settings-intensity-title">Intensidad del cálido</h3>
+            <p class="settings-row__description" id="settings-intensity-description">Cuánto amarillo tiene el tema Cálido. Sube la intensidad si el blanco todavía te molesta.</p>
+          </div>
+          <fieldset class="settings-segments" role="radiogroup" aria-labelledby="settings-intensity-title"
+                    aria-describedby="settings-intensity-description">
+            <% { 'soft' => 'Suave', 'medium' => 'Medio', 'strong' => 'Fuerte' }.each do |value, label| %>
+              <label class="settings-segments__option">
+                <%= radio_button_tag 'theme_intensity', value, current_theme.intensity == value,
+                      class: 'settings-segments__input', autocomplete: 'off',
+                      data: { theme_target: 'intensity', action: 'change->theme#chooseIntensity' } %>
+                <span class="settings-segments__label"><%= label %></span>
+              </label>
+            <% end %>
+          </fieldset>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="settings-panel-notes" aria-labelledby="settings-tab-notes"
+               data-settings-modal-target="panel" hidden>
+        <%# Follows the same html[data-note-*] attributes as the note editor
+            (settings.css, note_editor.css). %>
+        <div class="settings-preview">
+          <p class="settings-preview__caption">VISTA PREVIA DE UNA NOTA</p>
+          <div class="settings-preview__sheet note-editor--sans">
+            <p class="settings-preview__heading">Plan de estudio</p>
+            <p>Leer sobre embeddings y armar un ejemplo pequeño que corra en mi máquina antes del viernes.</p>
+          </div>
+        </div>
+
+        <% note_settings.each do |key, preference, attribute, title, description, values, labels| %>
+          <div class="settings-row">
+            <div class="settings-row__text">
+              <h3 class="settings-row__title" id="settings-<%= key %>-title"><%= title %></h3>
+              <p class="settings-row__description" id="settings-<%= key %>-description"><%= description %></p>
+            </div>
+            <fieldset class="settings-segments" role="radiogroup" aria-labelledby="settings-<%= key %>-title"
+                      aria-describedby="settings-<%= key %>-description"
+                      data-settings-attribute="<%= attribute %>" data-settings-preference="<%= preference %>">
+              <% values.each do |value| %>
+                <label class="settings-segments__option">
+                  <%= radio_button_tag preference, value, current_user.public_send(preference) == value,
+                        class: 'settings-segments__input', autocomplete: 'off' %>
+                  <span class="settings-segments__label"><%= labels[value] %></span>
+                </label>
+              <% end %>
+            </fieldset>
+          </div>
+        <% end %>
+      </section>
+    </div>
+  </div>
+
+  <div class="settings-dialog__foot">
+    <p class="settings-dialog__storage">Las opciones de notas se guardan en tu cuenta; el tema, en este navegador.</p>
+    <button type="button" class="settings-dialog__done" data-action="settings-modal#close">Listo</button>
+  </div>
+</dialog>

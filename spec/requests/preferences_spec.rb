@@ -56,7 +56,7 @@ RSpec.describe 'Preferences', type: :request do
   end
 
   # visual-improvements V3 (S3): the 4 new note display preferences join the
-  # whitelist. JSON requests (the settings menu's fetch) answer 204 on a
+  # whitelist. JSON requests (the settings dialog's fetch) answer 204 on a
   # valid update and 422 on an invalid one WITHOUT persisting; HTML requests
   # keep the plain redirect behavior exactly.
   describe 'PATCH /preference — note display preferences (V3/S3)' do
@@ -119,7 +119,7 @@ RSpec.describe 'Preferences', type: :request do
     def rendered_view
       get board_path(board)
       page = response.parsed_body
-      checked = page.css('[role="radiogroup"] input[type="radio"][checked]').pluck('value')
+      checked = page.css('.view-switcher[role="radiogroup"] input[type="radio"][checked]').pluck('value')
       [page.at_css('.board-view')['data-view'], checked]
     end
 

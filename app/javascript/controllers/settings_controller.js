@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
-// visual-improvements V3 (S3, decision L8): the sidebar settings popover's
-// live-apply half. Each radio group in _sidebar.html.erb carries
+// visual-improvements V3 (S3, decision L8): the live-apply half of the note
+// settings. Each radio group in shared/_settings_dialog carries
 // `data-settings-attribute` (the <html> attribute to flip, e.g.
 // "data-note-font") and `data-settings-preference` (the /preference column
 // name, e.g. "note_font"); on a radio `change` this controller sets the
@@ -15,12 +15,22 @@ import { Controller } from "@hotwired/stimulus"
 // validation), and the JSON endpoint answers 204/422 — no redirect, no page
 // change.
 //
+// <html> outlives Turbo visits, so connect() re-checks the groups' radios from
+// it: a cached page (browser Back) never shows an older choice.
+//
 // boards-redesign B7 (S7): the board view switcher
 // (boards/_view_switcher.html.erb) reuses this with
 // `data-settings-scope`, a selector for the ancestor that takes the attribute
 // instead of <html>.
 export default class extends Controller {
   static values = { url: String }
+
+  connect() {
+    this.element.querySelectorAll("[data-settings-preference]").forEach((group) => {
+      const value = document.documentElement.getAttribute(group.getAttribute("data-settings-attribute"))
+      group.querySelectorAll("input[type=radio]").forEach((radio) => { radio.checked = radio.value === value })
+    })
+  }
 
   changePreference(event) {
     const input = event.target

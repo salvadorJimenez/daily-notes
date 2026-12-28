@@ -76,7 +76,8 @@ turbo-frame {
 .board-view svg,
 .note-editor svg,
 .delete-dialog svg,
-.task-detail-dialog svg {
+.task-detail-dialog svg,
+.settings-dialog svg {
   display: block;
   flex-shrink: 0;
 }

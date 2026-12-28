@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 # visual-improvements V3 (S3): signed-in users choose the theme in the
-# sidebar's settings popover (the floating toggle only remains on signed-out
+# sidebar's "Configuración" dialog (boards-redesign B14) (the floating toggle only remains on signed-out
 # pages — see the last contexts). Since boards-redesign B13 that control is
 # the Claro / Oscuro / Cálido radio group (Cálido: warm_theme_spec.rb); the
 # same `theme` Stimulus controller flips html[data-theme] and writes the
@@ -34,16 +34,16 @@ RSpec.describe 'Theme toggle', type: :system do
 
   def open_settings
     find('.sidebar-settings__trigger').click
-    expect(page).to have_selector('.sidebar-settings__panel:not([hidden])')
+    expect(page).to have_selector('dialog.settings-dialog[open]')
   end
 
   def choose_theme(label)
     open_settings
-    choose(label)
-    # Close the popover again (Escape): near the sidebar's bottom the open
-    # panel flips ABOVE the trigger and covers it, so a second choice within
-    # the same page must reopen through a closed panel.
-    find('body').send_keys(:escape)
+    choose(label, allow_label_click: true)
+    # Close the dialog again (Escape): it is modal, so a second choice within
+    # the same page must reopen through a closed dialog.
+    page.driver.browser.action.send_keys(:escape).perform
+    expect(page).to have_no_selector('dialog.settings-dialog[open]', visible: :all)
   end
 
   def theme_cookie
@@ -56,7 +56,7 @@ RSpec.describe 'Theme toggle', type: :system do
     ).downcase
   end
 
-  context 'signed-in (the theme is chosen in the settings menu)' do
+  context 'signed-in (the theme is chosen in the settings dialog)' do
     before { login! }
 
     it 'writes a theme=dark cookie (1yr, SameSite=Lax) and reflects it immediately' do

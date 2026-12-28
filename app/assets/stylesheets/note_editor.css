@@ -44,7 +44,7 @@ html[data-note-width="full"] { --note-width: none; }
 
 /* Folder the note lives in, shown above the title for context only.
    (The old `padding-right: 64px` reservation for the fixed theme toggle is
-   gone with V3/S3: the toggle moved inside the sidebar's settings popover.) */
+   gone with V3/S3: the toggle moved inside the sidebar's settings.) */
 .note-editor__breadcrumb {
   display: flex;
   align-items: center;
@@ -76,7 +76,7 @@ html[data-note-width="full"] { --note-width: none; }
    area while the document scrolls (the background token paints over the
    scrolled-under text). (V3/S3: the old 64px right padding reserved for
    the fixed theme toggle is gone — the toggle moved into the sidebar's
-   settings popover.) */
+   settings.) */
 .note-editor__toolbar {
   position: sticky;
   top: 0;

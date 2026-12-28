@@ -23,7 +23,7 @@
 # the model's inclusion validation, is NOT persisted, and still answers
 # with the plain redirect — no 500 (T6/S6).
 #
-# JSON requests (the fetch of the settings popover, V3/S3, and of the board
+# JSON requests (the fetch of the settings dialog, V3/S3, and of the board
 # view switcher, B7) answer instead with
 # `head :no_content` on a valid update and `head :unprocessable_content`
 # on an invalid one — the popover applies the choice live on the client

@@ -157,7 +157,8 @@ RSpec.describe 'Boards', type: :request do
       get board_path(board)
       ids = response.parsed_body.css('[id]').pluck('id')
       get task_path(tasks.first)
-      ids += response.parsed_body.css('dialog [id]').pluck('id')
+      # Only the task dialog is loaded into the board page's frame.
+      ids += response.parsed_body.css('.task-detail-dialog [id]').pluck('id')
 
       expect(ids.tally.select { |_, count| count > 1 }.keys).to eq([])
     end

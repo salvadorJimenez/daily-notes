@@ -1,0 +1,432 @@
+/*
+ * The "Configuración" modal (boards-redesign B14, S17, mockup
+ * design/settings-modal/01-secciones.html), shared/_settings_dialog: a head,
+ * two sections picked in a left nav, and a footer. Only the body between them
+ * scrolls, so short windows keep the title and "Listo" in reach. Below 640px
+ * the nav goes on top and the rows stack.
+ *
+ * Existing --color-* tokens only (theme.css), except the theme cards'
+ * swatches, which show each theme's own colors whatever the current one is.
+ */
+
+.settings-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 0;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+
+.settings-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-dialog::backdrop {
+  background-color: rgb(0 0 0 / 40%);
+}
+
+.settings-dialog__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.settings-dialog__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.settings-dialog__subtitle {
+  margin: 4px 0 0;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+}
+
+.settings-dialog__close {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-secondary);
+  font-size: 1.5rem;
+  line-height: 1;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.settings-dialog__close:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.settings-dialog__columns {
+  display: grid;
+  flex: 0 1 470px;
+  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 160px;
+}
+
+.settings-dialog__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-right: 1px solid var(--color-border);
+}
+
+.settings-dialog__tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.settings-dialog__tab:hover,
+.settings-dialog__tab[aria-selected='true'] {
+  background-color: var(--color-inset);
+}
+
+.settings-dialog__tab[aria-selected='true'] {
+  font-weight: 700;
+}
+
+.settings-dialog__tab-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.settings-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 24px 16px;
+}
+
+.settings-dialog__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-dialog__storage {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+}
+
+.settings-dialog__done {
+  min-height: 36px;
+  margin-left: auto;
+  padding: 8px 20px;
+  color: var(--color-on-accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  background-color: var(--color-accent);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.settings-dialog__done:hover {
+  background-color: var(--color-accent-hover);
+}
+
+/* One setting: title and description, then its control, which wraps under
+   them when they do not fit side by side. */
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.settings-row:last-child {
+  border-bottom: none;
+}
+
+.settings-row[hidden] {
+  display: none;
+}
+
+/* The last row of a section has no rule under it, shown or not. */
+.settings-row:has(+ .settings-row[hidden]) {
+  border-bottom: none;
+}
+
+.settings-row__text {
+  flex: 1 1 200px;
+}
+
+.settings-row__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.settings-row__description {
+  margin: 4px 0 0;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+/* Segmented control over native radios, like the board view switcher: one tab
+   stop per group and arrow keys change the choice. */
+.settings-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px;
+  background-color: var(--color-inset);
+  border: none;
+  border-radius: 8px;
+}
+
+.settings-segments__option {
+  position: relative;
+  display: flex;
+}
+
+.settings-segments__input,
+.settings-theme__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.settings-segments__label {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.settings-segments__input:checked + .settings-segments__label {
+  color: var(--color-on-accent);
+  font-weight: 700;
+  background-color: var(--color-accent);
+}
+
+.settings-segments__input:focus-visible + .settings-segments__label {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Theme cards: the radio covers its whole card. */
+.settings-themes {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.settings-theme {
+  position: relative;
+  display: block;
+  padding: 8px;
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.settings-theme:has(:checked) {
+  background-color: var(--color-inset);
+  border-color: var(--color-accent);
+}
+
+.settings-theme:has(:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The radio's own ring would be drawn with it, invisible: the card has it. */
+.settings-theme__input:focus-visible {
+  outline: none;
+}
+
+.settings-theme__swatch {
+  display: flex;
+  gap: 6px;
+  height: 64px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.settings-theme__swatch i {
+  width: 28%;
+  border-radius: 4px;
+}
+
+.settings-theme__swatch b {
+  flex: 1;
+  height: 20px;
+  border-radius: 4px;
+}
+
+/* Background, surface and border of each theme (theme.css). */
+.settings-theme__swatch--light { background-color: #F5F7FA; }
+.settings-theme__swatch--light i { background-color: #FFFFFF; }
+.settings-theme__swatch--light b { background-color: #E2E8F0; }
+.settings-theme__swatch--dark { background-color: #0F172A; }
+.settings-theme__swatch--dark i { background-color: #1E293B; }
+.settings-theme__swatch--dark b { background-color: #334155; }
+.settings-theme__swatch--warm { background-color: #F4E8C4; }
+.settings-theme__swatch--warm i { background-color: #FAF0D0; }
+.settings-theme__swatch--warm b { background-color: #DECB93; }
+
+.settings-theme__name {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.settings-theme__hint {
+  display: block;
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* The note preview follows the same html[data-note-*] attributes as the
+   editor: size and line height through its custom properties, the font through
+   .note-editor--sans. The width is a share of the preview, not the editor's
+   pixels, which would not fit in the dialog. */
+.settings-preview {
+  height: 150px;
+  margin-top: 12px;
+  padding: 16px;
+  overflow: hidden;
+  background-color: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.settings-preview__caption {
+  margin: 0 0 8px;
+  color: var(--color-secondary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.settings-preview__sheet {
+  max-width: 75%;
+  margin: 0 auto;
+  font-size: var(--note-font-size, 1rem);
+  line-height: var(--note-line-height, 1.6);
+}
+
+html[data-note-width="narrow"] .settings-preview__sheet { max-width: 55%; }
+html[data-note-width="wide"] .settings-preview__sheet { max-width: 90%; }
+html[data-note-width="full"] .settings-preview__sheet { max-width: 100%; }
+
+.settings-preview__sheet p {
+  margin: 0 0 0.5em;
+}
+
+.settings-preview__sheet .settings-preview__heading {
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+/* The preview stays in view while the settings scroll under it, when there is
+   room for both; focused controls then scroll below it. */
+@media (min-width: 641px) and (min-height: 600px) {
+  .settings-preview {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .settings-dialog__body:has(#settings-panel-notes:not([hidden])) {
+    scroll-padding-top: 170px;
+  }
+}
+
+@media (max-width: 640px) {
+  .settings-dialog__head,
+  .settings-dialog__foot {
+    padding: 12px 16px;
+  }
+
+  .settings-dialog__columns {
+    flex-basis: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settings-dialog__nav {
+    flex-direction: row;
+    padding: 8px 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .settings-dialog__body {
+    padding: 4px 16px 16px;
+  }
+
+  .settings-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .settings-row__text {
+    flex-basis: auto;
+  }
+
+  .settings-themes {
+    grid-template-columns: minmax(0, 1fr);
+    align-self: stretch;
+    flex-basis: auto;
+  }
+}

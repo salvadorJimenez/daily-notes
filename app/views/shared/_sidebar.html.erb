@@ -138,93 +138,16 @@
     <%= icon('circle-user-round', class: 'sidebar-user-row__icon') %>
     <span class="sidebar-user-row__name"><%= current_user.email %></span>
 
-    <%# visual-improvements V3 (S3, decision L8): per-user settings popover
-        between the email and "Cerrar sesión" — Tipografía, Tamaño de
-        texto, Interlineado, Ancho del documento (radio groups; the
-        `settings` controller applies the choice live on <html> and PATCHes
-        /preference in the background) plus the THEME choice (the floating
-        corner toggle only renders on signed-out pages). Reuses
-        the shared `popover` controller: the panel is a sibling of the
-        trigger button and carries data-popover-target="panel" hidden. %>
-    <div class="sidebar-settings"
-         data-controller="popover settings"
-         data-settings-url-value="<%= preference_path %>"
-         data-action="change->settings#changePreference theme:changed->popover#reposition">
-      <button type="button" class="sidebar-settings__trigger" data-action="click->popover#toggle" aria-label="Ajustes" aria-haspopup="true">
+    <%# visual-improvements V3 (S3, decision L8) and boards-redesign B14
+        (S17): the settings button between the email and "Cerrar sesión" opens
+        the "Configuración" modal (shared/_settings_dialog). The floating theme
+        button only renders on signed-out pages. %>
+    <div class="sidebar-settings" data-controller="settings-modal">
+      <button type="button" class="sidebar-settings__trigger" data-settings-modal-target="trigger"
+              data-action="settings-modal#open" aria-label="Configuración" aria-haspopup="dialog">
         <%= icon('more-horizontal', class: 'sidebar-settings__trigger-icon') %>
       </button>
-      <div class="sidebar-settings__panel" data-popover-target="panel" hidden>
-        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-font" data-settings-preference="note_font">
-          <legend class="sidebar-settings__legend">Tipografía</legend>
-          <% User::NOTE_FONTS.each do |value| %>
-            <label class="sidebar-settings__option">
-              <%= radio_button_tag "note_font", value, current_user.note_font == value, class: 'sidebar-settings__radio' %>
-              <%= { 'sans' => 'Sans', 'serif' => 'Serif', 'mono' => 'Mono' }[value] %>
-            </label>
-          <% end %>
-        </fieldset>
-
-        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-size" data-settings-preference="note_text_size">
-          <legend class="sidebar-settings__legend">Tamaño de texto</legend>
-          <% User::NOTE_TEXT_SIZES.each do |value| %>
-            <label class="sidebar-settings__option">
-              <%= radio_button_tag "note_text_size", value, current_user.note_text_size == value, class: 'sidebar-settings__radio' %>
-              <%= { 'sm' => 'Pequeño', 'md' => 'Normal', 'lg' => 'Grande', 'xl' => 'Muy grande' }[value] %>
-            </label>
-          <% end %>
-        </fieldset>
-
-        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-line-height" data-settings-preference="note_line_height">
-          <legend class="sidebar-settings__legend">Interlineado</legend>
-          <% User::NOTE_LINE_HEIGHTS.each do |value| %>
-            <label class="sidebar-settings__option">
-              <%= radio_button_tag "note_line_height", value, current_user.note_line_height == value, class: 'sidebar-settings__radio' %>
-              <%= { 'compact' => 'Compacto', 'normal' => 'Normal', 'roomy' => 'Amplio' }[value] %>
-            </label>
-          <% end %>
-        </fieldset>
-
-        <fieldset class="sidebar-settings__group" data-settings-attribute="data-note-width" data-settings-preference="note_width">
-          <legend class="sidebar-settings__legend">Ancho del documento</legend>
-          <% User::NOTE_WIDTHS.each do |value| %>
-            <label class="sidebar-settings__option">
-              <%= radio_button_tag "note_width", value, current_user.note_width == value, class: 'sidebar-settings__radio' %>
-              <%= { 'narrow' => 'Angosto', 'normal' => 'Normal', 'wide' => 'Ancho', 'full' => 'Completo' }[value] %>
-            </label>
-          <% end %>
-        </fieldset>
-
-        <%# boards-redesign B13 (S16): Claro / Oscuro / Cálido, and the warm
-            theme's intensity, shown only while Cálido is active. Native
-            radios, applied and stored in cookies by the `theme` controller.
-            With no cookie the server checks none and the controller marks
-            the one the computer's setting resolves to. %>
-        <div class="sidebar-settings__theme-group" data-controller="theme">
-          <fieldset class="sidebar-settings__group">
-            <legend class="sidebar-settings__legend">Tema</legend>
-            <% { 'light' => 'Claro', 'dark' => 'Oscuro', 'warm' => 'Cálido' }.each do |value, label| %>
-              <label class="sidebar-settings__option">
-                <%= radio_button_tag 'theme_choice', value, current_theme.value == value,
-                      class: 'sidebar-settings__radio', autocomplete: 'off',
-                      data: { theme_target: 'choice', action: 'change->theme#choose' } %>
-                <%= label %>
-              </label>
-            <% end %>
-          </fieldset>
-
-          <fieldset class="sidebar-settings__group" data-theme-target="intensityGroup" <%= 'hidden' unless current_theme.warm? %>>
-            <legend class="sidebar-settings__legend">Intensidad</legend>
-            <% { 'soft' => 'Suave', 'medium' => 'Medio', 'strong' => 'Fuerte' }.each do |value, label| %>
-              <label class="sidebar-settings__option">
-                <%= radio_button_tag 'theme_intensity', value, current_theme.intensity == value,
-                      class: 'sidebar-settings__radio', autocomplete: 'off',
-                      data: { theme_target: 'intensity', action: 'change->theme#chooseIntensity' } %>
-                <%= label %>
-              </label>
-            <% end %>
-          </fieldset>
-        </div>
-      </div>
+      <%= render 'shared/settings_dialog' %>
     </div>
 
     <%= button_to 'Cerrar sesión', destroy_user_session_path, method: :delete, class: 'sidebar-user-row__logout' %>

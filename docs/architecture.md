@@ -24,7 +24,7 @@ frontend and no JS build step.
 flowchart TB
   subgraph Browser
     TD[Turbo Drive / Frames / Streams]
-    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · date_field · labels · checklist · theme · password_visibility]
+    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog · settings · settings_modal<br/>inline_edit · popover · sortable · task_draft · date_field · labels · checklist · theme · password_visibility]
   end
 
   subgraph Rails["Rails application"]
@@ -187,6 +187,17 @@ dialogs on a backdrop click: unsaved edits stay in memory (never saved on
 their own) until that dialog is reopened, saved or cancelled. The delete
 confirmation does not use it.
 
+### Settings dialog
+
+The sidebar's settings button opens "Configuración" (`shared/_settings_dialog`),
+a modal native `<dialog>` with two tabs: Apariencia (theme and warm intensity)
+and Notas (font, text size, line height and width, with a preview).
+`settings_modal_controller.js` opens and closes it, returns focus to the button,
+drives the tabs and closes it before Turbo caches the page. There is no save
+button: `settings_controller.js` sets `data-note-*` on `<html>` and saves each
+note choice in the user's account with `PATCH /preference`, and
+`theme_controller.js` keeps the theme in this browser's cookies.
+
 ### Board views
 
 A board shows as cards (columns side by side, 188px to 260px wide) or as a
@@ -278,9 +289,9 @@ contents-aware (`DeleteConfirmable`). Failures go through
 | Notes domain | `app/models/{folder,note}.rb`, `app/models/notes/**` (the Tiptap document validator), `app/models/block.rb` + `app/models/blocks/**` (legacy, kept for the discard step), `app/controllers/{folders,notes}_controller.rb`, `app/views/{folders,notes}/**` |
 | Boards domain | `app/models/{board,column,task,label,task_label,checklist_item}.rb`, `app/controllers/{boards,columns,tasks,labels}_controller.rb`, `app/views/{boards,columns,tasks,labels}/**` |
 | Ordering | `app/models/concerns/positionable.rb`, `app/controllers/concerns/position_retryable.rb`, `app/javascript/controllers/sortable_controller.js` |
-| Shared UI | `app/views/layouts/application.html.erb`, `app/views/shared/{_sidebar,_context_menu}`, `app/views/delete_confirmations/_dialog`, `app/views/icons/*` (inline SVG via `icon()` helper) |
+| Shared UI | `app/views/layouts/application.html.erb`, `app/views/shared/{_sidebar,_settings_dialog,_context_menu}`, `app/views/delete_confirmations/_dialog`, `app/views/icons/*` (inline SVG via `icon()` helper) |
 | Theming | `app/models/theming/preference.rb`, `app/controllers/concerns/themeable.rb`, `app/assets/stylesheets/theme.css`, `theme_controller.js` |
-| Styles | `app/assets/stylesheets/*.css`: `theme`, `application`, `auth`, `sidebar`, `notes_crud`, `note_editor`, `board_view`, `task_detail` |
+| Styles | `app/assets/stylesheets/*.css`: `theme`, `application`, `auth`, `sidebar`, `notes_crud`, `note_editor`, `board_view`, `task_detail`, `settings` |
 | Logging | `app/lib/log.rb`, `app/lib/json_log_formatter.rb` |
 | Specs | `spec/models`, `spec/requests`, `spec/system` (headless Chrome), `spec/factories`, `spec/support` |
 | Specs of record | `openspec/specs/*/spec.md`; delivered changes in `openspec/changes/archive/`; in-flight work in `odd/tasks/` |

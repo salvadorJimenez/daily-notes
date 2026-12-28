@@ -38,7 +38,7 @@ class User < ApplicationRecord
   NOTES_SORTS = %w[created_asc created_desc name_asc name_desc updated_desc].freeze
 
   # visual-improvements V3 (S3, decision L8): the per-user note display
-  # preferences behind the sidebar's settings popover, each a discrete
+  # preferences behind the sidebar's settings dialog, each a discrete
   # step applied server-side as an `html[data-note-*]` attribute
   # (app/views/layouts/application.html.erb) and consumed by
   # note_editor.css custom properties. `note_font` only affects notes

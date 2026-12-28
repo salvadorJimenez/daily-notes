@@ -8,7 +8,7 @@ const THEMES = ["light", "dark", "warm"]
 // `prefers-color-scheme` when no explicit choice has been made yet.
 //
 // Two controls use it: the floating light/dark toggle of the signed-out pages
-// (`toggle`), and the settings menu's Claro / Oscuro / Cálido radios with the
+// (`toggle`), and the settings dialog's Claro / Oscuro / Cálido radios with the
 // warm theme's intensity (boards-redesign B13, stored in `theme_intensity`).
 //
 // <html> outlives Turbo visits and is the source of truth: connect() re-syncs
@@ -37,8 +37,6 @@ export default class extends Controller {
   apply(theme) {
     this.store("data-theme", "theme", theme)
     this.sync()
-    // The settings menu changes height when the intensity shows or hides.
-    this.dispatch("changed")
   }
 
   store(attribute, name, value) {
