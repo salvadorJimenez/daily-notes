@@ -12,7 +12,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
-- [ ] B2 (S1, S5) drag and drop: whole-card drag, animation, drop placeholder, usable empty columns, touch — commit: pending
+- [x] B2 (S1, S5) drag and drop: whole-card drag, animation, drop placeholder, usable empty columns, touch — commit: 6ffe440
 - [ ] B3 (S1, S7) cards view redesigned as mockup B — commit: pending
 - [ ] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: pending
 - [ ] B4 (S2) due date — commit: pending
@@ -26,3 +26,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L4 (exploration): unnatural drag comes from native HTML5 drag (`forceFallback: false`), no animation/placeholder styles, handle-only dragging, empty columns without a drop area, fixed 280px columns. Constraint: `sortable_controller.js` documents a nested-Sortable bug under fallback mode; system specs use `spec/support/native_drag_helper.rb`. Reorder/move endpoints (`ids[]`, `column_id`, `head :ok`) stay.
 - L5 (agent): B1 verified in the browser on the three artboards: a simulated drag moves a card between columns and leaves no leftover, a drag does not open the detail, a plain click does. design/boards-redesign/: A 01-carriles, B 02-tarjetas-ricas, C 03-lista-agrupada. Waiting for the owner's choice (S6) before production code.
 - L6 (user, verbatim, choosing the mockup): "Me gusta la opcion B y C, pudiera ser que coexistieran las 2? haciendo que pueda cambiar entre una vista u otra?" Agent: yes; S7, B3 rewritten, B7 added (runs after B3); the per-user storage is the agent's default, told to the owner.
+- L7 (agent): B2 done (route: worker, the context backstop fired). Stays on native HTML5 drag (avoids the nested-Sortable bug). Whole-card drag, drop placeholder, tilted preview, animation (off with reduced motion), empty-column drop area, touch delay, counts and Done style updated after a move. Worker full suite 952 examples / 0 failures, rubocop 160 clean; parent checked in the browser that a click on the card body opens the detail. Not exercised end to end: real touch and edge auto-scroll (configuration only); Firefox may not tilt the preview.
