@@ -113,7 +113,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .context-menu__option--destructive {
+  :root:not([data-theme="light"], [data-theme="warm"]) .context-menu__option--destructive {
     color: var(--color-error);
   }
 }

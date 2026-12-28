@@ -189,8 +189,8 @@ confirmation does not use it.
 
 ### Board views
 
-A board shows as cards (columns side by side) or as a grouped list (columns as
-stacked sections, cards as compact rows). Both are the same partials and
+A board shows as cards (columns side by side, 188px to 260px wide) or as a
+grouped list (columns as stacked sections, cards as compact rows). Both are the same partials and
 Stimulus controllers: `board_view.css` keys the list layout on
 `.board-view[data-view]`. The choice is `users.board_view` (`cards` by
 default), rendered by the server on first paint. The header switcher changes
@@ -292,10 +292,13 @@ contents-aware (`DeleteConfirmable`). Failures go through
   client-side state store. The note editor is the one rich-text surface:
   Tiptap/ProseMirror vendored through the importmap (no build step), storing
   validated JSON on `notes.body`.
-- **Server-rendered theme.** The `theme` cookie is read on every request by
-  `Themeable` → `Theming::Preference`, and the layout emits `data-theme` on
-  `<html>`, so the first paint is correct (no flash). CSS custom properties
-  hold the color tokens; `prefers-color-scheme` is the fallback.
+- **Server-rendered theme.** The `theme` cookie (`light`, `dark` or `warm`)
+  and `theme_intensity` (`soft`, `medium` or `strong`, used by the warm theme)
+  are read on every request by `Themeable` → `Theming::Preference`, and the
+  layout emits `data-theme` and `data-theme-intensity` on `<html>`, so the
+  first paint is correct (no flash). CSS custom properties hold the color
+  tokens; `prefers-color-scheme` is the fallback, and every OS dark mode rule
+  excludes the warm theme.
 - **One validated document per note.** `notes.body` is a Tiptap/ProseMirror
   JSON document; `Notes::Document` allowlists every node type, mark,
   attribute and parent/child relation, so a hand-crafted document can never

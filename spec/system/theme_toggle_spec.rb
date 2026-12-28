@@ -2,11 +2,12 @@
 
 require 'rails_helper'
 
-# visual-improvements V3 (S3): the floating .theme-toggle moved INSIDE the
-# sidebar's settings popover for signed-in users (the floating toggle only
-# remains on signed-out pages — see the last context). Everything else is
-# unchanged: the same `theme` Stimulus controller flips html[data-theme]
-# and writes the `theme` cookie.
+# visual-improvements V3 (S3): signed-in users choose the theme in the
+# sidebar's settings popover (the floating toggle only remains on signed-out
+# pages — see the last contexts). Since boards-redesign B13 that control is
+# the Claro / Oscuro / Cálido radio group (Cálido: warm_theme_spec.rb); the
+# same `theme` Stimulus controller flips html[data-theme] and writes the
+# `theme` cookie.
 RSpec.describe 'Theme toggle', type: :system do
   let(:password) { 'correct-horse-1' }
   let!(:user) do
@@ -36,11 +37,11 @@ RSpec.describe 'Theme toggle', type: :system do
     expect(page).to have_selector('.sidebar-settings__panel:not([hidden])')
   end
 
-  def toggle_theme
+  def choose_theme(label)
     open_settings
-    find('.sidebar-settings__theme').click
+    choose(label)
     # Close the popover again (Escape): near the sidebar's bottom the open
-    # panel flips ABOVE the trigger and covers it, so a second toggle within
+    # panel flips ABOVE the trigger and covers it, so a second choice within
     # the same page must reopen through a closed panel.
     find('body').send_keys(:escape)
   end
@@ -55,11 +56,11 @@ RSpec.describe 'Theme toggle', type: :system do
     ).downcase
   end
 
-  context 'signed-in (the toggle lives in the settings menu)' do
+  context 'signed-in (the theme is chosen in the settings menu)' do
     before { login! }
 
     it 'writes a theme=dark cookie (1yr, SameSite=Lax) and reflects it immediately' do
-      toggle_theme
+      choose_theme('Oscuro')
 
       expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
       expect(theme_cookie).not_to be_nil
@@ -67,17 +68,42 @@ RSpec.describe 'Theme toggle', type: :system do
       expect(theme_cookie[:expires].to_time).to be_within(2.days).of(1.year.from_now)
     end
 
-    it 'persists the toggled theme across a reload' do
-      toggle_theme
+    it 'persists the chosen theme across a reload' do
+      choose_theme('Oscuro')
 
       visit current_path
 
       expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
     end
 
+    it 'goes back to light' do
+      choose_theme('Oscuro')
+      choose_theme('Claro')
+
+      expect(page).to have_selector('html[data-theme="light"]', visible: :all)
+      expect(theme_cookie[:value]).to eq('light')
+    end
+
+    it 'no longer renders the floating .theme-toggle for a signed-in user' do
+      expect(page).not_to have_selector('.theme-toggle')
+    end
+  end
+
+  context 'signed-out (the floating toggle stays on pages without a sidebar)' do
+    before { visit new_user_session_path }
+
+    it 'keeps a working floating toggle on the login page' do
+      expect(page).to have_selector('.theme-toggle')
+
+      find('.theme-toggle').click
+
+      expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
+      expect(theme_cookie[:value]).to eq('dark')
+    end
+
     it 'toggles back to light on a second activation' do
-      toggle_theme
-      toggle_theme
+      find('.theme-toggle').click
+      find('.theme-toggle').click
 
       expect(page).to have_selector('html[data-theme="light"]', visible: :all)
       expect(theme_cookie[:value]).to eq('light')
@@ -87,29 +113,10 @@ RSpec.describe 'Theme toggle', type: :system do
       expect(page).to have_selector('[data-theme-target="sunIcon"]:not(.hidden)', visible: :all)
       expect(page).to have_selector('[data-theme-target="moonIcon"].hidden', visible: :all)
 
-      toggle_theme
-
-      expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
-      expect(page).to have_selector('[data-theme-target="sunIcon"].hidden', visible: :all)
-      expect(page).to have_selector('[data-theme-target="moonIcon"]:not(.hidden)', visible: :all)
-      expect(theme_cookie[:value]).to eq('dark')
-    end
-
-    it 'no longer renders the floating .theme-toggle for a signed-in user' do
-      expect(page).not_to have_selector('.theme-toggle')
-    end
-  end
-
-  context 'signed-out (the floating toggle stays on pages without a sidebar)' do
-    it 'keeps a working floating toggle on the login page' do
-      visit new_user_session_path
-
-      expect(page).to have_selector('.theme-toggle')
-
       find('.theme-toggle').click
 
-      expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
-      expect(theme_cookie[:value]).to eq('dark')
+      expect(page).to have_selector('[data-theme-target="sunIcon"].hidden', visible: :all)
+      expect(page).to have_selector('[data-theme-target="moonIcon"]:not(.hidden)', visible: :all)
     end
   end
 

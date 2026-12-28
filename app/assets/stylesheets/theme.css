@@ -12,9 +12,9 @@
  * token covers it; actual font files are loaded via Google Fonts <link>
  * tags in the layout head, see app/views/layouts/application.html.erb).
  *
- * Layering (cookie always wins):
+ * Layering (cookie always wins; the warm theme's blocks are at the end):
  *   1. :root                                            -> light defaults
- *   2. @media (prefers-color-scheme: dark) :root:not([data-theme="light"]) -> OS-driven dark
+ *   2. @media (prefers-color-scheme: dark) :root:not([data-theme="light"], [data-theme="warm"]) -> OS-driven dark
  *   3. :root[data-theme="dark"]                          -> explicit cookie override
  *   4. :root[data-theme="light"]                         -> explicit cookie override
  *
@@ -62,7 +62,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme="light"], [data-theme="warm"]) {
     color-scheme: dark;
 
     --color-background: #0F172A;
@@ -154,4 +154,117 @@
   --color-label-violet-bg: #EDE9FE;
   --color-label-gray: #334155;
   --color-label-gray-bg: #E2E8F0;
+}
+
+/*
+ * "Cálido" (boards-redesign B13, S16): a warm, yellowish, low-glare light
+ * theme for tired eyes, at three intensities. It redefines EVERY color token;
+ * every text token reaches 4.5:1 on the background, surface and inset at each
+ * intensity (spec/assets/warm_theme_spec.rb). "medium" is the default, so it
+ * is the block without an intensity; the other two override it. Every OS dark
+ * mode rule, here and in the other stylesheets, excludes [data-theme="warm"].
+ */
+:root[data-theme="warm"] {
+  color-scheme: light;
+
+  --color-background: #F4E8C4;
+  --color-surface: #FAF0D0;
+  --color-inset: #EBDBAE;
+  --color-text: #35280F;
+  --color-secondary: #4B3B1C;
+  --color-tertiary: #5E4C28;
+  --color-muted: #CBB57A;
+  --color-accent: #684B12;
+  --color-accent-hover: #4E3808;
+  --color-on-accent: #FFF5D8;
+  --color-border: #DECB93;
+  --color-success: #3C8238;
+  --color-success-strong: #1C5629;
+  --color-warning: #A87400;
+  --color-error: #97291D;
+  --color-error-strong: #861B13;
+  --color-on-danger: #FFF5D8;
+  --color-on-success: #FFF5D8;
+  --color-label-red: #7C1914;
+  --color-label-red-bg: #F1CCB1;
+  --color-label-amber: #5A3704;
+  --color-label-amber-bg: #F1D584;
+  --color-label-green: #1E4E22;
+  --color-label-green-bg: #D6E0A4;
+  --color-label-blue: #1C356F;
+  --color-label-blue-bg: #D2D8CC;
+  --color-label-violet: #461F7A;
+  --color-label-violet-bg: #E4CFC9;
+  --color-label-gray: #3A3020;
+  --color-label-gray-bg: #E0D3AC;
+}
+
+:root[data-theme="warm"][data-theme-intensity="soft"] {
+  color-scheme: light;
+
+  --color-background: #FAF4E4;
+  --color-surface: #FFFAED;
+  --color-inset: #F2E9D0;
+  --color-text: #3B2F1E;
+  --color-secondary: #554530;
+  --color-tertiary: #6A5A3C;
+  --color-muted: #D9CBA6;
+  --color-accent: #755823;
+  --color-accent-hover: #584218;
+  --color-on-accent: #FFF8E6;
+  --color-border: #E6DAB8;
+  --color-success: #3A8F45;
+  --color-success-strong: #1F6331;
+  --color-warning: #B98200;
+  --color-error: #AD2E24;
+  --color-error-strong: #97201A;
+  --color-on-danger: #FFF8E6;
+  --color-on-success: #FFF8E6;
+  --color-label-red: #861D18;
+  --color-label-red-bg: #F8DDCB;
+  --color-label-amber: #6A400A;
+  --color-label-amber-bg: #F7E4A8;
+  --color-label-green: #24592A;
+  --color-label-green-bg: #E2ECC0;
+  --color-label-blue: #24407F;
+  --color-label-blue-bg: #DFE4E2;
+  --color-label-violet: #522A85;
+  --color-label-violet-bg: #EDDDE4;
+  --color-label-gray: #43392A;
+  --color-label-gray-bg: #EAE1C8;
+}
+
+:root[data-theme="warm"][data-theme-intensity="strong"] {
+  color-scheme: light;
+
+  --color-background: #EDD99B;
+  --color-surface: #F4E3AC;
+  --color-inset: #E4CD87;
+  --color-text: #2A1E05;
+  --color-secondary: #3D2F0C;
+  --color-tertiary: #4C3C14;
+  --color-muted: #B89C55;
+  --color-accent: #553B03;
+  --color-accent-hover: #3D2A00;
+  --color-on-accent: #FFF0BF;
+  --color-border: #D1B66C;
+  --color-success: #3B7428;
+  --color-success-strong: #17471F;
+  --color-warning: #8F6000;
+  --color-error: #7E2014;
+  --color-error-strong: #72150D;
+  --color-on-danger: #FFF0BF;
+  --color-on-success: #FFF0BF;
+  --color-label-red: #6B120E;
+  --color-label-red-bg: #E9B995;
+  --color-label-amber: #472900;
+  --color-label-amber-bg: #E8C255;
+  --color-label-green: #163F19;
+  --color-label-green-bg: #C2D082;
+  --color-label-blue: #12295A;
+  --color-label-blue-bg: #BFC6AE;
+  --color-label-violet: #371867;
+  --color-label-violet-bg: #D9BBAA;
+  --color-label-gray: #2D2414;
+  --color-label-gray-bg: #D2BF85;
 }

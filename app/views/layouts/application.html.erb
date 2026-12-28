@@ -6,6 +6,7 @@
     navigation with no client JS. note_editor.css keys custom properties off
     them; settings_controller.js updates them live on a radio change. %>
 <html data-theme="<%= current_theme.value %>"
+      data-theme-intensity="<%= current_theme.intensity %>"
       data-note-font="<%= user_signed_in? ? current_user.note_font : 'sans' %>"
       data-note-size="<%= user_signed_in? ? current_user.note_text_size : 'md' %>"
       data-note-line-height="<%= user_signed_in? ? current_user.note_line_height : 'normal' %>"

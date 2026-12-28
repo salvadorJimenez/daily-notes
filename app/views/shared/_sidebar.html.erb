@@ -142,15 +142,14 @@
         between the email and "Cerrar sesión" — Tipografía, Tamaño de
         texto, Interlineado, Ancho del documento (radio groups; the
         `settings` controller applies the choice live on <html> and PATCHes
-        /preference in the background) plus the THEME toggle moved here
-        from the floating corner button (same `theme` controller + cookie;
-        the floating toggle now only renders on signed-out pages). Reuses
+        /preference in the background) plus the THEME choice (the floating
+        corner toggle only renders on signed-out pages). Reuses
         the shared `popover` controller: the panel is a sibling of the
         trigger button and carries data-popover-target="panel" hidden. %>
     <div class="sidebar-settings"
          data-controller="popover settings"
          data-settings-url-value="<%= preference_path %>"
-         data-action="change->settings#changePreference">
+         data-action="change->settings#changePreference theme:changed->popover#reposition">
       <button type="button" class="sidebar-settings__trigger" data-action="click->popover#toggle" aria-label="Ajustes" aria-haspopup="true">
         <%= icon('more-horizontal', class: 'sidebar-settings__trigger-icon') %>
       </button>
@@ -195,16 +194,35 @@
           <% end %>
         </fieldset>
 
-        <div class="sidebar-settings__theme-row">
-          <span class="sidebar-settings__legend">Tema</span>
-          <button type="button" class="sidebar-settings__theme" data-controller="theme" data-action="theme#toggle" aria-label="Cambiar tema">
-            <span data-theme-target="sunIcon" class="<%= 'hidden' if current_theme.dark? %>">
-              <%= icon('sun', class: 'sidebar-settings__theme-icon') %>
-            </span>
-            <span data-theme-target="moonIcon" class="<%= 'hidden' unless current_theme.dark? %>">
-              <%= icon('moon', class: 'sidebar-settings__theme-icon') %>
-            </span>
-          </button>
+        <%# boards-redesign B13 (S16): Claro / Oscuro / Cálido, and the warm
+            theme's intensity, shown only while Cálido is active. Native
+            radios, applied and stored in cookies by the `theme` controller.
+            With no cookie the server checks none and the controller marks
+            the one the computer's setting resolves to. %>
+        <div class="sidebar-settings__theme-group" data-controller="theme">
+          <fieldset class="sidebar-settings__group">
+            <legend class="sidebar-settings__legend">Tema</legend>
+            <% { 'light' => 'Claro', 'dark' => 'Oscuro', 'warm' => 'Cálido' }.each do |value, label| %>
+              <label class="sidebar-settings__option">
+                <%= radio_button_tag 'theme_choice', value, current_theme.value == value,
+                      class: 'sidebar-settings__radio', autocomplete: 'off',
+                      data: { theme_target: 'choice', action: 'change->theme#choose' } %>
+                <%= label %>
+              </label>
+            <% end %>
+          </fieldset>
+
+          <fieldset class="sidebar-settings__group" data-theme-target="intensityGroup" <%= 'hidden' unless current_theme.warm? %>>
+            <legend class="sidebar-settings__legend">Intensidad</legend>
+            <% { 'soft' => 'Suave', 'medium' => 'Medio', 'strong' => 'Fuerte' }.each do |value, label| %>
+              <label class="sidebar-settings__option">
+                <%= radio_button_tag 'theme_intensity', value, current_theme.intensity == value,
+                      class: 'sidebar-settings__radio', autocomplete: 'off',
+                      data: { theme_target: 'intensity', action: 'change->theme#chooseIntensity' } %>
+                <%= label %>
+              </label>
+            <% end %>
+          </fieldset>
         </div>
       </div>
     </div>

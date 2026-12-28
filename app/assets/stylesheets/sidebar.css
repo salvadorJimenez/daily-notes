@@ -548,40 +548,27 @@ body.sidebar-resizing {
   accent-color: var(--color-accent);
 }
 
-.sidebar-settings__theme-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+/* Tema and Intensidad (boards-redesign B13): under a rule of their own, with
+   rows tall enough to tap. */
+.sidebar-settings__theme-group {
   padding-top: 8px;
   border-top: 1px solid var(--color-border);
 }
 
-.sidebar-settings__theme {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
+.sidebar-settings__theme-group .sidebar-settings__group {
+  margin-bottom: 0;
+}
+
+.sidebar-settings__theme-group .sidebar-settings__group + .sidebar-settings__group {
+  margin-top: 8px;
+}
+
+.sidebar-settings__theme-group .sidebar-settings__group[hidden] {
+  display: none;
+}
+
+.sidebar-settings__theme-group .sidebar-settings__option {
   min-height: 32px;
-  color: var(--color-tertiary);
-  background: none;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.sidebar-settings__theme:hover {
-  color: var(--color-text);
-  background-color: var(--color-inset);
-}
-
-.sidebar-settings__theme:focus-visible {
-  outline: 2px solid var(--color-accent);
-}
-
-.sidebar-settings__theme-icon {
-  width: 20px;
-  height: 20px;
 }
 
 /* Explicit background/text from the theme tokens (ui-ux-polish T2/S3):

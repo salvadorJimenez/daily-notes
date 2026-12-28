@@ -78,4 +78,56 @@ RSpec.describe 'Theme rendering', type: :request do
 
     expect(response.body).not_to match(/data-theme="(dark|light)"/)
   end
+
+  # Boards-redesign B13 (S16): the warm theme is rendered on first paint, with
+  # its intensity, also on signed-out pages.
+  describe 'warm theme' do
+    def html_tag = response.body[/<html[^>]*>/]
+
+    it 'renders the theme and the chosen intensity' do
+      cookies[:theme] = 'warm'
+      cookies[:theme_intensity] = 'strong'
+
+      get root_path
+
+      expect(html_tag).to include('data-theme="warm"', 'data-theme-intensity="strong"')
+    end
+
+    it 'renders the medium intensity when none was chosen' do
+      cookies[:theme] = 'warm'
+
+      get root_path
+
+      expect(html_tag).to include('data-theme="warm"', 'data-theme-intensity="medium"')
+    end
+
+    it 'falls back to medium for a malformed intensity' do
+      cookies[:theme] = 'warm'
+      cookies[:theme_intensity] = '"><script>'
+
+      get root_path
+
+      expect(response).to have_http_status(:ok)
+      expect(html_tag).to include('data-theme-intensity="medium"')
+      expect(response.body).not_to include('"><script>')
+    end
+
+    it 'applies to signed-out pages' do
+      delete destroy_user_session_path
+      cookies[:theme] = 'warm'
+      cookies[:theme_intensity] = 'soft'
+
+      get new_user_session_path
+
+      expect(html_tag).to include('data-theme="warm"', 'data-theme-intensity="soft"')
+    end
+
+    it 'keeps no explicit theme without a theme cookie, whatever the intensity says' do
+      cookies[:theme_intensity] = 'strong'
+
+      get root_path
+
+      expect(html_tag).to include('data-theme=""')
+    end
+  end
 end

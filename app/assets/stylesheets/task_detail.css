@@ -296,8 +296,8 @@
 /* error-strong reads on the light surface, error on the dark one, as in
    board_view.css. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .task-labels__delete,
-  :root:not([data-theme="light"]) .task-labels__error {
+  :root:not([data-theme="light"], [data-theme="warm"]) .task-labels__delete,
+  :root:not([data-theme="light"], [data-theme="warm"]) .task-labels__error {
     color: var(--color-error);
   }
 }

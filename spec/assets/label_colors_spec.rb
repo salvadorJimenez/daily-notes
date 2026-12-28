@@ -15,7 +15,7 @@ RSpec.describe 'label color tokens' do
 
   scopes = {
     'light default' => blocks.fetch(':root'),
-    'system dark' => blocks.fetch(':root:not([data-theme="light"])'),
+    'system dark' => blocks.fetch(':root:not([data-theme="light"], [data-theme="warm"])'),
     'dark override' => blocks.fetch(':root[data-theme="dark"]'),
     'light override' => blocks.fetch(':root[data-theme="light"]')
   }

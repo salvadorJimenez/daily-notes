@@ -81,4 +81,46 @@ RSpec.describe Theming::Preference, type: :model do
       expect(described_class.new('nonsense')).not_to be_light
     end
   end
+
+  # Boards-redesign B13 (S16): the warm "Cálido" theme and its intensity.
+  describe 'warm theme' do
+    it 'accepts "warm" as a theme' do
+      preference = described_class.new('warm')
+
+      expect(preference.value).to eq('warm')
+      expect(preference).to be_warm
+      expect(preference).not_to be_dark
+      expect(preference).not_to be_light
+    end
+
+    it 'is not warm for any other value' do
+      ['light', 'dark', 'Warm', nil].each do |raw|
+        expect(described_class.new(raw)).not_to be_warm
+      end
+    end
+
+    it 'accepts the three intensities' do
+      %w[soft medium strong].each do |intensity|
+        expect(described_class.new('warm', intensity).intensity).to eq(intensity)
+      end
+    end
+
+    it 'falls back to "medium" for a missing or malformed intensity' do
+      [nil, '', 'fuerte', 'STRONG', ['strong']].each do |raw|
+        expect(described_class.new('warm', raw).intensity).to eq('medium')
+      end
+    end
+
+    it 'logs only a present but malformed intensity' do
+      allow(Log).to receive(:warn)
+
+      described_class.new('warm', nil)
+      described_class.new('warm', '')
+      described_class.new('warm', 'soft')
+      expect(Log).not_to have_received(:warn)
+
+      described_class.new('warm', 'loud')
+      expect(Log).to have_received(:warn).with('malformed theme_intensity cookie ignored', raw_value: 'loud')
+    end
+  end
 end

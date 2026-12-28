@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Token-based light/dark theming via CSS custom properties, defaulting to the OS `prefers-color-scheme`, with a manual override persisted in a cookie so the correct theme renders server-side on first paint (no flash of unstyled/wrong theme).
+Token-based theming via CSS custom properties (light, dark and the warm "Cálido" theme), defaulting to the OS `prefers-color-scheme` (light or dark), with a manual override persisted in a cookie so the correct theme renders server-side on first paint (no flash of unstyled/wrong theme).
 
 ## Requirements
 
@@ -22,14 +22,16 @@ When no theme cookie is present, the system MUST render using the visitor's `pre
 - WHEN they load any page
 - THEN the page renders with the light token values applied
 
-### Requirement: Manual toggle persists in a cookie
+### Requirement: Manual choice persists in a cookie
 
-The system MUST let a user manually toggle the theme, and MUST persist that choice in a cookie named `theme` with allowed values `light` or `dark`, a 1-year expiry, and `SameSite=Lax`. The manual choice MUST override `prefers-color-scheme` on subsequent visits.
+The system MUST let a user choose the theme, and MUST persist that choice in a cookie named `theme` with allowed values `light`, `dark` or `warm`, a 1-year expiry, and `SameSite=Lax`. The manual choice MUST override `prefers-color-scheme` on subsequent visits. Any other cookie value MUST be ignored.
 
-#### Scenario: Toggling theme sets the cookie
+Signed-in users MUST choose it in the settings menu with the radios "Claro", "Oscuro" and "Cálido" under "Tema"; with no cookie, the one the OS preference resolves to is marked and no cookie is written. Signed-out pages MUST keep a floating light/dark toggle: from the light or warm theme it switches to dark, and from dark to light.
+
+#### Scenario: Choosing a theme sets the cookie
 
 - GIVEN a page is loaded in the light theme
-- WHEN the user activates the theme toggle
+- WHEN the user chooses "Oscuro"
 - THEN a `theme=dark` cookie is set with `SameSite=Lax` and ~1-year expiry
 - AND the page immediately reflects the dark token values
 
@@ -103,3 +105,37 @@ The system MUST define CSS custom properties for all 14 tokens below, with exact
 - WHEN text or an icon is rendered on top of an accent- or error-filled button
 - THEN it uses the `onAccent` token, which resolves to `#0F172A` (near-black) in dark mode — not the light-mode `#FFFFFF`
 - AND contrast between the button fill and the `onAccent` foreground remains adequate in both light and dark themes
+
+### Requirement: Warm theme with three intensities
+
+The system MUST offer a warm, yellowish, low-glare, light-based theme (`data-theme="warm"`) with the intensities "Suave" (`soft`), "Medio" (`medium`, the default) and "Fuerte" (`strong`). The "Intensidad" radios MUST be shown in the settings menu only while "Cálido" is active. The intensity MUST be persisted in a cookie named `theme_intensity` (1 year, `SameSite=Lax`) and rendered server-side as `data-theme-intensity` on the root element; a missing or other value MUST resolve to `medium`. An OS dark preference MUST NOT change any color of a warm page.
+
+#### Scenario: Choosing Cálido and an intensity
+
+- GIVEN a signed-in user in the light theme
+- WHEN they choose "Cálido" and then "Fuerte"
+- THEN the page applies the strong warm values at once
+- AND the `theme=warm` and `theme_intensity=strong` cookies are set
+- AND later pages, signed-out ones included, render them on first paint
+
+#### Scenario: Invalid intensity
+
+- GIVEN the cookies `theme=warm` and `theme_intensity=loud`
+- WHEN any page is loaded
+- THEN it renders with `data-theme-intensity="medium"`
+
+### Requirement: Warm theme tokens and contrast
+
+Each intensity MUST define every color token of the light theme, the status and label tokens included (values in `app/assets/stylesheets/theme.css`). Every text token (`text`, `secondary`, `tertiary`, `accent`, `accentHover`, `error`, `errorStrong`, `successStrong`) MUST reach 4.5:1 on `background`, `surface` and `inset`, as MUST the text on filled buttons, flashes, label pills, note callouts and faded Done cards.
+
+| Intensity | background | surface | inset | text |
+|---|---|---|---|---|
+| `soft` | `#FAF4E4` | `#FFFAED` | `#F2E9D0` | `#3B2F1E` |
+| `medium` | `#F4E8C4` | `#FAF0D0` | `#EBDBAE` | `#35280F` |
+| `strong` | `#EDD99B` | `#F4E3AC` | `#E4CD87` | `#2A1E05` |
+
+#### Scenario: Warm text stays readable
+
+- GIVEN any of the three intensities
+- WHEN a text token is used on one of its backgrounds
+- THEN the contrast is at least 4.5:1

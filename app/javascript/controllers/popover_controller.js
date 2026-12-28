@@ -84,6 +84,16 @@ export default class extends Controller {
     if (event.key === "Escape") this.close()
   }
 
+  // The panel's content changed size (the settings menu shows the warm
+  // theme's intensity): measure it again and put it back in place.
+  reposition() {
+    if (this.panelTarget.hidden) return
+
+    this.panelTarget.style.removeProperty("max-height")
+    this.panelTarget.style.removeProperty("overflow-y")
+    this.repositionPanel()
+  }
+
   // Scroll/resize response: reposition the panel around its trigger (rAF
   // throttled) unless the trigger is fully out of view — then close.
   followTrigger(event) {

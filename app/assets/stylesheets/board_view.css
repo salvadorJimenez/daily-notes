@@ -269,7 +269,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .task-card__due--overdue {
+  :root:not([data-theme="light"], [data-theme="warm"]) .task-card__due--overdue {
     color: var(--color-error);
   }
 }
@@ -397,7 +397,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .task-card__checklist--complete {
+  :root:not([data-theme="light"], [data-theme="warm"]) .task-card__checklist--complete {
     color: var(--color-success);
   }
 }

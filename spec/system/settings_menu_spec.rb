@@ -4,12 +4,13 @@ require 'rails_helper'
 
 # visual-improvements V3 (S3): the per-user settings popover in the sidebar
 # footer (Tipografía / Tamaño de texto / Interlineado / Ancho del documento
-# + the theme toggle moved inside it). Real browser driver
+# + the theme choice, Claro / Oscuro / Cálido since boards-redesign B13).
+# Real browser driver
 # (selenium_chrome_headless): choosing a radio must change the computed
 # style of the OPEN note editor immediately (live data-note-* attributes on
 # <html>), the choice must survive a full reload (server-rendered
 # attributes), and the floating .theme-toggle must be gone for signed-in
-# users while the in-menu toggle still flips html[data-theme] + the cookie.
+# users while the in-menu choice still flips html[data-theme] + the cookie.
 RSpec.describe 'Settings menu (visual-improvements V3)', type: :system do
   let(:password) { 'correct-horse-1' }
   let!(:user) { create(:user, :confirmed, password: password, password_confirmation: password) }
@@ -47,7 +48,7 @@ RSpec.describe 'Settings menu (visual-improvements V3)', type: :system do
     expect(page).to have_selector('.sidebar-settings__panel legend', text: 'Tamaño de texto')
     expect(page).to have_selector('.sidebar-settings__panel legend', text: 'Interlineado')
     expect(page).to have_selector('.sidebar-settings__panel legend', text: 'Ancho del documento')
-    expect(page).to have_selector('.sidebar-settings__theme')
+    expect(page).to have_selector('.sidebar-settings__panel legend', text: 'Tema')
   end
 
   it 'applies Tipografía to the open note editor immediately' do
@@ -116,13 +117,13 @@ RSpec.describe 'Settings menu (visual-improvements V3)', type: :system do
     expect(computed_style('.note-editor', 'font-family')).to include('Lora')
   end
 
-  it 'flips html[data-theme] and writes the theme cookie from the in-menu toggle' do
+  it 'flips html[data-theme] and writes the theme cookie from the in-menu choice' do
     visit note_path(note)
     open_settings
 
     expect(page).not_to have_selector('.theme-toggle')
 
-    find('.sidebar-settings__theme').click
+    choose('Oscuro')
 
     expect(page).to have_selector('html[data-theme="dark"]', visible: :all)
     cookie = page.driver.browser.manage.all_cookies.find { |c| c[:name] == 'theme' }
