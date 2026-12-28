@@ -24,7 +24,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [x] B3 (S1, S7) cards view redesigned as mockup B — commit: ccce68f
 - [x] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: 50727fe
 - [x] B4 (S2) due date — commit: f2229a7
-- [ ] B5 (S3) color labels — commit: pending
+- [x] B5 (S3) color labels — commit: 945e5be
 - [ ] B6 (S4) checklist with progress — commit: pending
 - [x] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: 48ba14a
 - [ ] B9 (S9) narrower columns so at least 8 are visible; agree the target screen width first — commit: pending
@@ -60,3 +60,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L25 (agent): B4 done (worker): tasks.due_on (migration 20261229150000, dev DB migrated by the parent), local day from a time_zone cookie. Full suite 1120 examples / 0 failures, rubocop 170 clean, brakeman none. A page open past midnight keeps old labels until the next render.
 - L26 (user, verbatim): "Una ves que acabes las tareas restantes y yo te apruebe los cambios ahora si mergea a main". Merge authorized only after the remaining tasks (B5, B6, B9, warm theme) AND the owner's approval of the changes; push not mentioned.
 - L27 (user, verbatim): "tambien cuando los cambios ya esten en main haz push". Push of main is authorized right after the approved merge (L26).
+- L28 (agent): B5 done (worker): labels and task_labels (migration 20261229180000, dev DB migrated by the parent), per board, scoped under the board routes. Full suite 1230 examples / 0 failures, rubocop 180 clean, brakeman none. Amber text is #7A460C for AA contrast.
