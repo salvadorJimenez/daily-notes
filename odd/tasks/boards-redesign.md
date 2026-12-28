@@ -8,11 +8,13 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S4: cards gain "Checklist" (subtasks with progress, e.g. 2/5).
 - S5: cards are dragged from "Toda la tarjeta" (a plain click still opens the detail).
 - S6: "Maquetas primero": show 2 or 3 visual proposals and the owner picks one before production code.
+- S7: two board views, rich cards (mockup B) and grouped list (mockup C), with a switcher between them; the choice is remembered per user. Due date, labels, checklist and drag and drop work in both.
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
 - [ ] B2 (S1, S5) drag and drop: whole-card drag, animation, drop placeholder, usable empty columns, touch — commit: pending
-- [ ] B3 (S1) visual redesign following the chosen mockup — commit: pending
+- [ ] B3 (S1, S7) cards view redesigned as mockup B — commit: pending
+- [ ] B7 (S7) list view as mockup C and the view switcher, remembered per user — commit: pending
 - [ ] B4 (S2) due date — commit: pending
 - [ ] B5 (S3) color labels — commit: pending
 - [ ] B6 (S4) checklist with progress — commit: pending
@@ -23,3 +25,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L3 (owner answers): cards = "Fecha límite, Etiquetas de color, Checklist"; drag = "Toda la tarjeta"; design = "Maquetas primero".
 - L4 (exploration): unnatural drag comes from native HTML5 drag (`forceFallback: false`), no animation/placeholder styles, handle-only dragging, empty columns without a drop area, fixed 280px columns. Constraint: `sortable_controller.js` documents a nested-Sortable bug under fallback mode; system specs use `spec/support/native_drag_helper.rb`. Reorder/move endpoints (`ids[]`, `column_id`, `head :ok`) stay.
 - L5 (agent): B1 verified in the browser on the three artboards: a simulated drag moves a card between columns and leaves no leftover, a drag does not open the detail, a plain click does. design/boards-redesign/: A 01-carriles, B 02-tarjetas-ricas, C 03-lista-agrupada. Waiting for the owner's choice (S6) before production code.
+- L6 (user, verbatim, choosing the mockup): "Me gusta la opcion B y C, pudiera ser que coexistieran las 2? haciendo que pueda cambiar entre una vista u otra?" Agent: yes; S7, B3 rewritten, B7 added (runs after B3); the per-user storage is the agent's default, told to the owner.
