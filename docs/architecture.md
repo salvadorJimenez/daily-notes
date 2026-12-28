@@ -167,6 +167,17 @@ dialogs on a backdrop click: unsaved edits stay in memory (never saved on
 their own) until that dialog is reopened, saved or cancelled. The delete
 confirmation does not use it.
 
+### Board views
+
+A board shows as cards (columns side by side) or as a grouped list (columns as
+stacked sections, cards as compact rows). Both are the same partials and
+Stimulus controllers: `board_view.css` keys the list layout on
+`.board-view[data-view]`. The choice is `users.board_view` (`cards` by
+default), rendered by the server on first paint. The header switcher changes
+the attribute in place and saves it with `PATCH /preference` through
+`settings_controller.js`, which also clears Turbo's snapshot cache so that
+browser Back cannot bring the previous view back.
+
 ### Sidebar rendering and navigation
 
 `SidebarNavigable` preloads the user's folders (with notes) and boards once per

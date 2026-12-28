@@ -10,9 +10,15 @@ import { Controller } from "@hotwired/stimulus"
 // server-side so the server renders the same attributes on the next
 // request (reload / Turbo navigation, see the layout's <html> tag).
 //
-// Storage is the 4 discrete-step columns on `users` (like notes_sort); an
-// invalid value is never persisted server-side (inclusion validation), and
-// the JSON endpoint answers 204/422 — no redirect, no page change.
+// Storage is one discrete-step column on `users` per preference (like
+// notes_sort); an invalid value is never persisted server-side (inclusion
+// validation), and the JSON endpoint answers 204/422 — no redirect, no page
+// change.
+//
+// boards-redesign B7 (S7): the board view switcher
+// (boards/_view_switcher.html.erb) reuses this with
+// `data-settings-scope`, a selector for the ancestor that takes the attribute
+// instead of <html>.
 export default class extends Controller {
   static values = { url: String }
 
@@ -25,8 +31,13 @@ export default class extends Controller {
 
     const attribute = group.getAttribute("data-settings-attribute")
     const preference = group.getAttribute("data-settings-preference")
+    const scope = group.getAttribute("data-settings-scope")
+    const target = scope ? this.element.closest(scope) : document.documentElement
 
-    document.documentElement.setAttribute(attribute, input.value)
+    target.setAttribute(attribute, input.value)
+    // An attribute inside <body> is part of Turbo's page snapshots: older ones
+    // would bring the previous choice back on browser Back.
+    if (scope) window.Turbo?.cache.clear()
     this.save(preference, input.value)
   }
 

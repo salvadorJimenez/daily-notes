@@ -5,6 +5,7 @@
 # Table name: users
 #
 #  id                            :bigint           not null, primary key
+#  board_view                    :string           default("cards"), not null
 #  confirmation_sent_at          :datetime
 #  confirmation_token            :string
 #  confirmed_at                  :datetime
@@ -47,6 +48,10 @@ class User < ApplicationRecord
   NOTE_LINE_HEIGHTS = %w[compact normal roomy].freeze
   NOTE_WIDTHS = %w[narrow normal wide full].freeze
 
+  # boards-redesign B7 (S7): how every board is shown, cards or grouped list,
+  # rendered as `.board-view[data-view]` (boards/show.html.erb).
+  BOARD_VIEWS = %w[cards list].freeze
+
   # Include default devise modules. Others available are:
   # :lockable, :timeoutable, :trackable and :omniauthable
   devise :database_authenticatable, :registerable,
@@ -57,6 +62,7 @@ class User < ApplicationRecord
   validates :note_text_size, inclusion: { in: NOTE_TEXT_SIZES }
   validates :note_line_height, inclusion: { in: NOTE_LINE_HEIGHTS }
   validates :note_width, inclusion: { in: NOTE_WIDTHS }
+  validates :board_view, inclusion: { in: BOARD_VIEWS }
 
   has_many :folders, dependent: :destroy
   has_many :notes, dependent: :destroy

@@ -111,6 +111,68 @@ RSpec.describe 'Preferences', type: :request do
     end
   end
 
+  # boards-redesign B7 (S7): the board view switcher saves through the same
+  # endpoint, and the board page renders the saved view on first paint.
+  describe 'PATCH /preference — board_view (B7/S7)' do
+    let(:board) { create(:board, user: user) }
+
+    def rendered_view
+      get board_path(board)
+      page = response.parsed_body
+      checked = page.css('[role="radiogroup"] input[type="radio"][checked]').pluck('value')
+      [page.at_css('.board-view')['data-view'], checked]
+    end
+
+    it 'stores each documented value over JSON and renders it on the board' do
+      expect(rendered_view).to eq(['cards', ['cards']])
+
+      %w[list cards].each do |value|
+        patch preference_path, params: { preference: { board_view: value } }, as: :json
+
+        expect(response).to have_http_status(:no_content)
+        expect(user.reload.board_view).to eq(value)
+        expect(rendered_view).to eq([value, [value]])
+      end
+    end
+
+    it 'rejects an unknown or null value over JSON with 422 and keeps the saved one' do
+      user.update!(board_view: 'list')
+
+      ['grid', '', nil].each do |value|
+        patch preference_path, params: { preference: { board_view: value } }, as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(user.reload.board_view).to eq('list')
+      end
+    end
+
+    it 'rejects an unknown value over HTML with the plain redirect, nothing persisted' do
+      patch preference_path, params: { preference: { board_view: 'grid' } }
+
+      expect(response).to redirect_to(root_path)
+      expect(user.reload.board_view).to eq('cards')
+    end
+
+    it 'keeps the saved view across sessions and boards' do
+      patch preference_path, params: { preference: { board_view: 'list' } }, as: :json
+      delete destroy_user_session_path
+      post user_session_path, params: { user: { email: user.email, password: password } }
+
+      expect(rendered_view).to eq(['list', ['list']])
+      get board_path(create(:board, user: user))
+      expect(response.parsed_body.at_css('.board-view')['data-view']).to eq('list')
+    end
+
+    it 'writes only the current user' do
+      other_user = create(:user, :confirmed)
+
+      patch preference_path, params: { preference: { board_view: 'list' } }, as: :json
+
+      expect(other_user.reload.board_view).to eq('cards')
+      expect(user.reload.board_view).to eq('list')
+    end
+  end
+
   # T6/S6: `notes_sort` joined the whitelist, so the old
   # "only skip_note_delete_confirmation is writable" description is stale;
   # the inner assertions (skip_note_delete_confirmation writes, other

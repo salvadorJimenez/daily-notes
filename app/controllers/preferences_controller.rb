@@ -6,7 +6,8 @@
 # There is no Preference model on purpose — the preferences so far are
 # single columns on `users` (`skip_note_delete_confirmation` default
 # false, `notes_sort` default "created_asc", plus the V3 note display
-# columns `note_font`/`note_text_size`/`note_line_height`/`note_width`),
+# columns `note_font`/`note_text_size`/`note_line_height`/`note_width`, and
+# the boards-redesign B7 `board_view` default "cards"),
 # so `current_user` IS the record. Strong params whitelist ONLY those
 # columns: no other attribute, and never another user's record, is
 # writable here.
@@ -22,7 +23,8 @@
 # the model's inclusion validation, is NOT persisted, and still answers
 # with the plain redirect — no 500 (T6/S6).
 #
-# JSON requests (the settings popover's fetch, V3/S3) answer instead with
+# JSON requests (the fetch of the settings popover, V3/S3, and of the board
+# view switcher, B7) answer instead with
 # `head :no_content` on a valid update and `head :unprocessable_content`
 # on an invalid one — the popover applies the choice live on the client
 # and only needs the status.
@@ -39,6 +41,6 @@ class PreferencesController < ApplicationController
 
   def preference_params
     params.expect(preference: %i[skip_note_delete_confirmation notes_sort
-                                 note_font note_text_size note_line_height note_width])
+                                 note_font note_text_size note_line_height note_width board_view])
   end
 end

@@ -140,6 +140,38 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # boards-redesign B7 (S7): the saved board view, cards or grouped list.
+  describe 'board_view preference (boards-redesign B7/S7)' do
+    it 'defaults to cards, for a new record and a stored one' do
+      expect(User.new.board_view).to eq('cards')
+      expect(User.create!(valid_attributes).reload.board_view).to eq('cards')
+    end
+
+    it 'accepts exactly the two documented values' do
+      expect(User::BOARD_VIEWS).to eq(%w[cards list])
+      %w[cards list].each do |value|
+        expect(User.new(valid_attributes.merge(board_view: value))).to be_valid
+      end
+    end
+
+    it 'rejects an unknown, blank or missing value' do
+      ['grid', '', nil].each do |value|
+        user = User.new(valid_attributes.merge(board_view: value))
+
+        expect(user).not_to be_valid
+        expect(user.errors[:board_view]).to be_present
+      end
+    end
+
+    it 'is not null in the database' do
+      user = User.create!(valid_attributes)
+
+      # Skipping validations is the point: the database constraint is under test.
+      expect { user.update_column(:board_view, nil) } # rubocop:disable Rails/SkipsModelValidations
+        .to raise_error(ActiveRecord::NotNullViolation)
+    end
+  end
+
   describe 'Devise modules' do
     it 'enables the full authentication module set required by the spec' do
       expect(User.devise_modules).to include(

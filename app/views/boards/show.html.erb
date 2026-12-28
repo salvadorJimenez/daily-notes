@@ -25,11 +25,17 @@
     is `display: contents` (board_view.css) so this extra nesting level
     doesn't change the visual row layout — the columns still lay out as
     direct flex items of `.board-view__columns`, next to the add-column
-    slot. %>
+    slot.
+
+    boards-redesign B7 (S7, mockup 03-lista-agrupada.html): the grouped list
+    is this same markup under different CSS, keyed on `data-view`, so every
+    interaction is shared. The server renders the saved view; the switcher
+    changes the attribute and saves it through `settings_controller.js`. %>
 <% content_for :title, @board.name %>
-<div class="board-view">
+<div class="board-view" data-view="<%= current_user.board_view %>">
   <div class="board-view__header">
     <h1 class="board-view__title"><%= @board.name %></h1>
+    <%= render 'boards/view_switcher' %>
   </div>
   <div data-controller="sortable" data-sortable-url-value="<%= reorder_board_columns_path(@board) %>"
        data-sortable-handle-value=".block-row__handle">

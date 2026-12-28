@@ -1,0 +1,18 @@
+<%#
+  Segmented "Tarjetas | Lista" switcher (boards-redesign B7, S7). Native
+  radios: one tab stop, arrow keys change the choice, and the checked one is
+  announced. `autocomplete="off"` keeps the browser from restoring an older
+  choice over the saved one on reload.
+%>
+<div class="view-switcher" role="radiogroup" aria-label="Vista del tablero"
+     data-controller="settings" data-settings-url-value="<%= preference_path %>"
+     data-action="change->settings#changePreference"
+     data-settings-preference="board_view" data-settings-attribute="data-view" data-settings-scope=".board-view">
+  <% { 'cards' => 'Tarjetas', 'list' => 'Lista' }.each do |value, label| %>
+    <label class="view-switcher__option">
+      <%= radio_button_tag 'board_view', value, current_user.board_view == value,
+            class: 'view-switcher__input', autocomplete: 'off' %>
+      <span class="view-switcher__label"><%= label %></span>
+    </label>
+  <% end %>
+</div>
