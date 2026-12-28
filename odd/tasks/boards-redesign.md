@@ -18,6 +18,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S14: "Lo mismo cuando este visualizando la tarea con su descripcion y demas" (the task dialog closes on an outside click).
 - S15: color labels are created by the owner with name and color, and each board has its own ("Propias por tablero").
 - S16: "estaria bien agregar un tema para vista cansada tipo amarillo calido configurable": a third theme, Cálido, next to Claro and Oscuro in the settings menu, with soft / medium / strong intensity; applies to the whole app, first paint included; text keeps AA contrast.
+- S17: "ayudame a que esto este en un modal de configuracion, has un diseño desente con texto y descripcion de cada setting" (the sidebar settings popover).
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
@@ -33,6 +34,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [x] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: d4ec8ca
 - [x] B12 (agent finding) column count stays stale after deleting a task or moving it from the edit dialog; hidden rename inputs reuse the `task_name` id — commit: 96657db
 - [x] B13 (S16) warm eye-comfort theme — commit: d2a8ae0
+- [ ] B14 (S17) settings modal with a title and description per setting — commit: pending
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -66,3 +68,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L29 (owner choices): B9 = "Angostas y que se ajusten" (about 200px columns, so about 8 fit on windows of 1920px or more, fewer on smaller ones). Warm theme = "Tercer tema con intensidad": Claro, Oscuro and Cálido in the settings menu, with soft / medium / strong.
 - L30 (agent): B6 done (worker): checklist_items (migration 20261229200000, dev DB migrated by the parent). Emptying a stored item and saving removes it; 200 chars per item, 50 per task. Full suite 1272 examples / 0 failures, rubocop 186 clean, brakeman none. Known: saving a dialog that lists an item removed in another tab returns 404 with no friendly message.
 - L31 (agent): B9 and B13 done (worker). Columns 188-260px: 8 fit at 1920px, 4-5 at 1280px. Cálido with Suave/Medio/Fuerte replaces the sun/moon button in the settings menu with three options; palette chosen by the agent. Full suite 1331 examples / 0 failures, rubocop 189 clean, brakeman none. Signed-out floating button does not cycle back to Cálido; public/ error pages are not themed.
+- L32 (user, verbatim, with a screenshot of the settings popover): "ok ayudame a que esto este en un modal de configuracion, has un diseño desente con texto y descripcion de cada setting [Image #1] ahora mismo cumple pero visualmeente puede mejorar." Agent: two proposals in design/settings-modal/ first; goes into this branch before the merge, which stays unapproved.

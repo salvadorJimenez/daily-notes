@@ -1,0 +1,21 @@
+{
+  "title": "Settings modal",
+  "brief": "A settings modal with a title and description for every preference, replacing the sidebar popover",
+  "feature": "odd/tasks/boards-redesign.md",
+  "artboards": [
+    {
+      "file": "01-secciones.html",
+      "title": "A · Con secciones",
+      "tradeoff": "Short, organised screens with room to grow; one extra click between sections",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "file": "02-una-columna.html",
+      "title": "B · Una columna",
+      "tradeoff": "Everything in one place; needs scrolling",
+      "width": 1280,
+      "height": 800
+    }
+  ]
+}

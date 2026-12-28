@@ -1,0 +1,309 @@
+<!doctype html><html lang="es" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Una columna</title><style>/*
+ * Theming: the 14 design-brief color tokens as CSS custom properties (the
+ * exact token table in openspec/specs/theming/spec.md), plus 4 additional
+ * high-contrast status tokens (--color-success-strong / --color-error-strong
+ * / --color-on-danger / --color-on-success) introduced for WCAG AA flash + destructive-confirm
+ * text contrast (task T2, spec: ui-ux-polish S4). They are theme-invariant,
+ * so they are declared once in :root and inherited by every theme layer
+ * (the dark/light overrides below only redefine tokens that actually differ);
+ * white text on them always clears 4.5:1. Plus the app's base
+ * typography token (design-brief nordic-frost-light style guide: heading
+ * and body both use Atkinson Hyperlegible — same family for both, so one
+ * token covers it; actual font files are loaded via Google Fonts <link>
+ * tags in the layout head, see app/views/layouts/application.html.erb).
+ *
+ * Layering (cookie always wins; the warm theme's blocks are at the end):
+ *   1. :root                                            -> light defaults
+ *   2. @media (prefers-color-scheme: dark) :root:not([data-theme="light"], [data-theme="warm"]) -> OS-driven dark
+ *   3. :root[data-theme="dark"]                          -> explicit cookie override
+ *   4. :root[data-theme="light"]                         -> explicit cookie override
+ *
+ * See openspec/specs/theming/spec.md for the
+ * exact token table this file must match.
+ */
+
+:root {
+  color-scheme: light;
+
+  --font-family-base: 'Atkinson Hyperlegible', system-ui, sans-serif;
+
+  --color-background: #F5F7FA;
+  --color-surface: #FFFFFF;
+  --color-inset: #EDF0F4;
+  --color-text: #1E293B;
+  --color-secondary: #475569;
+  --color-tertiary: #94A3B8;
+  --color-muted: #CBD5E1;
+  --color-accent: #64748B;
+  --color-accent-hover: #475569;
+  --color-on-accent: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-success: #22C55E;
+  --color-success-strong: #15803D;
+  --color-warning: #EAB308;
+  --color-error: #EF4444;
+  --color-error-strong: #B91C1C;
+  --color-on-danger: #FFFFFF;
+  --color-on-success: #FFFFFF;
+
+  /* Card labels (boards-redesign B5): pill text and fill per color. */
+  --color-label-red: #991B1B;
+  --color-label-red-bg: #FEE2E2;
+  --color-label-amber: #7A460C;
+  --color-label-amber-bg: #FEF3C7;
+  --color-label-green: #166534;
+  --color-label-green-bg: #DCFCE7;
+  --color-label-blue: #1E40AF;
+  --color-label-blue-bg: #DBEAFE;
+  --color-label-violet: #5B21B6;
+  --color-label-violet-bg: #EDE9FE;
+  --color-label-gray: #334155;
+  --color-label-gray-bg: #E2E8F0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"], [data-theme="warm"]) {
+    color-scheme: dark;
+
+    --color-background: #0F172A;
+    --color-surface: #1E293B;
+    --color-inset: #26344A;
+    --color-text: #F1F5F9;
+    --color-secondary: #CBD5E1;
+    --color-tertiary: #64748B;
+    --color-muted: #475569;
+    --color-accent: #94A3B8;
+    --color-accent-hover: #CBD5E1;
+    --color-on-accent: #0F172A;
+    --color-border: #334155;
+    --color-success: #4ADE80;
+    --color-warning: #FACC15;
+    --color-error: #F87171;
+    --color-label-red: #FECACA;
+    --color-label-red-bg: #4C1D24;
+    --color-label-amber: #FDE68A;
+    --color-label-amber-bg: #453411;
+    --color-label-green: #BBF7D0;
+    --color-label-green-bg: #14391F;
+    --color-label-blue: #BFDBFE;
+    --color-label-blue-bg: #172F54;
+    --color-label-violet: #DDD6FE;
+    --color-label-violet-bg: #32255C;
+    --color-label-gray: #E2E8F0;
+    --color-label-gray-bg: #334155;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-background: #0F172A;
+  --color-surface: #1E293B;
+  --color-inset: #26344A;
+  --color-text: #F1F5F9;
+  --color-secondary: #CBD5E1;
+  --color-tertiary: #64748B;
+  --color-muted: #475569;
+  --color-accent: #94A3B8;
+  --color-accent-hover: #CBD5E1;
+  --color-on-accent: #0F172A;
+  --color-border: #334155;
+  --color-success: #4ADE80;
+  --color-warning: #FACC15;
+  --color-error: #F87171;
+  --color-label-red: #FECACA;
+  --color-label-red-bg: #4C1D24;
+  --color-label-amber: #FDE68A;
+  --color-label-amber-bg: #453411;
+  --color-label-green: #BBF7D0;
+  --color-label-green-bg: #14391F;
+  --color-label-blue: #BFDBFE;
+  --color-label-blue-bg: #172F54;
+  --color-label-violet: #DDD6FE;
+  --color-label-violet-bg: #32255C;
+  --color-label-gray: #E2E8F0;
+  --color-label-gray-bg: #334155;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-background: #F5F7FA;
+  --color-surface: #FFFFFF;
+  --color-inset: #EDF0F4;
+  --color-text: #1E293B;
+  --color-secondary: #475569;
+  --color-tertiary: #94A3B8;
+  --color-muted: #CBD5E1;
+  --color-accent: #64748B;
+  --color-accent-hover: #475569;
+  --color-on-accent: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-success: #22C55E;
+  --color-warning: #EAB308;
+  --color-error: #EF4444;
+  --color-label-red: #991B1B;
+  --color-label-red-bg: #FEE2E2;
+  --color-label-amber: #7A460C;
+  --color-label-amber-bg: #FEF3C7;
+  --color-label-green: #166534;
+  --color-label-green-bg: #DCFCE7;
+  --color-label-blue: #1E40AF;
+  --color-label-blue-bg: #DBEAFE;
+  --color-label-violet: #5B21B6;
+  --color-label-violet-bg: #EDE9FE;
+  --color-label-gray: #334155;
+  --color-label-gray-bg: #E2E8F0;
+}
+
+/*
+ * "Cálido" (boards-redesign B13, S16): a warm, yellowish, low-glare light
+ * theme for tired eyes, at three intensities. It redefines EVERY color token;
+ * every text token reaches 4.5:1 on the background, surface and inset at each
+ * intensity (spec/assets/warm_theme_spec.rb). "medium" is the default, so it
+ * is the block without an intensity; the other two override it. Every OS dark
+ * mode rule, here and in the other stylesheets, excludes [data-theme="warm"].
+ */
+:root[data-theme="warm"] {
+  color-scheme: light;
+
+  --color-background: #F4E8C4;
+  --color-surface: #FAF0D0;
+  --color-inset: #EBDBAE;
+  --color-text: #35280F;
+  --color-secondary: #4B3B1C;
+  --color-tertiary: #5E4C28;
+  --color-muted: #CBB57A;
+  --color-accent: #684B12;
+  --color-accent-hover: #4E3808;
+  --color-on-accent: #FFF5D8;
+  --color-border: #DECB93;
+  --color-success: #3C8238;
+  --color-success-strong: #1C5629;
+  --color-warning: #A87400;
+  --color-error: #97291D;
+  --color-error-strong: #861B13;
+  --color-on-danger: #FFF5D8;
+  --color-on-success: #FFF5D8;
+  --color-label-red: #7C1914;
+  --color-label-red-bg: #F1CCB1;
+  --color-label-amber: #5A3704;
+  --color-label-amber-bg: #F1D584;
+  --color-label-green: #1E4E22;
+  --color-label-green-bg: #D6E0A4;
+  --color-label-blue: #1C356F;
+  --color-label-blue-bg: #D2D8CC;
+  --color-label-violet: #461F7A;
+  --color-label-violet-bg: #E4CFC9;
+  --color-label-gray: #3A3020;
+  --color-label-gray-bg: #E0D3AC;
+}
+
+:root[data-theme="warm"][data-theme-intensity="soft"] {
+  color-scheme: light;
+
+  --color-background: #FAF4E4;
+  --color-surface: #FFFAED;
+  --color-inset: #F2E9D0;
+  --color-text: #3B2F1E;
+  --color-secondary: #554530;
+  --color-tertiary: #6A5A3C;
+  --color-muted: #D9CBA6;
+  --color-accent: #755823;
+  --color-accent-hover: #584218;
+  --color-on-accent: #FFF8E6;
+  --color-border: #E6DAB8;
+  --color-success: #3A8F45;
+  --color-success-strong: #1F6331;
+  --color-warning: #B98200;
+  --color-error: #AD2E24;
+  --color-error-strong: #97201A;
+  --color-on-danger: #FFF8E6;
+  --color-on-success: #FFF8E6;
+  --color-label-red: #861D18;
+  --color-label-red-bg: #F8DDCB;
+  --color-label-amber: #6A400A;
+  --color-label-amber-bg: #F7E4A8;
+  --color-label-green: #24592A;
+  --color-label-green-bg: #E2ECC0;
+  --color-label-blue: #24407F;
+  --color-label-blue-bg: #DFE4E2;
+  --color-label-violet: #522A85;
+  --color-label-violet-bg: #EDDDE4;
+  --color-label-gray: #43392A;
+  --color-label-gray-bg: #EAE1C8;
+}
+
+:root[data-theme="warm"][data-theme-intensity="strong"] {
+  color-scheme: light;
+
+  --color-background: #EDD99B;
+  --color-surface: #F4E3AC;
+  --color-inset: #E4CD87;
+  --color-text: #2A1E05;
+  --color-secondary: #3D2F0C;
+  --color-tertiary: #4C3C14;
+  --color-muted: #B89C55;
+  --color-accent: #553B03;
+  --color-accent-hover: #3D2A00;
+  --color-on-accent: #FFF0BF;
+  --color-border: #D1B66C;
+  --color-success: #3B7428;
+  --color-success-strong: #17471F;
+  --color-warning: #8F6000;
+  --color-error: #7E2014;
+  --color-error-strong: #72150D;
+  --color-on-danger: #FFF0BF;
+  --color-on-success: #FFF0BF;
+  --color-label-red: #6B120E;
+  --color-label-red-bg: #E9B995;
+  --color-label-amber: #472900;
+  --color-label-amber-bg: #E8C255;
+  --color-label-green: #163F19;
+  --color-label-green-bg: #C2D082;
+  --color-label-blue: #12295A;
+  --color-label-blue-bg: #BFC6AE;
+  --color-label-violet: #371867;
+  --color-label-violet-bg: #D9BBAA;
+  --color-label-gray: #2D2414;
+  --color-label-gray-bg: #D2BF85;
+}
+
+*{box-sizing:border-box}body{margin:0;font-family:var(--font-family-base);background:var(--color-background);color:var(--color-text);height:100vh;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:230px 1fr;height:100%}.app aside{background:var(--color-surface);border-right:1px solid var(--color-border);padding:24px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}
+.app main{padding:32px}.app main h1{margin:0}
+dialog{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);color:var(--color-text);box-shadow:0 24px 60px rgb(0 0 0/30%);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgb(0 0 0/50%)}
+.head{display:flex;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid var(--color-border)}.head h2{margin:0;font-size:1.25rem}.head p{margin:4px 0 0;font-size:.8125rem;color:var(--color-secondary)}
+.x{background:none;border:0;font-size:1.5rem;line-height:1;color:var(--color-secondary);width:36px;height:36px;border-radius:8px}.x:hover{background:var(--color-inset)}
+.body{overflow:auto;min-height:0}
+.row{display:grid;grid-template-columns:1fr auto;gap:8px 24px;align-items:center;padding:16px 0;border-bottom:1px solid var(--color-border)}.row:last-child{border-bottom:0}
+.row h3{margin:0;font-size:.9375rem}.row p{margin:4px 0 0;font-size:.8125rem;color:var(--color-secondary);line-height:1.45}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--color-inset);border-radius:8px;padding:3px;gap:2px;border:0;margin:0}
+.seg label{position:relative}.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:block;padding:6px 12px;border-radius:6px;font-size:.8125rem;white-space:nowrap}
+.seg input:checked+span{background:var(--color-accent);color:var(--color-on-accent);font-weight:700}.seg input:focus-visible+span{outline:2px solid var(--color-accent);outline-offset:2px}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border:0;padding:0;margin:12px 0 0;grid-column:1/-1}
+.themes label{position:relative;border:2px solid var(--color-border);border-radius:12px;padding:8px;cursor:pointer}.themes input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.themes label:has(input:checked){border-color:var(--color-accent);background:var(--color-inset)}.themes label:has(input:focus-visible){outline:2px solid var(--color-accent);outline-offset:2px}
+.mini{height:64px;border-radius:8px;padding:8px;display:flex;gap:6px}.mini i{width:28%;border-radius:4px}.mini b{flex:1;border-radius:4px;height:20px}
+.themes strong{display:block;margin-top:8px;font-size:.875rem}.themes small{display:block;color:var(--color-secondary);font-size:.75rem;line-height:1.4}
+.preview{background:var(--color-background);border:1px solid var(--color-border);border-radius:12px;padding:16px;height:150px;overflow:hidden}
+.preview small{display:block;color:var(--color-secondary);font-size:.6875rem;font-weight:700;letter-spacing:.08em;margin-bottom:8px}
+.sheet{margin:0 auto;max-width:var(--w,75%);font-family:var(--f,var(--font-family-base));font-size:var(--s,1rem);line-height:var(--l,1.6)}.sheet p{margin:0 0 8px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 24px;border-top:1px solid var(--color-border);font-size:.8125rem;color:var(--color-secondary)}
+.done{background:var(--color-accent);color:var(--color-on-accent);border:0;border-radius:8px;padding:8px 20px;font-weight:700}
+[hidden]{display:none!important}
+@media (max-width:640px){.row{grid-template-columns:1fr}.themes{grid-template-columns:1fr}}
+.body{padding:0 24px 16px;max-height:60vh}.sec{margin:20px 0 0;font-size:.75rem;letter-spacing:.08em;color:var(--color-secondary)}dialog{width:min(640px,calc(100vw - 32px))}</style></head><body>
+<div class="app"><aside><span>Daily Todo List</span><button id="open" class="done">⚙ Configuración</button></aside><main><h1>Plan de estudio 2027</h1></main></div>
+<dialog aria-labelledby="t"><div class="head"><div><h2 id="t">Configuración</h2><p>Los cambios se aplican y se guardan al instante.</p></div><button class="x" data-close aria-label="Cerrar">×</button></div><div class="body"><h3 class="sec">APARIENCIA</h3><div class="row"><div><h3>Tema</h3><p>Los colores de toda la aplicación, incluidos tus tableros y notas.</p></div><fieldset class="themes" aria-label="Tema"><label><input type="radio" name="theme" value="light"><div class="mini" aria-hidden="true" style="background:#F5F7FA"><i style="background:#FFFFFF"></i><b style="background:#E2E8F0"></b></div><strong>Claro</strong><small>Fondo blanco, ideal de día.</small></label><label><input type="radio" name="theme" value="dark" checked><div class="mini" aria-hidden="true" style="background:#0F172A"><i style="background:#1E293B"></i><b style="background:#334155"></b></div><strong>Oscuro</strong><small>Para ambientes con poca luz.</small></label><label><input type="radio" name="theme" value="warm"><div class="mini" aria-hidden="true" style="background:#F4E7C5"><i style="background:#FAF0D0"></i><b style="background:#E4CF9A"></b></div><strong>Cálido</strong><small>Tonos amarillentos que cansan menos la vista.</small></label></fieldset></div><div class="row" id="intensity" hidden><div><h3>Intensidad del cálido</h3><p>Cuánto amarillo tiene el tema Cálido. Sube la intensidad si el blanco todavía te molesta.</p></div><fieldset class="seg" aria-label="intensity"><label><input type="radio" name="intensity" value="soft"><span>Suave</span></label><label><input type="radio" name="intensity" value="medium" checked><span>Medio</span></label><label><input type="radio" name="intensity" value="strong"><span>Fuerte</span></label></fieldset></div><h3 class="sec">LECTURA DE NOTAS</h3><div class="preview"><small>VISTA PREVIA DE UNA NOTA</small><div class="sheet"><p><strong>Plan de estudio</strong></p><p>Leer sobre embeddings y armar un ejemplo pequeño que corra en mi máquina antes del viernes.</p></div></div><div class="row" ><div><h3>Tipografía</h3><p>La letra del contenido de tus notas. Los menús no cambian.</p></div><fieldset class="seg" aria-label="font"><label><input type="radio" name="font" value="sans" checked><span>Sans</span></label><label><input type="radio" name="font" value="serif"><span>Serif</span></label><label><input type="radio" name="font" value="mono"><span>Mono</span></label></fieldset></div><div class="row" ><div><h3>Tamaño de texto</h3><p>Qué tan grande se lee el texto y sus títulos.</p></div><fieldset class="seg" aria-label="size"><label><input type="radio" name="size" value="0.875rem"><span>Pequeño</span></label><label><input type="radio" name="size" value="1rem"><span>Normal</span></label><label><input type="radio" name="size" value="1.125rem" checked><span>Grande</span></label><label><input type="radio" name="size" value="1.25rem"><span>Muy grande</span></label></fieldset></div><div class="row" ><div><h3>Interlineado</h3><p>El espacio entre renglones. Más amplio cansa menos en textos largos.</p></div><fieldset class="seg" aria-label="line"><label><input type="radio" name="line" value="1.4" checked><span>Compacto</span></label><label><input type="radio" name="line" value="1.6"><span>Normal</span></label><label><input type="radio" name="line" value="1.9"><span>Amplio</span></label></fieldset></div><div class="row" ><div><h3>Ancho del documento</h3><p>Cuánto ocupa la nota a lo ancho de la pantalla.</p></div><fieldset class="seg" aria-label="width"><label><input type="radio" name="width" value="55%"><span>Angosto</span></label><label><input type="radio" name="width" value="75%"><span>Normal</span></label><label><input type="radio" name="width" value="90%" checked><span>Ancho</span></label><label><input type="radio" name="width" value="100%"><span>Completo</span></label></fieldset></div></div><div class="foot"><span>Se guarda en tu cuenta y en este navegador.</span><button class="done" data-close>Listo</button></div></dialog><script>
+const dlg=document.querySelector('dialog'),r=document.documentElement;
+document.getElementById('open').onclick=()=>dlg.showModal();
+dlg.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dlg.close());
+dlg.addEventListener('pointerdown',e=>{if(e.target===dlg)dlg.close()});
+function apply(){const v=n=>dlg.querySelector(`input[name=${n}]:checked`).value;r.dataset.theme=v('theme');r.dataset.themeIntensity=v('intensity');document.getElementById('intensity').hidden=v('theme')!=='warm';
+const s=dlg.querySelector('.sheet').style;s.setProperty('--f',{sans:'var(--font-family-base)',serif:'Georgia,serif',mono:'ui-monospace,monospace'}[v('font')]);s.setProperty('--s',v('size'));s.setProperty('--l',v('line'));s.setProperty('--w',v('width'))}
+dlg.addEventListener('change',apply);apply();dlg.showModal();
+</script></body></html>
