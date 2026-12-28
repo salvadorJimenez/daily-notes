@@ -27,6 +27,11 @@ RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
 
   before do
     driven_by(:selenium_chrome_headless)
+    # Same rationale as board_view_task_drag_spec.rb: `getBoundingClientRect()`
+    # coordinates are viewport-relative — every column must be on-screen, and
+    # the board area must be WIDE enough (past the 700px container query) that
+    # the columns lay out HORIZONTALLY, the layout the drag specs exercise.
+    page.driver.browser.manage.window.resize_to(1400, 900)
     login_as(user, password)
   end
 
@@ -84,10 +89,148 @@ RSpec.describe 'Board View column reorder (drag-and-drop)', type: :system do
       .to eq([done.id, todo.id, in_progress.id, new_column.id])
   end
 
+  # ------------------------------------------------------------------
+  # boards-redesign B8 (S8/L9 "no se puede mover de lugar una columna
+  # nueva", L10 follow-up "no me deja moverlas libremente"): the specs
+  # above dispatch their drag events straight onto the TARGET COLUMN
+  # element. A real browser drag never does that — the `dragover` events
+  # land on whatever element is actually under the cursor: another
+  # column's TASK CARDS (each a nested Sortable list of another group),
+  # an empty column's drop area, the "+ Agregar tarjeta" affordance. The
+  # specs below sweep the pointer along a real cursor path so the drag
+  # events land on those nested elements, exactly as they do for a real
+  # user.
+  # ------------------------------------------------------------------
+
+  # Column contents chosen so a drop "over the body of another column"
+  # lands on every kind of nested content: To Do holds two task cards,
+  # In Progress one, Done is empty (its dashed drop area).
+  let!(:task_a) { create(:task, column: todo, name: 'A') }
+  let!(:task_b) { create(:task, column: todo, name: 'B') }
+  let!(:task_z) { create(:task, column: in_progress, name: 'Z') }
+
+  it 'dragging a column over another column\'s task cards (real cursor path) reorders and persists' do
+    visit board_path(board)
+
+    # Source: Done's handle (its column header); drop over a TASK CARD body
+    # in To Do, at the point a user would actually release the mouse.
+    source = find(".column[data-id='#{done.id}'] .block-row__handle")
+    drop_point = card_body_point(task_a)
+
+    native_drag_along_path(source.native, drop_point)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([done.id, todo.id, in_progress.id])
+
+    visit board_path(board)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([done.id, todo.id, in_progress.id])
+  end
+
+  it 'dragging a column over an empty column\'s drop area (real cursor path) reorders and persists' do
+    visit board_path(board)
+
+    # Source: To Do's handle (its column holds task cards, so the sweep
+    # passes over them); drop onto the empty Done column's dashed drop area.
+    source = find(".column[data-id='#{todo.id}'] .block-row__handle")
+    drop_point = element_point(find("#column-#{done.id}-tasks").native)
+
+    native_drag_along_path(source.native, drop_point)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([in_progress.id, done.id, todo.id])
+
+    visit board_path(board)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([in_progress.id, done.id, todo.id])
+  end
+
+  it 'a column created via the affordance can be dragged to another place (real cursor path)' do
+    visit board_path(board)
+
+    find('.column__add-trigger').click
+    field = find('.column__add-form .inline-form__input')
+    field.set('Review')
+    field.send_keys(:enter)
+
+    expect(page).to have_selector('.column__name', text: 'Review')
+    new_column = board.columns.order(:position).last
+
+    source = find(".column[data-id='#{new_column.id}'] .block-row__handle")
+    drop_point = card_body_point(task_a)
+
+    native_drag_along_path(source.native, drop_point)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([new_column.id, todo.id, in_progress.id, done.id])
+
+    visit board_path(board)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i })
+      .to eq([new_column.id, todo.id, in_progress.id, done.id])
+  end
+
+  it 'reorders columns while the board is horizontally scrolled (5+ columns at 1280px)' do
+    # 6 columns overflow the 1280px window's board area (min 250px + 24px gap
+    # each) and scroll the row horizontally (.board-view overflow-x).
+    %w[C1 C2 C3].each { |name| board.columns.create!(name: name) }
+    page.driver.browser.manage.window.resize_to(1280, 900)
+    visit board_path(board)
+
+    overflow = page.evaluate_script(
+      "(() => { const el = document.querySelector('.board-view'); return el.scrollWidth > el.clientWidth })()"
+    )
+    expect(overflow).to be(true)
+
+    # Scroll fully right so the last column's handle AND the drop target are
+    # on-screen (the cursor never reaches the auto-scroll edge zone mid-drag),
+    # then drag the LAST column leftward onto the Done column's body — the
+    # sweep crosses the columns between them, exactly like a real drag.
+    page.execute_script("document.querySelector('.board-view').scrollLeft = 1e6")
+    c1, c2, c3 = board.columns.order(:position).to_a.last(3)
+
+    source = find(".column[data-id='#{c3.id}'] .block-row__handle")
+    drop_point = element_point(find(".column[data-id='#{done.id}']").native, width_fraction: 0.5, height_fraction: 0.5)
+
+    on_screen = page.evaluate_script(<<~JS)
+      [document.querySelector(".column[data-id='#{c3.id}'] .block-row__handle"),
+       document.querySelector(".column[data-id='#{done.id}']")].every((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= window.innerWidth && r.width > 0;
+      })
+    JS
+    expect(on_screen).to be(true)
+
+    native_drag_along_path(source.native, drop_point)
+
+    # A long sweep over a shifted row cascades its swaps (every insertion
+    # moves the row under the stationary cursor — real-user behavior too),
+    # so the dragged column lands several slots left of the drop point. What
+    # B8 must guarantee on a scrolled board: the drag reordered the board,
+    # every other column kept its relative order, and it persisted.
+    after_drag = page.all('.column[data-id]').map { |el| el['data-id'].to_i }
+    expect(after_drag).not_to eq([todo.id, in_progress.id, done.id, c1.id, c2.id, c3.id])
+    expect(after_drag.index(c3.id)).to be < after_drag.index(done.id)
+    expect(after_drag - [c3.id]).to eq([todo.id, in_progress.id, done.id, c1.id, c2.id])
+
+    visit board_path(board)
+
+    expect(page.all('.column[data-id]').map { |el| el['data-id'].to_i }).to eq(after_drag)
+  end
+
   def drag_column(column, before:)
     source = find(".column[data-id='#{column.id}'] .block-row__handle")
     target = find(".column[data-id='#{before.id}']")
 
     native_drag(source.native, target.native)
+  end
+
+  # A point over a task card's BODY — the card's overlay link, the element
+  # a real cursor actually lands on (not the column element the on-target
+  # helpers dispatch onto).
+  def card_body_point(task)
+    element_point(find(".task-card[data-id='#{task.id}'] .task-card__row").native)
   end
 end

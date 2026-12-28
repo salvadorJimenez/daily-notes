@@ -67,7 +67,28 @@
 # DOM-mutation churn can race with SortableJS's own listener bookkeeping).
 # Keeping `dragover` and `drop` in one synchronous script closes that gap
 # entirely — nothing else gets a turn on the event loop in between.
+#
+# boards-redesign B8/S12 added the real-pointer-path variants below
+# (`native_drag_along_path` and its dispatch half). They share this module
+# (the fetch tracker, the drag-start state and the settle waits are common)
+# and the embedded JS heredocs inflate the line count, so the module length
+# limit is disabled here rather than splitting one drag-simulation surface
+# across two files.
+# rubocop:disable Metrics/ModuleLength -- single cohesive drag-simulation
+# module; see the comment above.
 module NativeDragHelper
+  # Steps the pointer sweep samples between the drag start point and the
+  # drop point (boards-redesign B8/S12). A real cursor reports `dragover`
+  # continuously; each sample below dispatches `dragenter` + `dragover` on
+  # the element actually under it, so nested lists along the way see the
+  # same event stream a real browser drag produces.
+  DRAG_PATH_STEPS = 24
+
+  # Real pause between sweep samples: lets SortableJS's own timers run
+  # between dragovers the way a real drag's frame cadence does (see
+  # `dispatch_dragover_path_and_drop`).
+  DRAG_PATH_STEP_PAUSE = 0.05
+
   # `sortable_controller.js#persist` fires an ASYNC `fetch` from `onEnd`
   # (awaited internally, but not by anything in the DOM the test can
   # observe). Firing the synthetic drag sequence below is much faster than
@@ -100,6 +121,7 @@ module NativeDragHelper
     install_fetch_tracker
     @native_drag_fetches_before = page.evaluate_script('window.__fetchTracker.started')
     @native_drag_source = source
+    @native_drag_source_point = element_point(source)
 
     dispatch_pointerdown(source)
     sleep 0.05
@@ -116,6 +138,43 @@ module NativeDragHelper
     # must wait for that timer (same settle discipline as the fetch wait).
     wait_for_animation_settle
     wait_for_fetch_settle(@native_drag_fetches_before) if wait_for_persist
+  end
+
+  # Real-cursor-path variant of `native_drag`: instead of dispatching the
+  # drag events straight onto the chosen target element, the pointer is
+  # swept from the drag start point to `drop_point` ([x, y] viewport
+  # coordinates), dispatching `dragenter` + `dragover` on
+  # `document.elementFromPoint` at every sample — exactly what a real
+  # browser drag delivers (boards-redesign B8: a column drag passes over
+  # other columns' task lists, which are nested Sortable lists of another
+  # group, and over empty-column drop areas; the on-target dispatch the
+  # older helpers use never lands there, so it cannot reproduce a failure
+  # rooted in that nesting). The final `drop` + `dragend` still land at
+  # `drop_point`.
+  def native_drag_along_path(source, drop_point, wait_for_persist: true)
+    begin_native_drag(source)
+    complete_native_drag_along_path(drop_point, wait_for_persist: wait_for_persist)
+  end
+
+  def complete_native_drag_along_path(drop_point, wait_for_persist: true)
+    dispatch_dragover_path_and_drop(@native_drag_source_point, drop_point)
+
+    # Same settle discipline as `complete_native_drag` above.
+    wait_for_animation_settle
+    wait_for_fetch_settle(@native_drag_fetches_before) if wait_for_persist
+  end
+
+  # A point inside `element`'s box, as fractions of its width/height (the
+  # defaults give the center). Viewport coordinates, ready for
+  # `native_drag_along_path`.
+  def element_point(element, width_fraction: 0.5, height_fraction: 0.5)
+    page.evaluate_script(<<~JS, element)
+      ((el) => {
+        const r = el.getBoundingClientRect();
+        return [Math.round(r.left + r.width * #{format('%.6f', width_fraction)}),
+                Math.round(r.top + r.height * #{format('%.6f', height_fraction)})];
+      })(arguments[0])
+    JS
   end
 
   private
@@ -174,29 +233,49 @@ module NativeDragHelper
     end
   end
 
+  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # instrumentation; the real-pointer hit test belongs to this one script.
   def dispatch_pointerdown(source)
     page.execute_script(<<~JS, source)
       const [source] = arguments;
       window.__nativeDragDataTransfer = new DataTransfer();
       const sr = source.getBoundingClientRect();
-      source.dispatchEvent(new PointerEvent('pointerdown', {
+      const x = sr.x + sr.width / 2;
+      const y = sr.y + sr.height / 2;
+      // The element a REAL pointer would hit at the source's center — e.g. a
+      // task card's transparent overlay LINK (boards-redesign B2 whole-card
+      // drag), the deepest draggable a real drag session starts from — not
+      // the card itself.
+      const hit = document.elementFromPoint(x, y) || source;
+      hit.dispatchEvent(new PointerEvent('pointerdown', {
         bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true,
-        clientX: sr.x + sr.width / 2, clientY: sr.y + sr.height / 2
+        clientX: x, clientY: y
       }));
     JS
   end
+  # rubocop:enable Metrics/MethodLength
 
+  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # instrumentation; the real-pointer hit test belongs to this one script.
   def dispatch_dragstart(source)
     page.execute_script(<<~JS, source)
       const [source] = arguments;
       const sr = source.getBoundingClientRect();
-      source.dispatchEvent(new DragEvent('dragstart', {
+      const x = sr.x + sr.width / 2;
+      const y = sr.y + sr.height / 2;
+      // Same real-pointer hit test as `dispatch_pointerdown` — in a real
+      // browser the `dragstart` fires on the deepest draggable under the
+      // pointer (a native link/image drags from itself) and BUBBLES up to
+      // the sortable list.
+      const hit = document.elementFromPoint(x, y) || source;
+      hit.dispatchEvent(new DragEvent('dragstart', {
         bubbles: true, cancelable: true,
-        clientX: sr.x + sr.width / 2, clientY: sr.y + sr.height / 2,
+        clientX: x, clientY: y,
         dataTransfer: window.__nativeDragDataTransfer
       }));
     JS
   end
+  # rubocop:enable Metrics/MethodLength
 
   # `dragenter` + a small `dragover` burst compute the reorder insertion
   # (mirrors a real cursor hovering); `drop` fires immediately afterwards and
@@ -228,6 +307,77 @@ module NativeDragHelper
     JS
   end
   # rubocop:enable Metrics/MethodLength
+
+  # The pointer sweep behind `native_drag_along_path`: `dragenter` +
+  # `dragover` on `document.elementFromPoint` at every sample from `from`
+  # to `to`. Each sample is a SEPARATE round trip with a real pause before
+  # the next one, exactly like a real drag: a browser reports `dragover`
+  # continuously over time, and between reports SortableJS's timers run —
+  # including the 30ms post-swap gate that blocks `_onDragOver` while a
+  # reflow animation starts (`jt` / `setTimeout(ae, 30)` in the vendored
+  # source). A single synchronous burst would swallow EVERY dragover after
+  # the first swap (the gate timer never gets a turn on the event loop),
+  # which a real user's drag never does — verified via instrumented
+  # `_onDragOver` logging. The final `drop` + `dragend` stay in ONE
+  # synchronous script for the same reasons `dispatch_dragover_and_drop`
+  # keeps its sequence in one script (cross-list settling, the round-trip
+  # gap where an unrelated cleanup can tear down SortableJS's own `drop`
+  # listener, and `dragend` cleanup listeners).
+  def dispatch_dragover_path_and_drop(from_point, to_point)
+    1.upto(DRAG_PATH_STEPS) do |step|
+      dispatch_dragover_at_point(*sweep_point(from_point, to_point, step))
+      sleep DRAG_PATH_STEP_PAUSE
+    end
+    dispatch_drop_and_dragend_at_point(to_point)
+  end
+
+  # The i-th sample of a linear pointer sweep from `from_point` to
+  # `to_point` (both [x, y] viewport coordinates).
+  def sweep_point(from_point, to_point, step)
+    fraction = step / DRAG_PATH_STEPS.to_f
+    [(from_point[0] + ((to_point[0] - from_point[0]) * fraction)).round,
+     (from_point[1] + ((to_point[1] - from_point[1]) * fraction)).round]
+  end
+
+  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # drag simulation; splitting it further would obscure the single
+  # dragenter + dragover pair.
+  def dispatch_dragover_at_point(point_x, point_y)
+    page.execute_script(<<~JS, point_x, point_y)
+      const [x, y] = arguments;
+      const el = document.elementFromPoint(x, y);
+      if (!el) return;
+      const dragEvent = (type) => new DragEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+        dataTransfer: window.__nativeDragDataTransfer
+      });
+      el.dispatchEvent(dragEvent('dragenter'));
+      el.dispatchEvent(dragEvent('dragover'));
+    JS
+  end
+  # rubocop:enable Metrics/MethodLength
+
+  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # drag simulation; splitting it further would obscure the single
+  # dragover + drop + dragend sequence.
+  def dispatch_drop_and_dragend_at_point(to_point)
+    source = @native_drag_source
+    page.execute_script(<<~JS, to_point, source)
+      const [to, source] = arguments;
+      const dragEvent = (type, x, y) => new DragEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+        dataTransfer: window.__nativeDragDataTransfer
+      });
+      const el = document.elementFromPoint(to[0], to[1]);
+      (el || document.body).dispatchEvent(dragEvent('dragover', to[0], to[1]));
+      (el || document.body).dispatchEvent(dragEvent('drop', to[0], to[1]));
+      // `dragend` bubbles to the dragged item's Sortable listener in a real
+      // browser too (it fires on the drag source element).
+      if (source) source.dispatchEvent(dragEvent('dragend', to[0], to[1]));
+    JS
+  end
+  # rubocop:enable Metrics/MethodLength
+  # rubocop:enable Metrics/ModuleLength
 end
 
 RSpec.configure do |config|

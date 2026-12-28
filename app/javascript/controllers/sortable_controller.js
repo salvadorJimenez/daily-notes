@@ -112,7 +112,10 @@ export default class extends Controller {
     // `.inline-form` — set in columns/_column.html.erb).
     if (this.hasFilterValue) options.filter = this.filterValue
 
-    this.sortable = Sortable.create(this.listTarget, options)
+    // boards-redesign B8: a mount whose element was only TEMPORARILY detached
+    // from the document must adopt its surviving instance instead of creating
+    // a second one — see `disconnect` for why the instance survives.
+    this.sortable = this.existingSortable() || Sortable.create(this.listTarget, options)
 
     // Registered BEFORE Sortable's own dragstart listener — see the class
     // comment ("LIFTED DRAG PREVIEW").
@@ -121,8 +124,50 @@ export default class extends Controller {
   }
 
   disconnect() {
-    this.sortable?.destroy()
     this.listTarget?.removeEventListener("dragstart", this.boundShowDragPreview)
+
+    // boards-redesign B8 root cause (spec S8 "no se puede mover de lugar una
+    // columna nueva", L10 "no me deja moverlas libremente"): SortableJS
+    // reorders by physically lifting the dragged item out of and back into
+    // its list (`insertBefore`), so a COLUMN drag momentarily detaches the
+    // dragged `.column` — and with it every nested mount inside it (each
+    // column's task-level `sortable` mount) — from the document on every
+    // insertion. Stimulus disconnects them mid-drag, and a naive destroy
+    // here would call `Sortable.destroy()` → `_onDrop()`, whose cleanup
+    // nulls SortableJS's MODULE-GLOBAL drag state (`_nulling`), killing the
+    // still-in-flight outer column drag: every further `dragover` hits
+    // `handleEvent`'s `if (dragEl)` guard and no-ops, so only the swaps
+    // before the first insertion survive, no reorder PATCH is ever sent and
+    // the column snaps back on reload (verified via instrumented `_onDrop`
+    // logging: a null-event `_onDrop()` from the dragged column's nested
+    // task mount, mid-drag). Task-card drags never hit this — a card
+    // contains no nested sortable mount — which is why only COLUMN drags
+    // broke.
+    //
+    // So: while an OUTER drag is mid-flight, deliberately orphan this
+    // instance (its listeners sit on an element outside the document and
+    // are inert until the element is re-inserted); `connect` adopts it back
+    // via the element's SortableJS expando instead of creating a second one
+    // (two instances on one element would double-handle every event).
+    // Destroying only when no other drag is mid-flight keeps the normal
+    // teardown (Turbo navigation, element removal) unchanged.
+    if (this.sortable && Sortable.active && Sortable.active !== this.sortable) {
+      this.sortable = null
+      return
+    }
+
+    this.sortable?.destroy()
+    this.sortable = null
+  }
+
+  // SortableJS stores each instance on its list element under an enumerable
+  // own property named `Sortable<creation timestamp>` (the expando); it is
+  // the only observable handle to a previously created instance, and is set
+  // to null by `destroy()`. Used by `connect` to adopt the instance that
+  // survived a temporary detachment (see `disconnect`).
+  existingSortable() {
+    const key = Object.keys(this.listTarget).find((key) => key.startsWith("Sortable"))
+    return key ? this.listTarget[key] : null
   }
 
   capturePreDragOrder() {
