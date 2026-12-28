@@ -15,6 +15,7 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - S11: "El arrastrar trajeta aqui, estaria bien que solo aparesca cuando intento hacer drag and drop de una tarjeta" (empty-column drop area).
 - S12: "y estaria bien el que pudiera tambien reordenarla verticalmente en la misma columna."
 - S13: "En el pequeño formulatio de agregar tarjeta o columnda, cerrarlo cuando pierda el foco" (card and column composers; buttons stay on one row).
+- S14: "Lo mismo cuando este visualizando la tarea con su descripcion y demas" (the task dialog closes on an outside click).
 
 ## Tasks
 - [x] B1 (S6) design system sync and 3 board mockups in `design/boards-redesign/` — inline — commit: d8b8df3
@@ -49,3 +50,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L17 (agent): B8 done: a column drag died after the first swap because nested task sortables were destroyed when Stimulus disconnected them mid-drag. B11 done: the drop area shows only during card drags; vertical reorder could not be reproduced as broken (5 new specs pass), no change for it. Full suite 972 examples / 0 failures, rubocop 161 clean. Owner to confirm the feel in their browser. PAUSED here.
 - L18 (user, verbatim): "ok continua entonces". Resumes in the order B10, B7, B4-B6, B9. B10 detail decided by the agent: "Más opciones" opens a creation dialog with the typed name (nothing is created until it is saved).
 - L19 (user, verbatim, with a screenshot showing "Más opciones" wrapped to a second row): "En el pequeño formulatio de agregar tarjeta o columnda, cerrarlo cuando pierda el foco [Image #1]". Forwarded to the B10 worker. Agent default: typed text is kept as a draft when closed by focus loss.
+- L20 (user, verbatim): "Lo mismo cuando este visualizando la tarea con su descripcion y demas". Forwarded to the B10 worker. Agent default: unsaved edits survive an outside-click close as a draft; nothing is auto-saved.
