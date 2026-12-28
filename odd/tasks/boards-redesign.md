@@ -27,8 +27,9 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - [ ] B6 (S4) checklist with progress — commit: pending
 - [x] B8 (S8) fix reordering of columns, including a newly added one; reproduce first — commit: 48ba14a
 - [ ] B9 (S9) narrower columns so at least 8 are visible; agree the target screen width first — commit: pending
-- [ ] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: pending
+- [x] B10 (S10) better add-card and add-column experience, following the chosen proposal (artboards 04/05) — commit: 4878173
 - [x] B11 (S11, S12) drop area only while dragging a card; vertical reorder inside a column — with the B8 worker — commit: d4ec8ca
+- [ ] B12 (agent finding) column count stays stale after deleting a task or moving it from the edit dialog; hidden rename inputs reuse the `task_name` id — commit: pending
 
 ## Log
 - L1 (user, verbatim, 2026-12-15, point 6): "6.- Ayudame a hacer un improvement sobre toda la seccion de tableros ya que siento que ahora mismo esta muy pobre, funciona como un MVP y el drag and drop no se siente natural. Quisiera tambien hacer atachments de imagenes. Tambien en las notas entonces de una ves imbestiga como hacer eso."
@@ -51,3 +52,4 @@ Branch `boards-redesign` off main. Image attachments are the second delivery, no
 - L18 (user, verbatim): "ok continua entonces". Resumes in the order B10, B7, B4-B6, B9. B10 detail decided by the agent: "Más opciones" opens a creation dialog with the typed name (nothing is created until it is saved).
 - L19 (user, verbatim, with a screenshot showing "Más opciones" wrapped to a second row): "En el pequeño formulatio de agregar tarjeta o columnda, cerrarlo cuando pierda el foco [Image #1]". Forwarded to the B10 worker. Agent default: typed text is kept as a draft when closed by focus loss.
 - L20 (user, verbatim): "Lo mismo cuando este visualizando la tarea con su descripcion y demas". Forwarded to the B10 worker. Agent default: unsaved edits survive an outside-click close as a draft; nothing is auto-saved.
+- L21 (agent): B10 done with S13 and S14 (worker): inline composers, add-column slot at the end of the row, creation dialog (new route GET /columns/:column_id/tasks/new, scoped), close on focus loss / backdrop with in-memory drafts. Full suite 1039 examples / 0 failures, rubocop 163 clean, brakeman none. Not tested on real Safari or iOS. A composer with an error or a request in flight stays open on focus loss. Found two older defects (B12).
