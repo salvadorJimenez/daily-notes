@@ -384,7 +384,7 @@ RSpec.describe 'Note editor tables (continuous-editor T5a)', type: :system do
   # Where the caret rests after an insertion: collapsed, inside the FIRST
   # cell of the FIRST row (walked up from the selection so empty paragraphs
   # do not change the depths).
-  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # rubocop:disable-next Metrics/MethodLength -- embedded JS heredoc, test-only
   def caret_in_table
     JSON.parse(page.evaluate_script(<<~JS))
       (() => {
@@ -408,7 +408,6 @@ RSpec.describe 'Note editor tables (continuous-editor T5a)', type: :system do
       })()
     JS
   end
-  # rubocop:enable Metrics/MethodLength
 
   # --- Verification round 2 (D1-D6) ------------------------------------------
 
@@ -675,7 +674,7 @@ RSpec.describe 'Note editor tables (continuous-editor T5a)', type: :system do
     wait_for_caret_below_table
   end
 
-  # rubocop:disable Metrics/MethodLength -- deadline loop, test-only
+  # rubocop:disable-next Metrics/MethodLength -- deadline loop, test-only
   def wait_for_caret_below_table
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
     loop do
@@ -696,7 +695,6 @@ RSpec.describe 'Note editor tables (continuous-editor T5a)', type: :system do
       sleep 0.05
     end
   end
-  # rubocop:enable Metrics/MethodLength
 
   # Polls the STORED document until its top-level node types equal
   # `expected` (a save may legitimately not fire when the document did not
@@ -731,7 +729,7 @@ RSpec.describe 'Note editor tables (continuous-editor T5a)', type: :system do
     JS
   end
 
-  # rubocop:disable Metrics/MethodLength -- deadline loop, test-only
+  # rubocop:disable-next Metrics/MethodLength -- deadline loop, test-only
   def wait_for_caret_collapsed_in_cell
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
     loop do
@@ -754,5 +752,4 @@ RSpec.describe 'Note editor tables (continuous-editor T5a)', type: :system do
       sleep 0.05
     end
   end
-  # rubocop:enable Metrics/MethodLength
 end

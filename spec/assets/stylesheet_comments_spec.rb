@@ -63,7 +63,7 @@ end
 # protocol-relative URL never false-positive, while `//` in plain code (any
 # position on the line) is caught.
 #
-# rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity, Metrics/MethodLength
+# rubocop:disable-next Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity, Metrics/MethodLength
 module StylesheetCommentsScanner
   def self.offending_lines(path)
     state = { string: nil, comment: false, url_depth: 0, word: '' }
@@ -130,4 +130,3 @@ module StylesheetCommentsScanner
     state[:url_depth] -= 1 if state[:url_depth].positive? && char == ')'
   end
 end
-# rubocop:enable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity, Metrics/MethodLength

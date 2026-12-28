@@ -37,7 +37,7 @@ if Rails.env.development?
   # the three attrs the editor always serializes, a callout carries
   # variant+emoji, and a codeBlock holds unmarked plain text.
   if dev_user.folders.none? && dev_user.boards.none?
-    # rubocop:disable Metrics/BlockLength -- a seed script is a flat list of records
+    # rubocop:disable-next Metrics/BlockLength -- a seed script is a flat list of records
     ActiveRecord::Base.transaction(requires_new: true) do
       welcome = dev_user.folders.create!(name: 'Primeros pasos')
       projects = dev_user.folders.create!(name: 'Proyectos')
@@ -213,6 +213,5 @@ if Rails.env.development?
       doing.tasks.create!(name: 'Escribir el informe', description: 'Primer borrador listo para revisión.')
       done.tasks.create!(name: 'Configurar el entorno de desarrollo')
     end
-    # rubocop:enable Metrics/BlockLength
   end
 end

@@ -608,7 +608,7 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
 
   # A STORED document that starts with a table (2 columns, header row) —
   # exactly the shape the editor serializes and the validator accepts.
-  # rubocop:disable Metrics/MethodLength -- literal JSON shape, test-only
+  # rubocop:disable-next Metrics/MethodLength -- literal JSON shape, test-only
   def stored_table_document
     cell = lambda do |type|
       { 'type' => type, 'attrs' => { 'colspan' => 1, 'rowspan' => 1, 'colwidth' => nil },
@@ -622,7 +622,6 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
       { 'type' => 'paragraph' }
     ] }
   end
-  # rubocop:enable Metrics/MethodLength
 
   def wait_for_bar(visible, message)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
@@ -635,7 +634,7 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
     end
   end
 
-  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # rubocop:disable-next Metrics/MethodLength -- embedded JS heredoc, test-only
   def wait_for_active_element(selector, message)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
     state = nil
@@ -659,7 +658,6 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
       sleep 0.05
     end
   end
-  # rubocop:enable Metrics/MethodLength
 
   def document_geometry
     JSON.parse(page.evaluate_script(<<~JS))
@@ -672,7 +670,7 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
 
   # Selection state right now: collapsed and inside a table cell? (the bar
   # hides the moment the caret leaves every cell).
-  # rubocop:disable Metrics/MethodLength -- embedded JS heredoc, test-only
+  # rubocop:disable-next Metrics/MethodLength -- embedded JS heredoc, test-only
   def caret_state
     JSON.parse(page.evaluate_script(<<~JS))
       (() => {
@@ -687,7 +685,6 @@ RSpec.describe 'Note editor table controls (continuous-editor T5b)', type: :syst
       })()
     JS
   end
-  # rubocop:enable Metrics/MethodLength
 
   # Polls the STORED document of `target_note` until its top-level node
   # types equal `expected` (deadline loop between Selenium calls).
