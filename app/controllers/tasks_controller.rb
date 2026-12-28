@@ -33,9 +33,9 @@ class TasksController < ApplicationController
     private
 
     # The composer sends `:name` only; the creation dialog adds `:description`,
-    # `:column_id` and `:due_on`.
+    # `:column_id`, `:due_on` and `:label_ids`.
     def task_params
-      permitted = params.expect(task: %i[name description column_id due_on])
+      permitted = params.expect(task: [:name, :description, :column_id, :due_on, { label_ids: [] }])
       permitted[:name] = single_line(permitted[:name]) if permitted.key?(:name)
       permitted
     end
@@ -107,9 +107,22 @@ class TasksController < ApplicationController
     end
   end
 
+  # The labels picked in a task dialog (boards-redesign B5), saved with the task.
+  module LabelChoice
+    private
+
+    # Only `board`'s own labels can be chosen: any other id raises
+    # `ActiveRecord::RecordNotFound` (404) before anything is written. A request
+    # without `:label_ids` (composer, card rename) leaves them alone.
+    def choose_labels(board, ids)
+      @task.chosen_labels = board.labels.find(ids.compact_blank.uniq) if ids
+    end
+  end
+
   # After WriteFailureHandling, so `handle_write_failure` can `super` into it.
   include Creation
   include CardStreams
+  include LabelChoice
 
   before_action :set_column, only: %i[new create reorder]
   before_action :set_task, only: %i[show update destroy confirm_delete move]
@@ -129,7 +142,8 @@ class TasksController < ApplicationController
   # The composer stays open after each card, so the response never replaces
   # it: append the card and refresh the column's count.
   def create
-    @task = creation_target_column.tasks.build(task_params.except(:column_id))
+    @task = creation_target_column.tasks.build(task_params.except(:column_id, :label_ids))
+    choose_labels(@task.column.board, task_params[:label_ids])
     save_with_position_retry!(@task)
 
     render turbo_stream: task_created_streams
@@ -148,7 +162,8 @@ class TasksController < ApplicationController
   # tells the two apart.
   def update
     move_to_selected_column
-    @task.assign_attributes(task_update_params.except(:column_id))
+    @task.assign_attributes(task_update_params.except(:column_id, :label_ids))
+    choose_labels(@task.board, task_update_params[:label_ids])
     save_with_position_retry!(@task)
 
     render turbo_stream: task_render_streams + task_detail_dialog_close_stream
@@ -305,10 +320,11 @@ class TasksController < ApplicationController
     @task = current_user.tasks.find(params.expect(:id))
   end
 
-  # Full Task Detail modal Save — `:name`, `:description`, `:due_on` and
-  # `:column_id` (the non-drag move mechanism, spec: task-detail).
+  # Full Task Detail modal Save — `:name`, `:description`, `:due_on`,
+  # `:label_ids` and `:column_id` (the non-drag move mechanism, spec:
+  # task-detail).
   def task_update_params
-    params.expect(task: %i[name description column_id due_on])
+    params.expect(task: [:name, :description, :column_id, :due_on, { label_ids: [] }])
   end
 
   # `@column` (set for `create`) is checked first: a `create` failure can

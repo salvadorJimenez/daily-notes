@@ -84,6 +84,10 @@ Rails.application.routes.draw do
     resources :columns, only: [:create], shallow: true do
       collection { patch :reorder }
     end
+    # boards-redesign B5: a board's color labels, always reached through it.
+    resources :labels, only: %i[create update destroy] do
+      member { get :confirm_delete }
+    end
     member { get :confirm_delete }
   end
   # task reorder (drag-and-drop-reorder WU4, spec: task-reorder,

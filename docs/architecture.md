@@ -24,7 +24,7 @@ frontend and no JS build step.
 flowchart TB
   subgraph Browser
     TD[Turbo Drive / Frames / Streams]
-    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · date_field · theme · password_visibility]
+    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog<br/>inline_edit · popover · sortable · task_draft · date_field · labels · theme · password_visibility]
   end
 
   subgraph Rails["Rails application"]
@@ -32,7 +32,7 @@ flowchart TB
     AC[ApplicationController<br/>authenticate_user! · Themeable · SidebarNavigable]
     subgraph Controllers
       NC[Notes / Folders]
-      BC[Boards / Columns / Tasks]
+      BC[Boards / Columns / Tasks / Labels]
       DV[Devise + Users::RegistrationsController]
     end
     subgraph Concerns["Controller concerns"]
@@ -42,7 +42,7 @@ flowchart TB
     end
     subgraph Domain["Models and POROs"]
       M1[User · Folder · Note · Block legacy]
-      M2[Board · Column · Task]
+      M2[Board · Column · Task · Label · TaskLabel]
       PO[Positionable concern]
       BCt[Notes::Document<br/>Tiptap JSON document validator]
       TP[Theming::Preference]
@@ -64,7 +64,8 @@ flowchart TB
 
 ## 3. Data model
 
-Every table carries `user_id`, so ownership checks never need a join. Ordered
+Every table but the `task_labels` join carries `user_id`, so ownership checks
+never need a join. Ordered
 children share `Positionable` and are protected by unique `(parent_id, position)`
 indexes.
 
@@ -80,6 +81,10 @@ erDiagram
   BOARDS ||--o{ COLUMNS : "ordered columns"
   COLUMNS ||--o{ TASKS : "ordered tasks"
   BOARDS ||--o{ TASKS : "denormalized board_id"
+  USERS ||--o{ LABELS : owns
+  BOARDS ||--o{ LABELS : "own color labels"
+  TASKS ||--o{ TASK_LABELS : carries
+  LABELS ||--o{ TASK_LABELS : "on cards"
 
   BLOCKS {
     string block_type "legacy: paragraph heading checklist bulleted_list table"
@@ -107,6 +112,14 @@ erDiagram
     text description
     date due_on "optional"
     int position
+  }
+  LABELS {
+    string name "unique per board, ignoring case"
+    string color "red amber green blue violet gray"
+  }
+  TASK_LABELS {
+    bigint task_id "unique with label_id"
+    bigint label_id
   }
 ```
 
@@ -193,6 +206,25 @@ the fallback. A card in a Done column is never shown as overdue:
 also follows a card dragged across columns. Labels are rendered by the server,
 so a page left open past midnight keeps yesterday's until its next render.
 
+### Color labels
+
+Each board has its own labels: a name (one line, at most 30 characters, unique
+in the board ignoring case) and one of six colors, drawn with the
+`--color-label-*` tokens. Both task dialogs offer the board's labels as
+checkboxes drawn as pills; the choice is sent as `task[label_ids][]`, looked up
+in the task's own board (any other id is a 404 with nothing written) and saved
+by the task's own save (`Task#chosen_labels`). It is part of the unsaved draft.
+Cards and list rows show the pills in creation order; the board page preloads
+`task_labels: :label`.
+
+The detail dialog also edits the labels (`/boards/:board_id/labels`) without
+leaving it: `labels_controller.js` fetches create and update, so the unsaved
+task edits around them stay, and applies the turbo streams (options, editor
+rows, the cards that show the label); a rejection is a 422 with the message as
+plain text. Deleting uses the delete confirmation, which says how many cards
+carry the label, and never deletes a card. Deleting a task or column removes
+its assignments; deleting a board removes its labels too.
+
 ### Sidebar rendering and navigation
 
 `SidebarNavigable` preloads the user's folders (with notes) and boards once per
@@ -220,7 +252,7 @@ contents-aware (`DeleteConfirmable`). Failures go through
 | Auth | `app/models/user.rb`, `app/controllers/users/registrations_controller.rb`, `app/views/devise/**`, `config/initializers/devise.rb`, `config/initializers/warden_logging.rb` |
 | Registration guard | `config.x.registration_open` (`config/application.rb`, opened in `development.rb`) |
 | Notes domain | `app/models/{folder,note}.rb`, `app/models/notes/**` (the Tiptap document validator), `app/models/block.rb` + `app/models/blocks/**` (legacy, kept for the discard step), `app/controllers/{folders,notes}_controller.rb`, `app/views/{folders,notes}/**` |
-| Boards domain | `app/models/{board,column,task}.rb`, `app/controllers/{boards,columns,tasks}_controller.rb`, `app/views/{boards,columns,tasks}/**` |
+| Boards domain | `app/models/{board,column,task,label,task_label}.rb`, `app/controllers/{boards,columns,tasks,labels}_controller.rb`, `app/views/{boards,columns,tasks,labels}/**` |
 | Ordering | `app/models/concerns/positionable.rb`, `app/controllers/concerns/position_retryable.rb`, `app/javascript/controllers/sortable_controller.js` |
 | Shared UI | `app/views/layouts/application.html.erb`, `app/views/shared/{_sidebar,_context_menu}`, `app/views/delete_confirmations/_dialog`, `app/views/icons/*` (inline SVG via `icon()` helper) |
 | Theming | `app/models/theming/preference.rb`, `app/controllers/concerns/themeable.rb`, `app/assets/stylesheets/theme.css`, `theme_controller.js` |
@@ -249,8 +281,8 @@ contents-aware (`DeleteConfirmable`). Failures go through
   continuous editor. The table and the `Block` model remain, empty in
   development; dropping them is a separate migration (backup first), and any
   production rows need the owner-confirmed discard step first.
-- **Denormalized ownership.** `user_id` on every table (and `board_id` on
-  tasks) keeps authorization scoping and the sidebar queries join-free.
+- **Denormalized ownership.** `user_id` on every table but the `task_labels`
+  join (and `board_id` on tasks) keeps authorization scoping and the sidebar queries join-free.
 - **Positions are first-class.** One concern owns ordering; the database
   enforces uniqueness; concurrent inserts are retried.
 - **Sortable/Turbo lists keep only tagged children.** Anything inside a list

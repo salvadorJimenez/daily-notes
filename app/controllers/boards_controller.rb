@@ -30,7 +30,8 @@ class BoardsController < ApplicationController
   # requesting another user's board raises `ActiveRecord::RecordNotFound`
   # (404, see ApplicationController#render_not_found).
   def show
-    @board = current_user.boards.includes(columns: :tasks).find(params.expect(:id))
+    boards = current_user.boards.includes(columns: { tasks: { task_labels: :label } })
+    @board = boards.find(params.expect(:id))
   end
 
   # spec: boards-crud "Inline board creation" — seeding the 3 starter

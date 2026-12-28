@@ -56,6 +56,14 @@
   <% if task.description.present? %>
     <p class="task-card__description"><%= task.description %></p>
   <% end %>
+  <% labels = task.shown_labels %>
+  <% if labels.any? %>
+    <ul class="task-card__labels" aria-label="Etiquetas">
+      <% labels.each do |label| %>
+        <li><%= label_pill(label) %></li>
+      <% end %>
+    </ul>
+  <% end %>
   <% if task.due_on %>
     <%= due_date_tag(task.due_on) %>
   <% end %>

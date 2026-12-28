@@ -23,7 +23,7 @@ export default class extends Controller {
     const draft = drafts.get(this.keyValue)
     if (!draft) return
 
-    const restored = this.fieldTargets.filter((field) => this.restore(field, draft[field.name]))
+    const restored = this.fieldTargets.filter((field) => this.restore(field, draft[this.draftKey(field)]))
     if (restored.length) this.noticeTarget.hidden = false
   }
 
@@ -61,13 +61,24 @@ export default class extends Controller {
     const fields = this.fieldTargets.filter((field) => this.worthKeeping(field))
     if (!fields.length) return this.discard()
 
-    drafts.set(this.keyValue, Object.fromEntries(fields.map((field) => [field.name, field.value])))
+    drafts.set(this.keyValue, Object.fromEntries(fields.map((field) => [this.draftKey(field), this.current(field)])))
+  }
+
+  // Label checkboxes (boards-redesign B5) share a name: one entry per box,
+  // holding whether it is checked.
+  draftKey(field) {
+    return field.type === "checkbox" ? `${field.name}=${field.value}` : field.name
+  }
+
+  current(field) {
+    return field.type === "checkbox" ? field.checked : field.value
   }
 
   worthKeeping(field) {
     // A half-typed date reads as "": keeping it would look like a cleared one.
     if (field.validity.badInput) return false
     if (this.unsavedValue) return true
+    if (field.type === "checkbox") return field.checked !== (!this.creationValue && field.defaultChecked)
     if (field.tagName === "SELECT") return !field.options[field.selectedIndex]?.defaultSelected
     if (this.creationValue) return field.value.trim() !== ""
     return field.value !== field.defaultValue
@@ -75,13 +86,14 @@ export default class extends Controller {
 
   // True when the draft actually changed what the dialog shows.
   restore(field, value) {
-    if (value === undefined || value === field.value) return false
+    if (value === undefined || value === this.current(field)) return false
     // A column deleted since then is no longer a choice.
     if (field.tagName === "SELECT" && ![...field.options].some((option) => option.value === value)) return false
     // A name just typed in the composer is newer than the drafted one.
     if (this.creationValue && field.name === "task[name]" && field.value) return false
 
-    field.value = value
+    if (field.type === "checkbox") field.checked = value
+    else field.value = value
     return true
   }
 }

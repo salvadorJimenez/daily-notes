@@ -1,0 +1,16 @@
+<%# Rename, recolor or delete one label (boards-redesign B5). Inside the task
+    form: the inputs have no name and belong to no form, so they are never sent
+    with the task; labels_controller.js sends them. %>
+<li id="label-editor-<%= label.id %>" class="task-labels__row" data-label-row
+    data-url="<%= board_label_path(label.board_id, label) %>">
+  <input type="text" class="task-labels__name" value="<%= label.name %>" maxlength="<%= Label::NAME_MAX_LENGTH %>"
+         form="none" autocomplete="off" aria-label="Nombre de la etiqueta <%= label.name %>"
+         data-label-name data-action="keydown.enter->labels#enter">
+  <select class="task-labels__color" form="none" aria-label="Color de la etiqueta <%= label.name %>" data-label-color>
+    <%= label_color_options(label.color) %>
+  </select>
+  <button type="button" class="task-labels__button" data-label-apply data-action="labels#update">Aplicar</button>
+  <%= link_to 'Eliminar', confirm_delete_board_label_path(label.board_id, label),
+        class: 'task-labels__delete', aria: { label: "Eliminar la etiqueta #{label.name}" },
+        data: { turbo_frame: 'delete-dialog' } %>
+</li>

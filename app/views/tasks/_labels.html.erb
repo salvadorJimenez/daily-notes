@@ -1,0 +1,39 @@
+<%#
+  "Etiquetas" in the task dialogs (boards-redesign B5, S3, S15): the board's
+  labels to choose from. The detail dialog (`manage`) also creates, renames,
+  recolors and deletes them, without touching the task's unsaved edits.
+%>
+<div class="task-detail-form__field task-labels" role="group" aria-labelledby="<%= id_prefix %>_labels_title"
+     <% if manage %>data-controller="labels" data-labels-url-value="<%= board_labels_path(board) %>"<% end %>>
+  <span class="task-detail-form__label" id="<%= id_prefix %>_labels_title">Etiquetas</span>
+  <%# Sent even when nothing is checked, so the last label can be removed. %>
+  <input type="hidden" name="task[label_ids][]" value="">
+  <% labels = board.labels.to_a %>
+  <% chosen = (task.chosen_labels || task.labels).map(&:id) %>
+  <div class="task-labels__options" id="task-label-options"><% labels.each do |label| %>
+    <%= render 'labels/option', label: label, checked: chosen.include?(label.id) %>
+  <% end %></div>
+
+  <% if manage %>
+    <button type="button" class="task-labels__toggle" aria-expanded="false" aria-controls="task-label-editor"
+            data-labels-target="toggle" data-action="labels#toggle">Editar etiquetas</button>
+    <div class="task-labels__editor" id="task-label-editor" data-labels-target="editor" hidden>
+      <ul class="task-labels__list" id="task-label-editor-list">
+        <% labels.each do |label| %>
+          <%= render 'labels/editor_row', label: label %>
+        <% end %>
+      </ul>
+      <div class="task-labels__row task-labels__new" data-label-row>
+        <input type="text" class="task-labels__name" maxlength="<%= Label::NAME_MAX_LENGTH %>" form="none"
+               autocomplete="off" placeholder="Nueva etiqueta" aria-label="Nombre de la nueva etiqueta"
+               data-label-name data-action="keydown.enter->labels#enter">
+        <select class="task-labels__color" form="none" aria-label="Color de la nueva etiqueta" data-label-color>
+          <%= label_color_options %>
+        </select>
+        <button type="button" class="task-labels__button" data-label-apply
+                data-action="labels#create">Crear etiqueta</button>
+      </div>
+      <p class="task-labels__error" role="alert" data-labels-target="error" hidden></p>
+    </div>
+  <% end %>
+</div>

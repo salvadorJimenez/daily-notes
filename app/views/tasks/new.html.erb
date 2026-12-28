@@ -24,7 +24,7 @@
     <p class="task-detail-dialog__draft" data-task-draft-target="notice" role="status" hidden>Cambios sin guardar</p>
 
     <%= form_with model: @task, url: column_tasks_path(@column), method: :post, class: 'task-detail-form' do |f| %>
-      <%= render 'tasks/fields', f: f, columns: @column.board.columns, id_prefix: 'new_task',
+      <%= render 'tasks/fields', f: f, board: @column.board, id_prefix: 'new_task', manage: false,
             name_options: { required: true, pattern: '.*\S.*', autofocus: true } %>
 
       <p class="task-detail-dialog__error" data-dialog-target="error" aria-live="polite"

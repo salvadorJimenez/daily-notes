@@ -24,7 +24,7 @@
     <p class="task-detail-dialog__draft" data-task-draft-target="notice" role="status" hidden>Cambios sin guardar</p>
 
     <%= form_with model: @task, url: task_path(@task), method: :patch, class: 'task-detail-form' do |f| %>
-      <%= render 'tasks/fields', f: f, columns: @task.board.columns, id_prefix: 'task' %>
+      <%= render 'tasks/fields', f: f, board: @task.board, id_prefix: 'task', manage: true %>
 
       <%# Rendered visible up front by TasksController#render_write_failure_in_frame on a
           DB-level write failure (`write_failed` local) — a full Turbo Frame

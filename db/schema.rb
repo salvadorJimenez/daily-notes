@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -59,6 +59,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
     t.index ["user_id"], name: "index_folders_on_user_id"
   end
 
+  create_table "labels", force: :cascade do |t|
+    t.bigint "board_id", null: false
+    t.string "color", null: false
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index "board_id, lower((name)::text)", name: "index_labels_on_board_id_and_lower_name", unique: true
+    t.index ["board_id"], name: "index_labels_on_board_id"
+    t.index ["user_id"], name: "index_labels_on_user_id"
+  end
+
   create_table "notes", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "folder_id", null: false
@@ -71,6 +83,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
     t.index ["folder_id", "position"], name: "index_notes_on_folder_id_and_position"
     t.index ["folder_id"], name: "index_notes_on_folder_id"
     t.index ["user_id"], name: "index_notes_on_user_id"
+  end
+
+  create_table "task_labels", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "label_id", null: false
+    t.bigint "task_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["label_id"], name: "index_task_labels_on_label_id"
+    t.index ["task_id", "label_id"], name: "index_task_labels_on_task_id_and_label_id", unique: true
   end
 
   create_table "tasks", force: :cascade do |t|
@@ -119,8 +140,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
   add_foreign_key "columns", "boards"
   add_foreign_key "columns", "users"
   add_foreign_key "folders", "users"
+  add_foreign_key "labels", "boards"
+  add_foreign_key "labels", "users"
   add_foreign_key "notes", "folders"
   add_foreign_key "notes", "users"
+  add_foreign_key "task_labels", "labels"
+  add_foreign_key "task_labels", "tasks"
   add_foreign_key "tasks", "boards"
   add_foreign_key "tasks", "columns"
   add_foreign_key "tasks", "users"

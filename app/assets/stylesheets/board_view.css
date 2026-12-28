@@ -281,6 +281,65 @@
   color: var(--color-error);
 }
 
+/* Color labels (boards-redesign B5, S3, mockups 02 and 03 ".pill"): the same
+   pill on the card and in the task dialog, always with the label's name. The
+   colors are theme.css tokens. */
+.label-pill {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 8px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  border-radius: 999px;
+  overflow-wrap: anywhere;
+}
+
+.label-pill--red {
+  color: var(--color-label-red);
+  background-color: var(--color-label-red-bg);
+}
+
+.label-pill--amber {
+  color: var(--color-label-amber);
+  background-color: var(--color-label-amber-bg);
+}
+
+.label-pill--green {
+  color: var(--color-label-green);
+  background-color: var(--color-label-green-bg);
+}
+
+.label-pill--blue {
+  color: var(--color-label-blue);
+  background-color: var(--color-label-blue-bg);
+}
+
+.label-pill--violet {
+  color: var(--color-label-violet);
+  background-color: var(--color-label-violet-bg);
+}
+
+.label-pill--gray {
+  color: var(--color-label-gray);
+  background-color: var(--color-label-gray-bg);
+}
+
+.task-card__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-card__labels li {
+  display: flex;
+  max-width: 100%;
+}
+
 /* A card in Done is never overdue. Keyed on `data-muted`, which follows the
    card on drag and drop (see below); must stay after the rules above. */
 .task-card[data-muted='true'] .task-card__due--overdue {
@@ -741,32 +800,39 @@ body:has(.board-view[data-view='list']) .task-card__description {
   display: none;
 }
 
-/* A dated row puts the date between the name and the menu: the name row gives
+/* A row with labels or a date puts them between the name and the menu, in
+   fixed columns so they line up across rows (mockup 03): the name row gives
    its two children to the card's grid. */
-body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) {
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due, .task-card__labels) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 190px) minmax(120px, auto) auto;
   grid-auto-rows: minmax(32px, auto);
   align-items: center;
   column-gap: 12px;
 }
 
 /* `:not([hidden])`: the rename form hides this row. */
-body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) .task-card__row:not([hidden]) {
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due, .task-card__labels) .task-card__row:not([hidden]) {
   display: contents;
 }
 
-body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) .task-card__name {
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due, .task-card__labels) .task-card__name {
   grid-area: 1 / 1;
 }
 
-body:has(.board-view[data-view='list']) .task-card__due {
+body:has(.board-view[data-view='list']) .task-card__labels {
   grid-area: 1 / 2;
   margin: 0;
 }
 
-body:has(.board-view[data-view='list']) .task-card:has(.task-card__due) .task-card__actions {
+body:has(.board-view[data-view='list']) .task-card__due {
   grid-area: 1 / 3;
+  justify-self: end;
+  margin: 0;
+}
+
+body:has(.board-view[data-view='list']) .task-card:has(.task-card__due, .task-card__labels) .task-card__actions {
+  grid-area: 1 / 4;
 }
 
 body:has(.board-view[data-view='list']) .task-card__inline-form {
@@ -778,4 +844,23 @@ body:has(.board-view[data-view='list']) .task-card__inline-form {
 body:has(.board-view[data-view='list']) .column__tasks::after {
   min-height: 48px;
   border-radius: 8px;
+}
+
+/* A narrow list has no room for both: the labels go under the name. */
+@container (max-width: 560px) {
+  body:has(.board-view[data-view='list']) .task-card:has(.task-card__due, .task-card__labels) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  body:has(.board-view[data-view='list']) .task-card__labels {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  body:has(.board-view[data-view='list']) .task-card__due {
+    grid-area: 1 / 2;
+  }
+
+  body:has(.board-view[data-view='list']) .task-card:has(.task-card__due, .task-card__labels) .task-card__actions {
+    grid-area: 1 / 3;
+  }
 }

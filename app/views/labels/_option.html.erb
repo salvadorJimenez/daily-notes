@@ -1,0 +1,7 @@
+<%# A choosable label in a task dialog (boards-redesign B5): a checkbox drawn as
+    its pill. Saved with the task; kept by the unsaved draft. %>
+<label id="label-option-<%= label.id %>" class="label-option">
+  <input type="checkbox" class="label-option__input" name="task[label_ids][]" value="<%= label.id %>"
+         data-task-draft-target="field" <%= 'checked' if checked %>>
+  <%= render 'labels/option_pill', label: label %>
+</label>

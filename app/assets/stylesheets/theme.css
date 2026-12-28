@@ -45,6 +45,20 @@
   --color-error-strong: #B91C1C;
   --color-on-danger: #FFFFFF;
   --color-on-success: #FFFFFF;
+
+  /* Card labels (boards-redesign B5): pill text and fill per color. */
+  --color-label-red: #991B1B;
+  --color-label-red-bg: #FEE2E2;
+  --color-label-amber: #7A460C;
+  --color-label-amber-bg: #FEF3C7;
+  --color-label-green: #166534;
+  --color-label-green-bg: #DCFCE7;
+  --color-label-blue: #1E40AF;
+  --color-label-blue-bg: #DBEAFE;
+  --color-label-violet: #5B21B6;
+  --color-label-violet-bg: #EDE9FE;
+  --color-label-gray: #334155;
+  --color-label-gray-bg: #E2E8F0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,6 +79,18 @@
     --color-success: #4ADE80;
     --color-warning: #FACC15;
     --color-error: #F87171;
+    --color-label-red: #FECACA;
+    --color-label-red-bg: #4C1D24;
+    --color-label-amber: #FDE68A;
+    --color-label-amber-bg: #453411;
+    --color-label-green: #BBF7D0;
+    --color-label-green-bg: #14391F;
+    --color-label-blue: #BFDBFE;
+    --color-label-blue-bg: #172F54;
+    --color-label-violet: #DDD6FE;
+    --color-label-violet-bg: #32255C;
+    --color-label-gray: #E2E8F0;
+    --color-label-gray-bg: #334155;
   }
 }
 
@@ -85,6 +111,18 @@
   --color-success: #4ADE80;
   --color-warning: #FACC15;
   --color-error: #F87171;
+  --color-label-red: #FECACA;
+  --color-label-red-bg: #4C1D24;
+  --color-label-amber: #FDE68A;
+  --color-label-amber-bg: #453411;
+  --color-label-green: #BBF7D0;
+  --color-label-green-bg: #14391F;
+  --color-label-blue: #BFDBFE;
+  --color-label-blue-bg: #172F54;
+  --color-label-violet: #DDD6FE;
+  --color-label-violet-bg: #32255C;
+  --color-label-gray: #E2E8F0;
+  --color-label-gray-bg: #334155;
 }
 
 :root[data-theme="light"] {
@@ -104,4 +142,16 @@
   --color-success: #22C55E;
   --color-warning: #EAB308;
   --color-error: #EF4444;
+  --color-label-red: #991B1B;
+  --color-label-red-bg: #FEE2E2;
+  --color-label-amber: #7A460C;
+  --color-label-amber-bg: #FEF3C7;
+  --color-label-green: #166534;
+  --color-label-green-bg: #DCFCE7;
+  --color-label-blue: #1E40AF;
+  --color-label-blue-bg: #DBEAFE;
+  --color-label-violet: #5B21B6;
+  --color-label-violet-bg: #EDE9FE;
+  --color-label-gray: #334155;
+  --color-label-gray-bg: #E2E8F0;
 }

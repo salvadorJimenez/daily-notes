@@ -51,6 +51,25 @@ The system MUST determine the theme class server-side (from the `theme` cookie, 
 - THEN the initial HTML response already contains the dark theme class on the root element
 - AND no visible flash of the light theme occurs before dark styles apply
 
+### Requirement: Card label color tokens in both themes
+
+The system MUST define a text and a fill custom property for each of the six card label colors (`--color-label-<color>` and `--color-label-<color>-bg`), with exactly these light/dark values. Label text on its fill MUST keep WCAG AA contrast (4.5:1) in both themes, including on a faded Done card.
+
+| Color | Light text / fill | Dark text / fill |
+|---|---|---|
+| `red` | `#991B1B` / `#FEE2E2` | `#FECACA` / `#4C1D24` |
+| `amber` | `#7A460C` / `#FEF3C7` | `#FDE68A` / `#453411` |
+| `green` | `#166534` / `#DCFCE7` | `#BBF7D0` / `#14391F` |
+| `blue` | `#1E40AF` / `#DBEAFE` | `#BFDBFE` / `#172F54` |
+| `violet` | `#5B21B6` / `#EDE9FE` | `#DDD6FE` / `#32255C` |
+| `gray` | `#334155` / `#E2E8F0` | `#E2E8F0` / `#334155` |
+
+#### Scenario: Label pills stay readable
+
+- GIVEN a card with a label of any of the six colors
+- WHEN it is shown in the light or the dark theme
+- THEN the label's name has at least 4.5:1 contrast against its fill
+
 ### Requirement: All 14 color tokens defined for light and dark
 
 The system MUST define CSS custom properties for all 14 tokens below, with exactly these light/dark values, applied consistently across `:root` (light) and the dark theme selector.

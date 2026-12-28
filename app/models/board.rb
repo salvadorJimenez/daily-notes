@@ -28,6 +28,8 @@ class Board < ApplicationRecord
   belongs_to :user
 
   has_many :columns, -> { order(:position) }, dependent: :destroy, inverse_of: :board
+  # After the columns: destroying the tasks first removes their assignments.
+  has_many :labels, -> { order(:id) }, dependent: :destroy, inverse_of: :board
 
   positioned_within :user
 

@@ -157,6 +157,156 @@
   background-color: var(--color-inset);
 }
 
+/* "Etiquetas" (boards-redesign B5, mockup 02 dialog): the board's labels as
+   toggleable pills. Each checkbox covers its pill, invisible but clickable and
+   focusable; a check mark and a ring, not only color, say it is chosen. */
+.task-labels__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.task-labels__options:not(:has(> *))::after {
+  content: "Este tablero aún no tiene etiquetas";
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+}
+
+.label-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 32px;
+}
+
+.label-option__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.label-option .label-pill {
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+/* The empty alternative text keeps the mark out of the checkbox's name; the
+   first declaration is for browsers without that syntax. */
+.label-option__input:checked + .label-pill::before {
+  content: "✓ ";
+  content: "✓ " / "";
+}
+
+.label-option__input:checked + .label-pill {
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-text);
+}
+
+.label-option__input:focus-visible + .label-pill {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 5px;
+}
+
+.task-labels__toggle,
+.task-labels__button,
+.task-labels__delete {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  color: var(--color-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.task-labels__toggle {
+  margin-top: 12px;
+}
+
+.task-labels__toggle:hover,
+.task-labels__button:hover,
+.task-labels__delete:hover {
+  color: var(--color-text);
+  background-color: var(--color-inset);
+}
+
+.task-labels__delete {
+  color: var(--color-error-strong);
+  text-decoration: none;
+}
+
+.task-labels__delete:hover {
+  color: var(--color-error-strong);
+}
+
+.task-labels__editor {
+  margin-top: 12px;
+}
+
+.task-labels__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-labels__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.task-labels__name,
+.task-labels__color {
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  background-color: var(--color-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.task-labels__name {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.task-labels__error {
+  margin: 0;
+  color: var(--color-error-strong);
+  font-size: 0.875rem;
+}
+
+.task-labels__error[hidden] {
+  display: none;
+}
+
+/* error-strong reads on the light surface, error on the dark one, as in
+   board_view.css. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .task-labels__delete,
+  :root:not([data-theme="light"]) .task-labels__error {
+    color: var(--color-error);
+  }
+}
+
+:root[data-theme="dark"] .task-labels__delete,
+:root[data-theme="dark"] .task-labels__error {
+  color: var(--color-error);
+}
+
 .task-detail-dialog__footer {
   display: flex;
   align-items: center;

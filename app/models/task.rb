@@ -39,6 +39,22 @@ class Task < ApplicationRecord
   belongs_to :board
   belongs_to :user
 
+  has_many :task_labels, dependent: :delete_all, inverse_of: :task
+  has_many :labels, through: :task_labels
+
+  # The labels picked in a task dialog (nil: leave them as they are). Assigning
+  # `labels=` on a stored task writes at once, so they are written by the save
+  # itself, in its transaction.
+  attr_accessor :chosen_labels
+
+  # The card's pills, in creation order so none moves when a label is renamed.
+  # Pages listing many cards preload `task_labels: :label` (not `:labels`,
+  # which Bullet reports as unused when no card has one); a single card reads
+  # `labels` in one query.
+  def shown_labels
+    (task_labels.loaded? ? task_labels.map(&:label) : labels.to_a).sort_by(&:id)
+  end
+
   positioned_within :column
 
   ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
@@ -48,6 +64,7 @@ class Task < ApplicationRecord
 
   before_validation :assign_board_and_user_from_column
   before_validation :default_name
+  after_save -> { self.labels = chosen_labels }, if: :chosen_labels
 
   private
 

@@ -1,7 +1,7 @@
 <%#
-  Name, description, column and due date fields shared by the Task Detail dialog
-  (tasks/show) and the creation dialog (tasks/new). `columns` are the task's
-  own board's columns (spec: task-detail "Column field lists the board's own
+  Name, description, column, due date and label fields shared by the Task Detail
+  dialog (tasks/show) and the creation dialog (tasks/new). `board` is the
+  task's own board; its columns (spec: task-detail "Column field lists the board's own
   columns"), already ordered by `position`. `id_prefix` keeps label/field
   pairs unique; `name_options` are extra attributes for the name input. The
   `task-draft` targets are what an outside click keeps (spec S14).
@@ -20,7 +20,7 @@
 
 <div class="task-detail-form__field">
   <%= f.label :column_id, 'Columna', class: 'task-detail-form__label', for: "#{id_prefix}_column_id" %>
-  <%= f.select :column_id, columns.map { |c| [c.name, c.id] }, {},
+  <%= f.select :column_id, board.columns.map { |c| [c.name, c.id] }, {},
         id: "#{id_prefix}_column_id", class: 'task-detail-form__select', data: { task_draft_target: 'field' } %>
 </div>
 
@@ -36,3 +36,5 @@
     <button type="button" class="task-detail-form__clear" data-action="date-field#clear">Quitar fecha</button>
   </div>
 </div>
+
+<%= render 'tasks/labels', task: f.object, board: board, id_prefix: id_prefix, manage: manage %>
