@@ -74,3 +74,4 @@ I found no version-conflict plan in the committed `odd/tasks` files.
 - L1 (user, verbatim): "Ok ayudame a hacer una auditoria de mi pagina para detectar estas fallas y resolverlas de una"
 - L2 (owner choice on two tabs): "Incluirla al final".
 - L3 (agent): T1 done. Full suite 1393 / 0 before the review fixes; editor specs 230 / 0 after them. Review approved. Left for T6: a first save with a valid token can still overwrite text saved in another tab.
+- L4 (agent): T2 done; title saves carry the expected titles and the server answers 409 instead of overwriting. Review approved. Left: an unsettled title of a deleted note keeps retrying (R4-002); reverting to the stored title and closing while an older save is in flight can still lose the revert.
