@@ -49,6 +49,15 @@ RSpec.describe 'Note text and the signed-in session', type: :system do
     expect(page).to have_css('.note-editor__save-status--error', exact_text: signed_out_status)
   end
 
+  def in_another_tab_sign_out
+    within_window(open_new_window) do
+      visit note_path(other_note)
+      click_button 'Cerrar sesión'
+      expect(page).to have_button('Iniciar sesión')
+      yield if block_given?
+    end
+  end
+
   def leave_unsaved_draft(text)
     open_note
     control_network
@@ -73,6 +82,41 @@ RSpec.describe 'Note text and the signed-in session', type: :system do
 
     wait_until('the text stored') { stored_text == 'hola mundo' }
     expect_status('Guardado')
+
+    # This tab keeps a copy again.
+    control_network
+    net('failSaves = 500')
+    type_at_end(' y más')
+    follow_note_link(other_note)
+    follow_note_link(note)
+    expect_editor_text('hola mundo y más')
+  end
+
+  it 'does not resend over a newer version saved while its token was stale' do
+    open_note
+    editor.send_keys('hola')
+    expect_status('Guardado')
+    in_another_tab_sign_out do
+      sign_in_from_login_page(user)
+      open_note
+      type_at_end(' desde otra')
+      wait_until('the other tab save') { stored_text == 'hola desde otra' }
+    end
+    type_at_end(' mundo')
+    expect_status('La nota cambió en otro lugar y estos cambios no se guardaron. Cópialos y recarga la página.')
+    type_at_end('!')
+    follow_note_link(other_note)
+    page.go_back
+    expect_editor_text('hola desde otra')
+    expect(stored_text).to eq('hola desde otra')
+  end
+
+  it 'writes no copy back from an editor open during a sign-out in another tab' do
+    open_note
+    in_another_tab_sign_out
+    editor.send_keys('hola')
+    expect(page).to have_css('.note-editor__save-status--error', exact_text: signed_out_status)
+    expect(draft_keys).to be_empty
   end
 
   it 'asks to sign in again when the session expired, and recovers the text afterwards' do

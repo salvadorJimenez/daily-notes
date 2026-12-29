@@ -5,7 +5,7 @@
 // One draft per user and note, in sessionStorage (this tab only):
 //   latest   the last document this tab sent
 //   saved    the document the server is known to hold, at `version`
-//   sent     documents sent whose answer has not arrived
+//   sent     fingerprints of the documents sent whose answer has not arrived
 //   version  the note's version (updated_at in microseconds) of `saved`
 // Documents are canonical JSON strings (see serialize), so they can be compared
 // with what the server renders back from jsonb, whose key order differs.
@@ -18,14 +18,12 @@
 
 const PREFIX = "dtl.note-draft.v1."
 const SIGNED_OUT_KEY = "dtl.note-draft.signed-out.v1"
-// Unanswered saves kept per note; each one is a whole document.
-const MAX_SENT = 5
 
 const memory = new Map()
 let session = 0
 
 // Changes when the user signs out: an editor mounted before that must not
-// write its text back afterwards.
+// write its text back until it sees the user signed in again.
 export const currentSession = () => session
 
 export const draftKey = (userId, noteUrl) => `${PREFIX}${userId}.${noteUrl}`
@@ -46,7 +44,7 @@ export function restore(key, server) {
   if (server.version > draft.version) {
     // Somebody wrote after the version this draft knows. It was this tab (or
     // only the title changed) if the document is one of these.
-    if (![draft.saved, draft.latest, ...draft.sent].includes(server.doc)) {
+    if (!known(draft, server.doc)) {
       remove(key)
       return { doc: server.doc, saved: server }
     }
@@ -64,7 +62,9 @@ export function record(key, doc, saved, editorSession) {
 
   const draft = read(key) || { saved: saved.doc, version: saved.version, sent: [] }
   draft.latest = doc
-  draft.sent = [...draft.sent.filter((other) => other !== doc), doc].slice(-MAX_SENT)
+  // Never trimmed: any unanswered save may be the one the server committed.
+  const sent = fingerprint(doc)
+  draft.sent = [...draft.sent.filter((other) => other !== sent), sent]
   write(key, draft)
 }
 
@@ -80,6 +80,15 @@ export function acknowledge(key, doc, version) {
 export function superseded(key, doc) {
   const latest = read(key)?.latest
   return latest !== undefined && latest !== doc
+}
+
+// Whether `server` holds newer text this tab did not write; it then becomes the draft.
+export function writtenElsewhere(key, saved, server) {
+  const draft = read(key) || { saved: saved.doc, sent: [] }
+  if (server.version <= saved.version || server.doc === saved.doc || known(draft, server.doc)) return false
+
+  write(key, { latest: server.doc, saved: server.doc, version: server.version, sent: [] })
+  return true
 }
 
 export function signOut() {
@@ -115,8 +124,19 @@ function forgetWhere(matches) {
 function advance(draft, doc, version) {
   draft.saved = doc
   draft.version = version
-  const index = draft.sent.lastIndexOf(doc)
+  const index = draft.sent.lastIndexOf(fingerprint(doc))
   if (index >= 0) draft.sent = draft.sent.slice(index + 1)
+}
+
+function known(draft, doc) {
+  return doc === draft.saved || doc === draft.latest || draft.sent.includes(fingerprint(doc))
+}
+
+// FNV-1a: `sent` holds a number per save, not a document.
+function fingerprint(doc) {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < doc.length; i += 1) hash = Math.imul(hash ^ doc.charCodeAt(i), 0x01000193)
+  return hash >>> 0
 }
 
 function read(key) {
@@ -151,5 +171,7 @@ function remove(key) {
 }
 
 window.addEventListener("storage", (event) => {
-  if (event.key === SIGNED_OUT_KEY) forgetAll()
+  if (event.key !== SIGNED_OUT_KEY) return
+  session += 1
+  forgetAll()
 })

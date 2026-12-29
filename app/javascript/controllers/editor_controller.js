@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { acknowledge, currentSession, draftKey, record, restore, serialize, superseded } from "editor/note_drafts"
+import { acknowledge, currentSession, draftKey, record, restore, serialize, superseded, writtenElsewhere } from "editor/note_drafts"
 
 // D1: Backspace in the trailing empty paragraph after a table would delete
 // it (breaking the invariant on the next save), and the delete+re-append
@@ -152,6 +152,7 @@ const STATUS_RECOVERED = 'Cambios sin guardar recuperados y guardados.'
 const STATUS_SIGNED_OUT = 'Tu sesión terminó. El texto se conserva en esta pestaña: '
 const SIGN_IN_LINK = 'inicia sesión de nuevo'
 const STATUS_SIGNED_OUT_END = ' para guardarlo.'
+const STATUS_CONFLICT = 'La nota cambió en otro lugar y estos cambios no se guardaron. Cópialos y recarga la página.'
 
 // Placeholder shown in the empty document (Spanish UI, T2b/S1 + T4/S6:
 // mentions the / menu); rendered by Tiptap's Placeholder extension via the
@@ -1087,6 +1088,7 @@ export default class extends Controller {
   // `doc` is recorded before the request starts: a flush on leaving cannot
   // count on anything that runs after it.
   async performSave(doc, keepalive, { recovered = false } = {}) {
+    if (this.conflicted) return // its text predates the newer one: never send again
     this.saving = true
     record(this.draftKey, doc, this.saved, this.draftSession)
     this.setStatus(recovered ? STATUS_RECOVERING : STATUS_SAVING)
@@ -1096,8 +1098,12 @@ export default class extends Controller {
       if (response.status === 422) {
         const session = await this.refreshSession()
         if (session === "signed-out") return this.markSignedOut()
+        this.conflicted = session === "conflict"
+        if (this.conflicted) return this.setStatus(STATUS_CONFLICT, { error: true })
         // A newer document sent meanwhile must not be overwritten.
         if (session === "refreshed" && !superseded(this.draftKey, doc)) {
+          this.draftSession = currentSession() // signed in again after a sign-out
+          record(this.draftKey, doc, this.saved, this.draftSession)
           response = await this.sendDocument(doc, false)
         }
       }
@@ -1145,7 +1151,7 @@ export default class extends Controller {
   }
 
   // Takes the CSRF token of the note page as served now, only if it is this
-  // same user's: "refreshed", "signed-out" or "failed".
+  // same user's: "refreshed", "conflict", "signed-out" or "failed".
   async refreshSession() {
     const response = await fetch(this.urlValue, { headers: { "Accept": "text/html" }, cache: "no-store" })
     const signedOut = response.redirected && new URL(response.url).pathname === this.signInUrlValue
@@ -1156,7 +1162,12 @@ export default class extends Controller {
     const page = new DOMParser().parseFromString(await response.text(), "text/html")
     const token = page.querySelector('meta[name="csrf-token"]')?.content
     const meta = document.querySelector('meta[name="csrf-token"]')
-    if (!token || !meta || !page.querySelector(`[data-editor-user-id-value="${this.userIdValue}"]`)) return "failed"
+    const note = page.querySelector(`[data-editor-user-id-value="${this.userIdValue}"]`)
+    if (!token || !meta || !note) return "failed"
+    // Written elsewhere while the token was stale: resending would overwrite it.
+    const { editorBodyValue: body, editorVersionValue: version } = note.dataset
+    const server = { doc: serialize(JSON.parse(body)), version: Number(version) }
+    if (writtenElsewhere(this.draftKey, this.saved, server)) return "conflict"
 
     meta.content = token
     return "refreshed"

@@ -8,7 +8,7 @@ module NoteDraftHelpers
   # navigations, not a full page load.
   NET_CONTROL_JS = <<~JS
     const realFetch = window.fetch.bind(window)
-    const net = window.__net = { save: null, page: null, pagePath: null, failSaves: 0, offline: false }
+    const net = window.__net = { save: null, page: null, pagePath: null, failSaves: 0, offline: false, lose: false, saves: 0 }
     net.hold = (kind) => {
       let open
       const gate = new Promise((resolve) => { open = resolve })
@@ -19,11 +19,13 @@ module NoteDraftHelpers
       const method = (options.method || 'GET').toUpperCase()
       const path = new URL(input instanceof Request ? input.url : input, location.href).pathname
       if (method === 'PATCH' && path.startsWith('/notes/')) {
+        net.saves += 1
         if (net.save) await net.save.gate
         if (net.offline) throw new TypeError('Failed to fetch')
         if (net.failSaves) return new Response(null, { status: net.failSaves })
       }
       const response = await realFetch(input, options)
+      if (method === 'PATCH' && net.lose) { net.lose = false; throw new TypeError('Failed to fetch') }
       if (method === 'GET' && path === net.pagePath && net.page) await net.page.gate
       return response
     }

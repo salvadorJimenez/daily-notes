@@ -190,6 +190,22 @@ RSpec.describe 'Note text kept across leaving, reloading and failed saves', type
       expect(stored_text).to eq('hola')
     end
 
+    it 'keeps the local text when a save whose answer was lost is followed by many failures' do
+      open_note
+      control_network
+      page.execute_script("document.querySelector('.note-editor').dataset.editorDebounceMsValue = '50'")
+      net('lose = true')
+      editor.send_keys('a')
+      expect_status(failed_status)
+      net('failSaves = 500')
+      'bcdefg'.each_char.with_index(2) do |character, saves|
+        editor.send_keys(character)
+        wait_until("save #{saves}") { page.evaluate_script('window.__net.saves') >= saves }
+      end
+      visit note_path(note)
+      expect_editor_text('abcdefg')
+    end
+
     it 'keeps the recovered text marked unsaved while it still cannot be saved' do
       leave_with_failed_save('hola')
 
