@@ -65,7 +65,7 @@ I found no version-conflict plan in the committed `odd/tasks` files.
 ## Tasks
 - [x] T1 (A1, A2, A3) note body survives leaving, reloading, failed saves and an expired session — commit: 3e187bb
 - [x] T2 (B1, B2, B3, B4, H3) title saving rewritten: ordered, retried, flushed on pagehide — commit: d99f2c2
-- [ ] T3 (C1, C2, D1, D2, H4) failed and redirected responses keep the typed text and say so — commit: pending
+- [x] T3 (C1, C2, D1, D2, H4) failed and redirected responses keep the typed text and say so — commit: 557b4d5
 - [ ] T4 (E1-E5, F1-F5) late responses and drafts never replace what is being typed — commit: pending
 - [ ] T5 (G1, G2, H1, H2, H5) stale screens after delete, rename and settings — commit: pending
 - [ ] T6 version conflict control for the same note or task in two tabs or devices; reuse the design of odd/tasks/mcp-server.md (branch mcp-server), tasks T1.2, T1.3 and T1.6 — commit: pending
