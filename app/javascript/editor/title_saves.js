@@ -25,6 +25,7 @@ class NoteTitle {
   constructor(key, userId, url) {
     Object.assign(this, { key, userId, url })
     this.sending = null
+    this.unconfirmed = new Set() // sent, and the server may hold any of them
     this.problem = null // "failed", "signed-out" or "conflict"
     this.listener = null // the title field on screen
   }
@@ -104,18 +105,22 @@ class NoteTitle {
       response = await this.send(value)
     }
     if (response.status === 401) return "signed-out"
+    if (response.status === 409) return "conflict" // written elsewhere: never resent
     if (!response.ok || response.redirected) return "failed"
 
     const version = Number(response.headers.get("X-Note-Version"))
     if (version >= this.saved.version) this.saved = { doc: value, version }
     acknowledge(this.key, value, version)
+    this.unconfirmed.clear()
     await this.renderSidebarRow(response)
     return null
   }
 
   // Accept: JSON, so that an expired session answers 401 and not a redirect.
   send(value) {
-    const body = JSON.stringify({ note: { title: value } })
+    const expected = [this.saved.doc, ...this.unconfirmed]
+    const body = JSON.stringify({ note: { title: value }, expected_titles: expected })
+    this.unconfirmed.add(value)
     return fetch(this.url, {
       method: "PATCH",
       headers: {

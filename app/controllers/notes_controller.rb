@@ -75,7 +75,7 @@ class NotesController < ApplicationController
   def update
     return update_body if body_submitted?
 
-    @note.update!(note_params)
+    return head :conflict unless @note.with_lock { @note.update!(note_params) unless stale_title? }
 
     render_note_streams
   end
@@ -124,13 +124,16 @@ class NotesController < ApplicationController
     @folder = current_user.folders.find(params.expect(:folder_id))
   end
 
-  def set_note
-    @note = current_user.notes.find(params.expect(:id))
-  end
+  def set_note = @note = current_user.notes.find(params.expect(:id))
 
   def note_params
     params.expect(note: [:title])
   end
+
+  # The title field names the titles it expects the note to hold, so a late or
+  # retried save never replaces one written since (checked under the row lock).
+  # Without them (sidebar rename) the last write wins.
+  def stale_title? = params[:expected_titles]&.then { [*it, note_params[:title]].exclude?(@note.title) }
 
   # visual-improvements V2 (S2): the editor autosaves the whole document by
   # PATCH. With the 1.5 s debounce / 10 s max wait one active user sends

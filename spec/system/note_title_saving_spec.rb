@@ -472,6 +472,85 @@ RSpec.describe 'Note title saving', type: :system do
     end
   end
 
+  describe 'a save the server must not apply' do
+    # The first title save stays in the network: its body is kept for later.
+    def stall_first_save
+      page.execute_script(<<~JS)
+        const realFetch = window.fetch.bind(window)
+        let stalled = false
+        window.fetch = (input, options) => {
+          if (stalled || options?.method !== 'PATCH') return realFetch(input, options)
+          stalled = true
+          localStorage.setItem('late', options.body)
+          return new Promise(() => {})
+        }
+      JS
+    end
+
+    def deliver_stalled_save
+      page.evaluate_async_script(<<~JS, note_path(note))
+        const [path, done] = arguments
+        const headers = { 'Accept': 'application/json', 'Content-Type': 'application/json' }
+        fetch(path, { method: 'PATCH', headers, body: localStorage.getItem('late') }).then((r) => done(r.status))
+      JS
+    end
+
+    it 'drops an older save that arrives after the one sent on closing the tab' do
+      original = page.current_window
+      tab = open_new_window
+      switch_to_window(tab)
+      visit note_path(note)
+      stall_first_save
+      rename('Uno')
+      leave_field
+      sleep 0.5 # past the debounce
+      title_field.set('Uno Dos')
+      tab.close
+      switch_to_window(original)
+      expect_stored('Uno Dos')
+
+      expect(deliver_stalled_save).to eq(409)
+      expect(note.reload.title).to eq('Uno Dos')
+    end
+
+    it 'does not retry over a title written elsewhere after the failure' do
+      visit note_path(note)
+      control_network
+      net('failSaves = 500')
+      rename('Plan nuevo')
+      leave_field
+      expect_title_error(failed_status)
+      note.update!(title: 'Desde otro equipo')
+      net('failSaves = 0')
+
+      title_field.click
+      leave_field
+
+      expect_title_error(conflict_status)
+      expect_title_on_screen('Plan nuevo')
+      net('saves = 0')
+      page.execute_script("window.dispatchEvent(new Event('online'))")
+      sleep 0.5
+      expect(page.evaluate_script('window.__net.saves')).to eq(0)
+      expect(note.reload.title).to eq('Desde otro equipo')
+    end
+
+    it 'still saves a later edit when the answer of a committed save was lost' do
+      visit note_path(note)
+      control_network
+      net('lose = true')
+      rename('Uno')
+      leave_field
+      expect_title_error(failed_status)
+
+      title_field.set('Uno Dos')
+      leave_field
+
+      expect_stored('Uno Dos')
+      expect_no_title_error
+    end
+  end
+
   describe 'what stays as it was' do
     it 'saves with Enter, back in display mode, and updates the sidebar row' do
       visit note_path(note)

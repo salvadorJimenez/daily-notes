@@ -218,6 +218,24 @@ RSpec.describe 'Notes', type: :request do
       expect(response.headers['X-Note-Version']).to eq(note.reload.updated_at.strftime('%s%6N'))
     end
 
+    def rename_expecting(title, *expected)
+      patch note_path(note), params: { note: { title: title }, expected_titles: expected }, as: :json
+    end
+
+    it 'applies the title while the note holds an expected one, or already this one' do
+      rename_expecting('Plan Q3', 'Otro', 'Sin título')
+      rename_expecting('Plan Q3', 'Sin título')
+
+      expect(response).to have_http_status(:ok)
+      expect(note.reload.title).to eq('Plan Q3')
+    end
+
+    it 'answers 409 and changes nothing when the note holds a title that was not expected' do
+      expect { rename_expecting('Plan Q3', 'Otro') }.not_to(change { note.reload.attributes })
+
+      expect(response).to have_http_status(:conflict)
+    end
+
     it 'renders the inline-edit-controlled markup (regression: Stimulus identifier typo)' do
       patch note_path(note), params: { note: { title: 'Plan Q3' } }
 
