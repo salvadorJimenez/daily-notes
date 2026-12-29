@@ -27,6 +27,7 @@ RSpec.describe 'Note editor after browser Back and Forward', type: :system do
   def wait_until(message, seconds: 10)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
     loop do
+      # deadline_passed? comes from spec/support/system_helpers.rb.
       raise "timed out waiting for: #{message}" if deadline_passed?(deadline)
       return if yield
 
@@ -177,6 +178,19 @@ RSpec.describe 'Note editor after browser Back and Forward', type: :system do
   end
 
   describe 'the title' do
+    it 'retries on blur a title whose Enter submit failed' do
+      visit note_path(note)
+      page.driver.browser.network_conditions = { offline: true, latency: 0, throughput: 0 }
+      rename('Plan nuevo')
+      find('.note-editor__title-input').send_keys(:enter)
+      sleep 1 # the failed submit has no visible result to wait for
+      page.driver.browser.delete_network_conditions
+
+      find('.note-editor__breadcrumb', match: :first).click
+
+      wait_until('the retried title') { note.reload.title == 'Plan nuevo' }
+    end
+
     def rename(title)
       find('h1.note-editor__title').click
       find('.note-editor__title-input').send_keys(title)

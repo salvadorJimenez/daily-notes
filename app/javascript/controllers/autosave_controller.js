@@ -23,11 +23,21 @@ export default class extends Controller {
   connect() {
     this.timeout = null
     this.field = null
-    // Any submit (the debounced one or Enter) settles the current value.
+    // Any submit (the debounced one or Enter) settles the current value, so a
+    // leave right after it sends nothing twice. A failed one is undone, so the
+    // next blur or leave sends the value again.
     this.onSubmit = () => {
-      if (this.field) this.remember(this.field)
+      if (!this.field) return
+      this.settledBefore = this.field.dataset.autosaveOriginalValue
+      this.remember(this.field)
+    }
+    this.onSubmitEnd = (event) => {
+      if (!event.detail.success && this.field && this.settledBefore !== undefined) {
+        this.field.dataset.autosaveOriginalValue = this.settledBefore
+      }
     }
     this.element.addEventListener("submit", this.onSubmit)
+    this.element.addEventListener("turbo:submit-end", this.onSubmitEnd)
   }
 
   focus(event) {
@@ -59,6 +69,7 @@ export default class extends Controller {
   disconnect() {
     clearTimeout(this.timeout)
     this.element.removeEventListener("submit", this.onSubmit)
+    this.element.removeEventListener("turbo:submit-end", this.onSubmitEnd)
     if (this.field && this.unsaved(this.field)) this.flush()
   }
 
