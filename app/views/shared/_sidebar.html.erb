@@ -150,6 +150,10 @@
       <%= render 'shared/settings_dialog' %>
     </div>
 
-    <%= button_to 'Cerrar sesión', destroy_user_session_path, method: :delete, class: 'sidebar-user-row__logout' %>
+    <%# odd/tasks/data-loss-audit.md A3: signing out drops the note text the
+        browser keeps (controllers/note_drafts_controller.js). %>
+    <%= button_to 'Cerrar sesión', destroy_user_session_path, method: :delete, class: 'sidebar-user-row__logout',
+          form: { data: { controller: 'note-drafts', action: 'submit->note-drafts#forget',
+                          'note-drafts-user-id-value': current_user.id } } %>
   </div>
 </aside>

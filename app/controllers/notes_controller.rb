@@ -163,6 +163,12 @@ class NotesController < ApplicationController
   def update_body
     @note.assign_attributes(body_attributes)
     return render_body_rejected unless @note.save
+
+    # odd/tasks/data-loss-audit.md A1: the note's version (updated_at in
+    # microseconds, also rendered by notes/_editor), so the browser can tell a
+    # page rendered before its own save from one rendered after somebody
+    # else's. Not a conflict control: the server never compares it.
+    response.set_header('X-Note-Version', @note.updated_at.strftime('%s%6N'))
     return head :no_content unless params[:note].key?(:title)
 
     render_note_streams
@@ -171,9 +177,7 @@ class NotesController < ApplicationController
   # A title sent with the body goes through the SAME strong params as the
   # title-only path (blank => default title, non-scalar => 400).
   def body_attributes
-    attributes = { body: document_param }
-    attributes.merge!(note_params.to_h) if params[:note].key?(:title)
-    attributes
+    { body: document_param }.merge(params[:note].key?(:title) ? note_params.to_h : {})
   end
 
   def render_note_streams

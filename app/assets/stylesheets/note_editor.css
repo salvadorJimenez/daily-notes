@@ -267,6 +267,12 @@ html[data-note-font="mono"] .note-editor--sans {
   color: var(--color-error);
 }
 
+/* The "sign in again" link inside the expired-session status. */
+.note-editor__save-status a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* Floating formatting bar (continuous-editor T2b, S3). Rendered inside
    .note-editor__document by notes/_editor.html.erb; the Tiptap BubbleMenu
    view moves it in/out of the DOM on show/hide and sets its position,

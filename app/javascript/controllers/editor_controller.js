@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { acknowledge, currentSession, draftKey, record, restore, serialize, superseded } from "editor/note_drafts"
 
 // D1: Backspace in the trailing empty paragraph after a table would delete
 // it (breaking the invariant on the next save), and the delete+re-append
@@ -84,6 +85,13 @@ const TABLE_BAR_GAP_PX = 4
 // retries — the content is never silently dropped. Statuses are rendered
 // in the `status` target next to the document (aria-live="polite").
 //
+// What a torn-down editor cannot retry is kept in the browser
+// (editor/note_drafts.js): every document is recorded there as it is sent,
+// and the next mount of the note shows it, and saves it if needed, unless
+// the server has a newer version written elsewhere. A save refused for a
+// stale CSRF token is sent once more with a fresh one; an expired session
+// asks to sign in again.
+//
 // T2b (S3): a FLOATING formatting bar (Tiptap BubbleMenu, like
 // Confluence/Notion) appears over a non-empty text selection — the bar's
 // buttons apply exactly the commands the server allowlist accepts
@@ -138,6 +146,12 @@ const KEEPALIVE_MAX_BYTES = 60 * 1024
 const STATUS_SAVING = 'Guardando…'
 const STATUS_SAVED = 'Guardado'
 const STATUS_FAILED = 'No se pudo guardar. Reintentando al seguir escribiendo.'
+const STATUS_RECOVERING = 'Recuperando cambios sin guardar…'
+const STATUS_RECOVERED = 'Cambios sin guardar recuperados y guardados.'
+// Followed by the sign-in link and STATUS_SIGNED_OUT_END.
+const STATUS_SIGNED_OUT = 'Tu sesión terminó. El texto se conserva en esta pestaña: '
+const SIGN_IN_LINK = 'inicia sesión de nuevo'
+const STATUS_SIGNED_OUT_END = ' para guardarlo.'
 
 // Placeholder shown in the empty document (Spanish UI, T2b/S1 + T4/S6:
 // mentions the / menu); rendered by Tiptap's Placeholder extension via the
@@ -155,6 +169,9 @@ export default class extends Controller {
   static values = {
     url: String,
     body: String,
+    version: Number,
+    userId: Number,
+    signInUrl: String,
     debounceMs: { type: Number, default: DEFAULT_SAVE_DEBOUNCE_MS },
     maxWaitMs: { type: Number, default: DEFAULT_SAVE_MAX_WAIT_MS }
   }
@@ -167,6 +184,10 @@ export default class extends Controller {
     this.saving = false
     this.queued = false
     this.dirty = false
+    this.draftKey = draftKey(this.userIdValue, this.urlValue)
+    this.draftSession = currentSession()
+    // A page restored from Turbo's cache brings the status it was left with.
+    this.resetStatus()
     this.tableControlsDismissedCell = null
     this.tableControlsAnchor = null
     this.positioningStop = null
@@ -387,10 +408,20 @@ export default class extends Controller {
         if (this.hasBubbleMenuTarget) {
           extensions.push(BubbleMenu.configure({ element: this.bubbleMenuTarget }))
         }
+        // Read here, not in connect: the editor being left has recorded its
+        // last document by now.
+        const rendered = serialize(this.initialDocument())
+        const restored = restore(this.draftKey, {
+          doc: serialize(this.storedDocument()),
+          version: this.versionValue
+        })
+        this.saved = restored.saved
+        const unsaved = restored.doc !== restored.saved.doc
+        const content = this.documentFrom(JSON.parse(restored.doc))
         this.editor = new Editor({
           element: this.surfaceTarget,
           extensions,
-          content: this.initialDocument()
+          content
         })
         this.editor.on("update", () => this.scheduleSave())
         // T2b: the bar's buttons must reflect the active mark/heading of the
@@ -454,6 +485,12 @@ export default class extends Controller {
         // dispatch and is autosaved; documents not ending in a table are
         // untouched).
         this.editor.view.dispatch(this.editor.state.tr)
+        if (unsaved) {
+          this.dirty = true
+          this.save({ recovered: true })
+        } else if (serialize(content) !== rendered) {
+          this.setStatus(STATUS_SAVED)
+        }
       })
   }
 
@@ -976,14 +1013,22 @@ export default class extends Controller {
   }
 
   initialDocument() {
+    return this.documentFrom(this.storedDocument())
+  }
+
+  // The document as rendered by the server (or by onBeforeCache).
+  storedDocument() {
     try {
-      const parsed = JSON.parse(this.bodyValue)
-      // A stored doc with no content (the DB default) is normalized to the
-      // one-empty-paragraph shape — see EMPTY_DOCUMENT above.
-      return parsed?.type === "doc" && parsed.content?.length ? parsed : EMPTY_DOCUMENT
+      return JSON.parse(this.bodyValue)
     } catch {
       return EMPTY_DOCUMENT
     }
+  }
+
+  // A stored doc with no content (the DB default) is normalized to the
+  // one-empty-paragraph shape — see EMPTY_DOCUMENT above.
+  documentFrom(parsed) {
+    return parsed?.type === "doc" && parsed.content?.length ? parsed : EMPTY_DOCUMENT
   }
 
   // Trailing debounce + max wait (see DEFAULT_SAVE_* above): every edit
@@ -1012,13 +1057,13 @@ export default class extends Controller {
   // follow-up runs when it finishes, serializing the document at THAT
   // moment, so overlapping requests can never reach the server out of order
   // and the last edit always wins.
-  async save() {
+  async save(options = {}) {
     if (!this.editor) return
     if (this.saving) {
       this.queued = true
       return
     }
-    await this.performSave(this.serializedPayload(), false)
+    await this.performSave(this.serializedDocument(), false, options)
   }
 
   // Fire a pending save right now (disconnect / pagehide / tab hidden).
@@ -1028,28 +1073,39 @@ export default class extends Controller {
   // never drops the last edit.
   flushPendingSave() {
     if (!this.timeout && !this.maxTimeout && !this.queued && !this.dirty) return
-    const payload = this.serializedPayload()
-    const keepalive = new TextEncoder().encode(payload).byteLength < KEEPALIVE_MAX_BYTES
+    // Nothing to send before the editor mounts.
+    if (!this.editor) return
+    const doc = this.serializedDocument()
+    const keepalive = new TextEncoder().encode(this.payloadFor(doc)).byteLength < KEEPALIVE_MAX_BYTES
     // Leaving the page: the flush must go out NOW even if a save is pending
     // (it carries the latest document; the queued follow-up is dropped).
     this.queued = false
-    this.performSave(payload, keepalive)
+    this.performSave(doc, keepalive)
     this.clearSaveTimers()
   }
 
-  async performSave(payload, keepalive) {
+  // `doc` is recorded before the request starts: a flush on leaving cannot
+  // count on anything that runs after it.
+  async performSave(doc, keepalive, { recovered = false } = {}) {
     this.saving = true
-    this.setStatus(STATUS_SAVING)
+    record(this.draftKey, doc, this.saved, this.draftSession)
+    this.setStatus(recovered ? STATUS_RECOVERING : STATUS_SAVING)
     try {
-      const response = await fetch(this.urlValue, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": this.csrfToken() },
-        body: payload,
-        ...(keepalive ? { keepalive: true } : {})
-      })
-      if (response.ok) {
-        this.dirty = false
-        this.setStatus(STATUS_SAVED)
+      let response = await this.sendDocument(doc, keepalive)
+      // Most likely a CSRF token from before the last sign in.
+      if (response.status === 422) {
+        const session = await this.refreshSession()
+        if (session === "signed-out") return this.markSignedOut()
+        // A newer document sent meanwhile must not be overwritten.
+        if (session === "refreshed" && !superseded(this.draftKey, doc)) {
+          response = await this.sendDocument(doc, false)
+        }
+      }
+      if (response.status === 401) {
+        this.markSignedOut()
+      } else if (response.ok && !response.redirected) {
+        this.markSaved(doc, Number(response.headers.get("X-Note-Version")))
+        this.setStatus(recovered ? STATUS_RECOVERED : STATUS_SAVED)
       } else {
         this.markSaveFailed()
       }
@@ -1066,6 +1122,46 @@ export default class extends Controller {
     }
   }
 
+  // Accept: JSON, so that an expired session answers 401 and not a redirect.
+  sendDocument(doc, keepalive) {
+    return fetch(this.urlValue, {
+      method: "PATCH",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRF-Token": this.csrfToken()
+      },
+      body: this.payloadFor(doc),
+      ...(keepalive ? { keepalive: true } : {})
+    })
+  }
+
+  markSaved(doc, version) {
+    this.dirty = false
+    if (!version) return
+
+    if (version >= this.saved.version) this.saved = { doc, version }
+    acknowledge(this.draftKey, doc, version)
+  }
+
+  // Takes the CSRF token of the note page as served now, only if it is this
+  // same user's: "refreshed", "signed-out" or "failed".
+  async refreshSession() {
+    const response = await fetch(this.urlValue, { headers: { "Accept": "text/html" }, cache: "no-store" })
+    const signedOut = response.redirected && new URL(response.url).pathname === this.signInUrlValue
+    // 404: somebody else is signed in now.
+    if (signedOut || response.status === 404) return "signed-out"
+    if (!response.ok) return "failed"
+
+    const page = new DOMParser().parseFromString(await response.text(), "text/html")
+    const token = page.querySelector('meta[name="csrf-token"]')?.content
+    const meta = document.querySelector('meta[name="csrf-token"]')
+    if (!token || !meta || !page.querySelector(`[data-editor-user-id-value="${this.userIdValue}"]`)) return "failed"
+
+    meta.content = token
+    return "refreshed"
+  }
+
   // A failed save keeps the document dirty: the next edit (update event)
   // schedules a retry, the browser `online` event retries immediately,
   // and disconnect flushes it — content is never silently dropped.
@@ -1074,21 +1170,45 @@ export default class extends Controller {
     this.setStatus(STATUS_FAILED)
   }
 
-  setStatus(text) {
+  markSignedOut() {
+    this.dirty = true
+    this.setStatus(STATUS_SIGNED_OUT, { error: true })
+    if (!this.hasStatusTarget) return
+
+    const link = document.createElement("a")
+    link.href = this.signInUrlValue
+    link.textContent = SIGN_IN_LINK
+    this.statusTarget.append(link, STATUS_SIGNED_OUT_END)
+  }
+
+  setStatus(text, { error = text === STATUS_FAILED } = {}) {
     if (!this.hasStatusTarget) return
     this.statusTarget.textContent = text
     this.statusTarget.hidden = false
-    this.statusTarget.classList.toggle("note-editor__save-status--error", text === STATUS_FAILED)
+    this.statusTarget.classList.toggle("note-editor__save-status--error", error)
   }
 
-  serializedPayload() {
-    return JSON.stringify({ note: { body: this.editor.getJSON() } })
+  resetStatus() {
+    if (!this.hasStatusTarget) return
+    this.statusTarget.textContent = ""
+    this.statusTarget.hidden = true
+    this.statusTarget.classList.remove("note-editor__save-status--error")
+  }
+
+  serializedDocument() {
+    return serialize(this.editor.getJSON())
+  }
+
+  payloadFor(doc) {
+    return `{"note":{"body":${doc}}}`
   }
 
   bindLifecycle() {
     this.onPageHide = () => this.flushPendingSave()
     this.onVisibilityChange = () => {
       if (document.visibilityState === "hidden") this.flushPendingSave()
+      // Back from signing in on another tab, for example.
+      else if (this.dirty) this.save()
     }
     this.onOnline = () => {
       if (this.dirty) this.save()

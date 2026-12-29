@@ -5,4 +5,8 @@
     navigation. `content_for(:title, ...)` only makes sense for a real
     layout render, so it stays here rather than in the shared partial. %>
 <% content_for :title, @note.title %>
+<%# No cached preview while the page loads: it may be older than what the
+    server has, and typing into it would save it over the newer text. Back and
+    Forward still restore from the cache. %>
+<% turbo_exempts_page_from_preview %>
 <%= render 'notes/editor', note: @note %>

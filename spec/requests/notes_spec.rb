@@ -900,4 +900,39 @@ RSpec.describe 'Notes', type: :request do
       expect(other_folder.notes.order(:id).map(&:title)).to eq(['Secreto'])
     end
   end
+
+  # odd/tasks/data-loss-audit.md A1: the editor tells a page rendered before
+  # its own save from one rendered after somebody else's by this version.
+  describe 'the note version sent to the editor' do
+    let!(:folder) { create(:folder, user: user, name: 'Trabajo') }
+    let!(:note) { create(:note, folder: folder, title: 'Plan de proyecto') }
+
+    def version
+      (note.reload.updated_at.to_r * 1_000_000).to_i
+    end
+
+    it 'renders it on the note page' do
+      get note_path(note)
+
+      expect(response.body).to include(%(data-editor-version-value="#{version}"))
+    end
+
+    it 'answers a body save with the new version' do
+      before_save = version
+
+      patch note_path(note), params: { note: { body: { type: 'doc', content: [{ type: 'paragraph' }] } } },
+                             as: :json
+
+      expect(response).to have_http_status(:no_content)
+      expect(response.headers['X-Note-Version']).to eq(version.to_s)
+      expect(version).to be > before_save
+    end
+
+    it 'sends none with a rejected document' do
+      patch note_path(note), params: { note: { body: { type: 'nope' } } }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.headers['X-Note-Version']).to be_nil
+    end
+  end
 end
