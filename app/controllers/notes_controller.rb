@@ -164,12 +164,7 @@ class NotesController < ApplicationController
     @note.assign_attributes(body_attributes)
     return render_body_rejected unless @note.save
 
-    # odd/tasks/data-loss-audit.md A1: the note's version (updated_at in
-    # microseconds, also rendered by notes/_editor), so the browser can tell a
-    # page rendered before its own save from one rendered after somebody
-    # else's. Not a conflict control: the server never compares it.
-    response.set_header('X-Note-Version', @note.updated_at.strftime('%s%6N'))
-    return head :no_content unless params[:note].key?(:title)
+    return head :no_content, version_header unless params[:note].key?(:title)
 
     render_note_streams
   end
@@ -180,7 +175,14 @@ class NotesController < ApplicationController
     { body: document_param }.merge(params[:note].key?(:title) ? note_params.to_h : {})
   end
 
+  # odd/tasks/data-loss-audit.md A1 and B1: the note's version (updated_at in
+  # microseconds, also rendered by notes/_editor and notes/_title), so the
+  # browser can tell a page rendered before its own save from one rendered after
+  # somebody else's. Not a conflict control: the server never compares it.
+  def version_header = { 'X-Note-Version' => @note.updated_at.strftime('%s%6N') }
+
   def render_note_streams
+    response.headers.merge!(version_header)
     render turbo_stream: [
       turbo_stream.replace(@note, partial: 'notes/note', locals: { note: @note }),
       turbo_stream.replace("note-title-#{@note.id}", partial: 'notes/title', locals: { note: @note })

@@ -212,6 +212,12 @@ RSpec.describe 'Notes', type: :request do
       expect(response.body).to include('Plan Q3')
     end
 
+    it "answers the note's new version, which the title field keeps the saved title with" do
+      patch note_path(note), params: { note: { title: 'Plan Q3' } }, as: :json
+
+      expect(response.headers['X-Note-Version']).to eq(note.reload.updated_at.strftime('%s%6N'))
+    end
+
     it 'renders the inline-edit-controlled markup (regression: Stimulus identifier typo)' do
       patch note_path(note), params: { note: { title: 'Plan Q3' } }
 

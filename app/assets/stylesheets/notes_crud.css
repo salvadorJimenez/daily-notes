@@ -260,6 +260,18 @@
   display: none;
 }
 
+/* A title that could not be saved (odd/tasks/data-loss-audit.md B3). */
+.note-editor__title-status {
+  margin: 4px 0 0;
+  color: var(--color-error);
+  font-size: 0.75rem;
+}
+
+.note-editor__title-status a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* T2b (S2, owner: "que no se vea como si fuera un input"): the editing
    field uses the SAME typography as the h1 and carries NO input chrome —
    no border, no background, no box-shadow ring. Behavior (click to edit,

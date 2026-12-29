@@ -4,7 +4,7 @@
 # data-loss-audit.md, A1-A3). Included explicitly by those specs.
 module NoteDraftHelpers
   # Wraps the page's fetch (Turbo uses it too) so a spec can hold or fail the
-  # body saves and hold the answer of one page visit. Survives Turbo
+  # note saves (body and title) and hold the answer of one page visit. Survives Turbo
   # navigations, not a full page load.
   NET_CONTROL_JS = <<~JS
     const realFetch = window.fetch.bind(window)
@@ -18,7 +18,8 @@ module NoteDraftHelpers
     window.fetch = async (input, options = {}) => {
       const method = (options.method || 'GET').toUpperCase()
       const path = new URL(input instanceof Request ? input.url : input, location.href).pathname
-      if (method === 'PATCH' && path.startsWith('/notes/')) {
+      // Body and title saves alike, however the method travels.
+      if ((method === 'PATCH' || method === 'POST') && path.match('^/notes/[0-9]+$')) {
         net.saves += 1
         if (net.save) await net.save.gate
         if (net.offline) throw new TypeError('Failed to fetch')

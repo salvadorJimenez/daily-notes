@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { acknowledge, currentSession, draftKey, record, restore, serialize, superseded, writtenElsewhere } from "editor/note_drafts"
+import { freshNotePage } from "editor/session"
 
 // D1: Backspace in the trailing empty paragraph after a table would delete
 // it (breaking the invariant on the next save), and the delete+re-append
@@ -1153,23 +1154,15 @@ export default class extends Controller {
   // Takes the CSRF token of the note page as served now, only if it is this
   // same user's: "refreshed", "conflict", "signed-out" or "failed".
   async refreshSession() {
-    const response = await fetch(this.urlValue, { headers: { "Accept": "text/html" }, cache: "no-store" })
-    const signedOut = response.redirected && new URL(response.url).pathname === this.signInUrlValue
-    // 404: somebody else is signed in now.
-    if (signedOut || response.status === 404) return "signed-out"
-    if (!response.ok) return "failed"
+    const page = await freshNotePage(this.urlValue, this.signInUrlValue, this.userIdValue)
+    if (typeof page === "string") return page
 
-    const page = new DOMParser().parseFromString(await response.text(), "text/html")
-    const token = page.querySelector('meta[name="csrf-token"]')?.content
-    const meta = document.querySelector('meta[name="csrf-token"]')
-    const note = page.querySelector(`[data-editor-user-id-value="${this.userIdValue}"]`)
-    if (!token || !meta || !note) return "failed"
     // Written elsewhere while the token was stale: resending would overwrite it.
-    const { editorBodyValue: body, editorVersionValue: version } = note.dataset
+    const { editorBodyValue: body, editorVersionValue: version } = page.note.dataset
     const server = { doc: serialize(JSON.parse(body)), version: Number(version) }
     if (writtenElsewhere(this.draftKey, this.saved, server)) return "conflict"
 
-    meta.content = token
+    page.adoptToken()
     return "refreshed"
   }
 

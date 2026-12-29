@@ -1,93 +1,110 @@
 import { Controller } from "@hotwired/stimulus"
+import { titleOf } from "editor/title_saves"
 
-// Debounced blur -> requestSubmit() (spec: note-editor "Autosave on blur,
-// no explicit save button"). Blur is not a native submit trigger, so this
-// controller bridges it: on `focus`, it remembers the field's current
-// value; on `blur` (or `change`, for checkboxes), if the value actually
-// changed since focus, it waits a short debounce window then submits the
-// enclosing form. An unmodified blur is a no-op — it must not create a
-// spurious save (spec: "Unmodified blur does not create a spurious save
-// conflict"). A blur that leaves the field blank/whitespace-only is also a
-// no-op (design.md decision #5: debounce + skip both no-op AND
-// blank-content blur) — clearing a field back to empty must not persist
-// blank content. Placed on the `<form>` itself
-// (`data-controller="autosave"` in notes/_title.html.erb) so `this.element`
-// is always the form to submit.
-//
-// Leaving the page must not drop an edit that was never submitted (inside the
-// debounce window, or with the field still focused): disconnect sends it with
-// a keepalive fetch, because a removed form can no longer be submitted.
+// The note title field (notes/_title.html.erb), on its `<form>`: saved on blur
+// (after a short debounce), on Enter, and on leaving the note or the page. The
+// saving itself (order, retries, the kept copy) is editor/title_saves.js; here
+// the field and what the user sees of it.
 const DEBOUNCE_MS = 300
 
+const PROBLEMS = {
+  "failed": "No se pudo guardar el título. Se reintentará al salir del campo o de la nota.",
+  // Followed by the sign-in link and SIGNED_OUT_END.
+  "signed-out": "Tu sesión terminó. El título se conserva en esta pestaña: ",
+  "conflict": "La nota cambió en otro lugar y el título no se guardó. Cópialo y recarga la página."
+}
+const SIGN_IN_LINK = "inicia sesión de nuevo"
+const SIGNED_OUT_END = " para guardarlo."
+
 export default class extends Controller {
+  static values = { title: String, version: Number, userId: Number, signInUrl: String }
+
   connect() {
     this.timeout = null
-    this.field = null
-    // Any submit (the debounced one or Enter) settles the current value, so a
-    // leave right after it sends nothing twice. A failed one is undone, so the
-    // next blur or leave sends the value again.
-    this.onSubmit = () => {
-      if (!this.field) return
-      this.settledBefore = this.field.dataset.autosaveOriginalValue
-      this.remember(this.field)
+    this.entered = false
+    this.field = this.element.querySelector('input[type="text"]')
+    const wrap = this.element.closest(".note-editor__title-wrap")
+    this.heading = wrap.querySelector("h1")
+    this.status = wrap.querySelector(".note-editor__title-status")
+
+    this.note = titleOf(this.userIdValue, this.element.getAttribute("action"))
+    this.sent = this.note.open(this.signInUrlValue, { doc: this.titleValue, version: this.versionValue })
+    // An unconfirmed title wins over the one the page was rendered with.
+    if (this.sent !== this.titleValue) {
+      this.field.value = this.field.defaultValue = this.heading.textContent = this.sent
     }
-    this.onSubmitEnd = (event) => {
-      if (!event.detail.success && this.field && this.settledBefore !== undefined) {
-        this.field.dataset.autosaveOriginalValue = this.settledBefore
-      }
+    this.listener = (saved) => this.answered(saved)
+    this.note.listener = this.listener
+    this.showProblem()
+
+    this.onPageHide = () => {
+      this.send()
+      this.note.flush()
     }
-    this.element.addEventListener("submit", this.onSubmit)
-    this.element.addEventListener("turbo:submit-end", this.onSubmitEnd)
-  }
-
-  focus(event) {
-    this.field = event.target
-    this.remember(this.field)
-  }
-
-  save(event) {
-    if (!this.unsaved(event.target)) return
-
-    clearTimeout(this.timeout)
-    this.timeout = setTimeout(() => this.element.requestSubmit(), DEBOUNCE_MS)
-  }
-
-  remember(field) {
-    field.dataset.autosaveOriginalValue = String(this.fieldValue(field))
-  }
-
-  unsaved(field) {
-    const value = this.fieldValue(field)
-    if (String(value) === field.dataset.autosaveOriginalValue) return false
-    return !(typeof value === "string" && value.trim() === "")
-  }
-
-  fieldValue(field) {
-    return field.type === "checkbox" ? field.checked : field.value
+    window.addEventListener("pagehide", this.onPageHide)
+    this.note.retry()
   }
 
   disconnect() {
     clearTimeout(this.timeout)
-    this.element.removeEventListener("submit", this.onSubmit)
-    this.element.removeEventListener("turbo:submit-end", this.onSubmitEnd)
-    if (this.field && this.unsaved(this.field)) this.flush()
+    window.removeEventListener("pagehide", this.onPageHide)
+    if (this.note.listener === this.listener) this.note.listener = null
+    // Typed and not sent yet: it goes now. Otherwise retry what is unsaved, one
+    // task later: by then a sidebar rename that replaced this field is known.
+    if (this.field.value !== this.sent) this.send()
+    else setTimeout(() => this.note.retry())
   }
 
-  // The streams are still rendered, so the page now on screen (its sidebar
-  // row) shows the saved value.
-  async flush() {
-    this.remember(this.field)
-    const response = await fetch(this.element.action, {
-      method: "POST",
-      headers: {
-        "Accept": "text/vnd.turbo-stream.html",
-        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content
-      },
-      body: new URLSearchParams(new FormData(this.element)),
-      keepalive: true
-    })
-    if (response.ok && response.headers.get("Content-Type")?.includes("turbo-stream")) {
-      window.Turbo.renderStreamMessage(await response.text())
-    }
+  save() {
+    this.entered = false
+    clearTimeout(this.timeout)
+    this.timeout = setTimeout(() => this.send(), DEBOUNCE_MS)
+  }
+
+  submit(event) {
+    event.preventDefault()
+    this.entered = true
+    this.send()
+    // Already stored: there is no answer to wait for.
+    if (this.note.stored(this.field.value)) this.close()
+  }
+
+  send() {
+    clearTimeout(this.timeout)
+    const value = this.field.value
+    if (value.trim() === "") return
+
+    this.sent = this.field.defaultValue = value
+    this.note.save(value)
+  }
+
+  // `saved` is the title the server now holds, or null after a failure.
+  answered(saved) {
+    this.showProblem()
+    if (saved === null) return
+
+    this.titleValue = saved
+    this.versionValue = this.note.saved.version
+    // Never close a field that holds something newer, or is being edited again.
+    if (this.field.value !== saved) return
+    if (this.entered || document.activeElement !== this.field) this.close()
+  }
+
+  close() {
+    this.heading.textContent = this.field.value
+    this.heading.hidden = false
+    this.element.hidden = true
+  }
+
+  showProblem() {
+    const { problem } = this.note
+    this.status.textContent = PROBLEMS[problem] || ""
+    this.status.hidden = !problem
+    if (problem !== "signed-out") return
+
+    const link = document.createElement("a")
+    link.href = this.signInUrlValue
+    link.textContent = SIGN_IN_LINK
+    this.status.append(link, SIGNED_OUT_END)
   }
 }
