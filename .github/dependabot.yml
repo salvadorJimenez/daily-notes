@@ -1,3 +1,6 @@
+# Updates arrive grouped once a week: one pull request for the gems and one for
+# the actions. A major gem version gets its own pull request, so a breaking
+# change cannot hold back the safe updates.
 version: 2
 updates:
 - package-ecosystem: bundler
@@ -5,8 +8,15 @@ updates:
   schedule:
     interval: weekly
   open-pull-requests-limit: 10
+  groups:
+    gems:
+      patterns: ["*"]
+      update-types: ["minor", "patch"]
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
     interval: weekly
   open-pull-requests-limit: 10
+  groups:
+    actions:
+      patterns: ["*"]
