@@ -63,7 +63,7 @@ I found no version-conflict plan in the committed `odd/tasks` files.
 - **Not tested:** theme across tabs, List view beyond its switch, touch, search and sidebar width.
 
 ## Tasks
-- [ ] T1 (A1, A2, A3) note body survives leaving, reloading, failed saves and an expired session — commit: pending
+- [x] T1 (A1, A2, A3) note body survives leaving, reloading, failed saves and an expired session — commit: 3e187bb
 - [ ] T2 (B1, B2, B3, B4, H3) title saving rewritten: ordered, retried, flushed on pagehide — commit: pending
 - [ ] T3 (C1, C2, D1, D2, H4) failed and redirected responses keep the typed text and say so — commit: pending
 - [ ] T4 (E1-E5, F1-F5) late responses and drafts never replace what is being typed — commit: pending
