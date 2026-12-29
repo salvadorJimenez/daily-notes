@@ -68,7 +68,8 @@ I found no version-conflict plan in the committed `odd/tasks` files.
 - [ ] T3 (C1, C2, D1, D2, H4) failed and redirected responses keep the typed text and say so — commit: pending
 - [ ] T4 (E1-E5, F1-F5) late responses and drafts never replace what is being typed — commit: pending
 - [ ] T5 (G1, G2, H1, H2, H5) stale screens after delete, rename and settings — commit: pending
-- Out of this branch unless the owner asks: same note or task in two tabs or devices (needs version conflict control).
+- [ ] T6 version conflict control for the same note or task in two tabs or devices; reuse the design of odd/tasks/mcp-server.md (branch mcp-server), tasks T1.2, T1.3 and T1.6 — commit: pending
 
 ## Log
 - L1 (user, verbatim): "Ok ayudame a hacer una auditoria de mi pagina para detectar estas fallas y resolverlas de una"
+- L2 (owner choice on two tabs): "Incluirla al final".
