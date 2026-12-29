@@ -315,6 +315,29 @@ RSpec.describe 'Labels', type: :request do
       end
     end
 
+    it 'saves the rest when a listed label was deleted elsewhere' do
+      gone = urgent.id
+      urgent.destroy!
+
+      patch task_path(task), params: { task: { name: 'Otro', column_id: column.id, label_ids: ['', gone, study.id] } },
+                             headers: frame
+
+      expect(response).to have_http_status(:ok)
+      expect(task.reload.name).to eq('Otro')
+      expect(task.labels).to eq([study])
+    end
+
+    it 'creates the task without a label deleted elsewhere' do
+      gone = urgent.id
+      urgent.destroy!
+
+      post column_tasks_path(column),
+           params: { task: { name: 'Nueva', column_id: column.id, label_ids: ['', gone, study.id] } }, headers: frame
+
+      expect(response).to have_http_status(:ok)
+      expect(Task.find_by!(name: 'Nueva').labels).to eq([study])
+    end
+
     it 'creates nothing with a foreign label' do
       [stranger_label.id, other_label.id].each do |id|
         expect do

@@ -496,6 +496,8 @@ RSpec.describe 'Tasks', type: :request do
 
         expect(response).to have_http_status(:unprocessable_content)
         expect(response).not_to be_redirect
+        # failed_responses.js renders only a 422 marked as the server's own re-render.
+        expect(response.headers['X-Form-Rerendered']).to eq('true')
         expect(response.body).to include('turbo-frame id="task-detail-dialog"')
         expect(Log).to have_received(:warn).with('write action failed', hash_including(method: 'PATCH'))
         expect(task.reload.name).to eq('Revisar PR')

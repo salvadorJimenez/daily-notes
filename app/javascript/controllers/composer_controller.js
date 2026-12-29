@@ -13,7 +13,8 @@ import { Controller } from "@hotwired/stimulus"
 // - Enter submits, Shift+Enter does not; the saved name is a single line.
 // - While a request is in flight nothing else is submitted. The field is
 //   cleared as soon as the request starts, so typing the next name can begin
-//   right away, and the sent text comes back if the request fails.
+//   right away, and the sent text comes back if the request fails or is
+//   redirected (failed_responses.js says why).
 export default class extends Controller {
   static targets = ["trigger", "panel", "form", "field", "error"]
   static values = { optionsUrl: String, focusTrigger: Boolean }
@@ -130,20 +131,15 @@ export default class extends Controller {
     }
 
     this.submitting = true
-    this.fieldTarget.value = name
+    this.fieldTarget.value = this.sent = name
     this.errorTarget.hidden = true
   }
 
-  // Turbo has already read the form data when the request starts.
+  // Turbo has already read the form data when the request starts. What was
+  // typed since then (failed_responses.js can delay the start) stays.
   started() {
-    this.sent = this.fieldTarget.value
-    this.fieldTarget.value = ""
-  }
-
-  // Turbo would render an HTML error page (404, 500) over the board and lose
-  // the typed text: handle every failed response here instead.
-  checkResponse(event) {
-    if (!event.detail.fetchResponse.succeeded) event.preventDefault()
+    const { value } = this.fieldTarget
+    if (value.startsWith(this.sent)) this.fieldTarget.value = value.slice(this.sent.length).trimStart()
   }
 
   ended(event) {

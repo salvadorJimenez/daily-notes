@@ -307,6 +307,16 @@ RSpec.describe 'Boards', type: :request do
   describe 'error handling on write failures for board rename/delete' do
     let!(:board) { create(:board, user: user, name: 'Sprint 12') }
 
+    it 'answers 422 to a turbo_stream rename that fails at the DB level, so the typed name stays' do
+      allow_any_instance_of(Board).to receive(:update!)
+        .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')
+
+      patch board_path(board), params: { board: { name: 'Otro' } },
+                               headers: { Accept: 'text/vnd.turbo-stream.html, text/html' }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
     it 'redirects with an alert and logs when board rename fails at the DB level' do
       allow_any_instance_of(Board).to receive(:save!)
         .and_raise(ActiveRecord::StatementInvalid, 'stub: connection dropped')

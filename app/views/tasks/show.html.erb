@@ -23,7 +23,8 @@
 
     <p class="task-detail-dialog__draft" data-task-draft-target="notice" role="status" hidden>Cambios sin guardar</p>
 
-    <%= form_with model: @task, url: task_path(@task), method: :patch, class: 'task-detail-form' do |f| %>
+    <%= form_with model: @task, url: task_path(@task), method: :patch, class: 'task-detail-form',
+          data: { keep_on_failure: true } do |f| %>
       <%= render 'tasks/fields', f: f, board: @task.board, id_prefix: 'task', manage: true %>
 
       <%# Rendered visible up front by TasksController#render_write_failure_in_frame on a
@@ -37,7 +38,7 @@
           failure (fetch itself rejects, no response, no re-render at all)
           — that's the scenario `handleSubmitEnd` still covers. %>
       <p class="task-detail-dialog__error" data-dialog-target="error" aria-live="polite"
-         <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
+         data-failure-message="No se pudo guardar." <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
 
       <div class="task-detail-dialog__footer">
         <%# spec: task-detail "Persistent delete link in the modal footer" —

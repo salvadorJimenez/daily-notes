@@ -36,15 +36,25 @@ export default class extends Controller {
   // Focus left the form row: `relatedTarget` is where focus landed (null
   // when focus went to body/nowhere). Focus moving to another element
   // INSIDE the form keeps it open; a submit already in flight is left
-  // alone (its response replaces the row).
+  // alone (its response replaces the row), and so is a row showing why its
+  // text could not be saved.
   discardOnFocusout(event) {
-    if (this.submitting) return
+    if (this.submitting || this.failed) return
     if (this.formTarget.contains(event.relatedTarget)) return
     this.discard()
   }
 
   discardOnEscape(event) {
     if (event.key === "Escape") this.discard()
+  }
+
+  // Rename rows only close on Esc once their save has failed.
+  discardFailed() {
+    if (this.failed) this.discard()
+  }
+
+  get failed() {
+    return Boolean(this.formTarget.querySelector("[data-failure-message]:not([hidden])"))
   }
 
   // Enter → Turbo submit in flight: don't discard mid-flight.

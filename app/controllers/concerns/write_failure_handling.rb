@@ -47,6 +47,9 @@ module WriteFailureHandling
     Log.warn('write action failed', message: exception.message, path: request.path, method: request.method)
 
     return render_write_failure_in_frame if turbo_frame_request?
+    # A rename form: a redirect would be followed with the same PATCH. A 422
+    # keeps the typed name on screen (failed_responses.js).
+    return head :unprocessable_content if request.patch? && request.format.turbo_stream?
 
     redirect_to write_failure_redirect_path, alert: WRITE_FAILURE_ALERT
   end

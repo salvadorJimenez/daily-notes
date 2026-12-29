@@ -33,6 +33,21 @@
   outline: none;
 }
 
+/* Why a typed text could not be saved (failed_responses.js). */
+.inline-form__error {
+  margin: 4px 0 0;
+  color: var(--color-error);
+  font-size: 0.8125rem;
+}
+
+.inline-form__error a,
+.composer__error a,
+.task-detail-dialog__error a,
+.task-labels__error a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* Row Context Menu popover (design-brief §8 "Deleting", reuses the WU4
    `popover` Stimulus controller). */
 .context-menu {

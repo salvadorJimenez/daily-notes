@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { explainFailure, renewStaleSession } from "failed_responses"
 
 const SAVE_FAILED = "No se pudo guardar la etiqueta."
 
@@ -6,7 +7,8 @@ const SAVE_FAILED = "No se pudo guardar la etiqueta."
 // renames and recolors the board's labels with its own requests, so the task
 // form around it, and its unsaved edits, stay as they are. The server answers
 // with turbo streams (options, editor rows, cards), or with a 422 whose text
-// says what was wrong. Deleting uses the shared confirmation dialog.
+// says what was wrong. Any other failure is told as for the forms
+// (failed_responses.js). Deleting uses the shared confirmation dialog.
 export default class extends Controller {
   static targets = ["toggle", "editor", "error"]
   static values = { url: String }
@@ -52,6 +54,7 @@ export default class extends Controller {
     body.append("label[color]", row.querySelector("[data-label-color]").value)
 
     try {
+      await renewStaleSession()
       const response = await fetch(url, {
         method,
         headers: {
@@ -60,12 +63,16 @@ export default class extends Controller {
         },
         body
       })
-      if (!response.ok) return this.fail(response.status === 422 ? await response.text() : SAVE_FAILED)
+      // A 422 in plain text says what is wrong with the label.
+      if (response.status === 422 && response.headers.get("Content-Type")?.startsWith("text/plain")) {
+        return this.fail(await response.text())
+      }
+      if (!response.ok || response.redirected) return explainFailure(this.errorTarget, response, SAVE_FAILED)
 
       window.Turbo.renderStreamMessage(await response.text())
       return true
     } catch {
-      return this.fail(SAVE_FAILED)
+      return explainFailure(this.errorTarget, null, SAVE_FAILED)
     } finally {
       this.saving = false
     }
@@ -74,6 +81,5 @@ export default class extends Controller {
   fail(message) {
     this.errorTarget.textContent = message
     this.errorTarget.hidden = false
-    return false
   }
 }

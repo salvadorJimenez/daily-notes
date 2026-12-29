@@ -180,6 +180,24 @@ the column and replaces the slot. "Más opciones" loads
 posts to the same create action with `column_id`, limited to that board. A
 failed create answers 422 (never a redirect), so the typed text stays.
 
+### Failed and redirected saves
+
+`failed_responses.js` is the one handler for the forms that hold typed text:
+the task dialogs, both composers and every inline create or rename row opt in
+with `data-keep-on-failure`. An answer that is not a success, or that was
+redirected (an expired session answers with the login page), is never rendered:
+the form stays as it was, with a message in its `[data-failure-message]`
+element saying whether the session ended (with a link that signs in from a new
+tab), the record was deleted elsewhere, the browser is offline or the save
+failed. After a lost session or a refused CSRF token, the next send first takes
+a fresh token from a new page of the same user. The one failed answer Turbo
+does render is the server's own re-render of a task dialog, marked with
+`X-Form-Rerendered`. The label editor's requests use the same messages.
+
+A task dialog can list a checklist item or a label deleted since it was opened:
+the save drops ids that exist nowhere and keeps the rest; an id of another
+task, board or user is still a 404 with nothing written.
+
 A composer closes when focus leaves it, keeping the typed text as a draft
 (Esc and the close button discard it); a request in flight or a shown error
 keeps it open. `task_draft_controller.js` does the same for the two task
@@ -229,7 +247,8 @@ Each board has its own labels: a name (one line, at most 30 characters, unique
 in the board ignoring case) and one of six colors, drawn with the
 `--color-label-*` tokens. Both task dialogs offer the board's labels as
 checkboxes drawn as pills; the choice is sent as `task[label_ids][]`, looked up
-in the task's own board (any other id is a 404 with nothing written) and saved
+in the task's own board (any other id is a 404 with nothing written, except a
+deleted label's, which is ignored) and saved
 by the task's own save (`Task#chosen_labels`). It is part of the unsaved draft.
 Cards and list rows show the pills in creation order; the board page preloads
 `task_labels: :label`.
@@ -250,6 +269,7 @@ rows of the task form (`checklist_controller.js` adds, removes and counts
 them; nothing is sent until the dialog is saved), so Cancelar drops the changes.
 The rows travel as `task[checklist_items_attributes]`, Rails nested attributes
 scoped to the task: another task's item id is a 404 with nothing written, a
+deleted item's row is ignored, a
 removed row is sent with `_destroy`, a blank one is ignored (an emptied item is
 removed), and a request without the key leaves the items alone. The unsaved
 draft keeps the list as one hidden value, which the checklist controller shows

@@ -23,6 +23,7 @@
 # out of the board they were working in.
 class TasksController < ApplicationController
   include WriteFailureHandling
+  include DeletedReferences
   include PositionRetryable
   include DeleteConfirmable
 
@@ -116,10 +117,11 @@ class TasksController < ApplicationController
     private
 
     # Only `board`'s own labels can be chosen: any other id raises
-    # `ActiveRecord::RecordNotFound` (404) before anything is written. A request
-    # without `:label_ids` (composer, card rename) leaves them alone.
+    # `ActiveRecord::RecordNotFound` (404) before anything is written, except a
+    # deleted label's (`DeletedReferences`). A request without `:label_ids`
+    # (composer, card rename) leaves them alone.
     def choose_labels(board, ids)
-      @task.chosen_labels = board.labels.find(ids.compact_blank.uniq) if ids
+      @task.chosen_labels = board.labels.find(without_deleted(Label, ids.compact_blank.uniq)) if ids
     end
   end
 
@@ -146,7 +148,7 @@ class TasksController < ApplicationController
   # The composer stays open after each card, so the response never replaces
   # it: append the card and refresh the column's count.
   def create
-    @task = creation_target_column.tasks.build(task_params.except(:column_id, :label_ids))
+    @task = creation_target_column.tasks.build(without_deleted_items(task_params.except(:column_id, :label_ids)))
     choose_labels(@task.column.board, task_params[:label_ids])
     save_with_position_retry!(@task)
 
@@ -166,7 +168,7 @@ class TasksController < ApplicationController
   # tells the two apart.
   def update
     move_to_selected_column
-    @task.assign_attributes(task_update_params.except(:column_id, :label_ids))
+    @task.assign_attributes(without_deleted_items(task_update_params.except(:column_id, :label_ids)))
     choose_labels(@task.board, task_update_params[:label_ids])
     save_with_position_retry!(@task)
 
@@ -343,16 +345,15 @@ class TasksController < ApplicationController
   # `assign_attributes`-applied, just not persisted) means a failed Save
   # doesn't discard what the user typed.
   def render_write_failure_in_frame
+    # Tells failed_responses.js to render this 422: it keeps the typed values.
+    response.set_header('X-Form-Rerendered', 'true') if action_name.in?(%w[create update])
+
     case action_name
     when 'create' then render 'tasks/new', locals: { write_failed: true }, status: :unprocessable_content
-    when 'update' then render_task_detail_write_failure
+    when 'update' then render 'tasks/show', locals: { write_failed: true }, status: :unprocessable_content
     when 'destroy' then render_delete_confirmation_write_failure
     else super
     end
-  end
-
-  def render_task_detail_write_failure
-    render 'tasks/show', locals: { write_failed: true }, status: :unprocessable_content
   end
 
   def render_delete_confirmation_write_failure

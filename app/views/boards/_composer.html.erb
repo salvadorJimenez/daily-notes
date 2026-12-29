@@ -9,13 +9,14 @@
 <div class="composer <%= css_class %>" data-composer-target="panel"
      data-action="keydown.esc->composer#cancel mousedown->composer#keepFocus focusout->composer#focusLeft" hidden>
   <%= form_with url: url, method: :post,
-        data: { composer_target: 'form',
+        data: { composer_target: 'form', keep_on_failure: true,
                 action: 'submit->composer#submit turbo:submit-start->composer#started ' \
-                        'turbo:before-fetch-response->composer#checkResponse turbo:submit-end->composer#ended' } do %>
+                        'turbo:submit-end->composer#ended' } do %>
     <%= text_area_tag field_name, '', id: field_id, rows: 2, class: 'composer__field',
           placeholder: placeholder, autocomplete: 'off', enterkeyhint: 'done', aria: { label: label },
           data: { composer_target: 'field', action: 'keydown.enter->composer#enter' } %>
-    <p class="composer__error" data-composer-target="error" role="alert" hidden><%= error_message %></p>
+    <p class="composer__error" data-composer-target="error" role="alert"
+       data-failure-message="<%= failure_message %>" hidden></p>
     <div class="composer__actions">
       <button type="submit" class="composer__submit"><%= submit_label %></button>
       <button type="button" class="composer__close" data-action="composer#close"

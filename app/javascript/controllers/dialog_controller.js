@@ -38,14 +38,6 @@ export default class extends Controller {
     else this.submitting = true
   }
 
-  // Creation dialog only: a 404 or 500 page has no matching frame, so Turbo
-  // would replace the dialog and lose the typed values. A 422 is the server's
-  // own re-render of this dialog and goes through.
-  checkResponse(event) {
-    const { succeeded, statusCode } = event.detail.fetchResponse
-    if (!succeeded && statusCode !== 422) event.preventDefault()
-  }
-
   handleSubmitEnd(event) {
     this.submitting = false
     if (!event.detail.success) this.showError()

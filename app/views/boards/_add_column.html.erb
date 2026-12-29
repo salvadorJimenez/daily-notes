@@ -20,5 +20,5 @@
   <%= render 'boards/composer', url: board_columns_path(board), css_class: 'column__add-form',
         field_name: 'column[name]', field_id: 'composer-column-name', label: 'Nombre de la columna',
         placeholder: 'Nombre de la columna', submit_label: 'Crear columna',
-        error_message: 'No se pudo crear la columna. Inténtalo de nuevo.' %>
+        failure_message: 'No se pudo crear la columna.' %>
 </div>

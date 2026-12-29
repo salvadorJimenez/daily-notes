@@ -11,7 +11,6 @@
           data-task-draft-key-value="new-task-<%= @column.id %>" data-task-draft-creation-value="true"
           data-task-draft-unsaved-value="<%= local_assigns.fetch(:write_failed, false) %>"
           data-action="submit->dialog#guardSubmit submit->task-draft#keep
-                       turbo:before-fetch-response->dialog#checkResponse
                        turbo:submit-end->dialog#handleSubmitEnd
                        pointerdown->task-draft#pressed click->task-draft#clicked
                        cancel->task-draft#discard turbo:submit-end->task-draft#submitEnded">
@@ -23,12 +22,13 @@
 
     <p class="task-detail-dialog__draft" data-task-draft-target="notice" role="status" hidden>Cambios sin guardar</p>
 
-    <%= form_with model: @task, url: column_tasks_path(@column), method: :post, class: 'task-detail-form' do |f| %>
+    <%= form_with model: @task, url: column_tasks_path(@column), method: :post, class: 'task-detail-form',
+          data: { keep_on_failure: true } do |f| %>
       <%= render 'tasks/fields', f: f, board: @column.board, id_prefix: 'new_task', manage: false,
             name_options: { required: true, pattern: '.*\S.*', autofocus: true } %>
 
       <p class="task-detail-dialog__error" data-dialog-target="error" aria-live="polite"
-         <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
+         data-failure-message="No se pudo guardar." <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
 
       <div class="task-detail-dialog__footer">
         <div class="task-detail-dialog__actions">

@@ -15,5 +15,5 @@
   <%= render 'boards/composer', url: column_tasks_path(column), css_class: 'add-task__form',
         field_name: 'task[name]', field_id: "composer-task-name-#{column.id}", label: 'Nombre de la tarjeta',
         placeholder: '¿Qué hay que hacer?', submit_label: 'Agregar', with_options: true,
-        error_message: 'No se pudo agregar la tarjeta. Inténtalo de nuevo.' %>
+        failure_message: 'No se pudo agregar la tarjeta.' %>
 </div>

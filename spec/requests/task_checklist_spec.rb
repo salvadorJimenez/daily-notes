@@ -152,6 +152,48 @@ RSpec.describe 'Task checklist', type: :request do
       end
     end
 
+    it 'saves the rest when a listed item was deleted elsewhere' do
+      gone = intro.id
+      intro.destroy!
+
+      save(rows({ id: gone, text: 'Leer la intro', done: '1' }, { id: setup.id, text: 'Instalar todo' },
+                { text: 'Nuevo' }), name: 'Otro')
+
+      expect(response).to have_http_status(:ok)
+      expect(task.reload.name).to eq('Otro')
+      expect(task.checklist_items.pluck(:text)).to eq(['Instalar todo', 'Nuevo'])
+    end
+
+    it 'saves the rest when an item to remove was already deleted elsewhere' do
+      gone = intro.id
+      intro.destroy!
+
+      save(rows({ id: gone, _destroy: '1' }, { id: setup.id, _destroy: '1' }), name: 'Otro')
+
+      expect(response).to have_http_status(:ok)
+      expect(task.reload.name).to eq('Otro')
+      expect(task.checklist_items).to be_empty
+    end
+
+    it 'creates the task without an item deleted elsewhere' do
+      gone = intro.id
+      intro.destroy!
+
+      create_task(rows({ id: gone, text: 'Leer la intro' }, { text: 'Nuevo' }))
+
+      expect(response).to have_http_status(:ok)
+      expect(Task.find_by!(name: 'Nueva').checklist_items.pluck(:text)).to eq(['Nuevo'])
+    end
+
+    it "changes nothing when another user's item comes with a deleted one" do
+      gone = intro.id
+      intro.destroy!
+
+      expect_unchanged(:not_found) do
+        save(rows({ id: gone, text: 'x' }, { id: stranger_item.id, text: 'Robado' }), name: 'Otro')
+      end
+    end
+
     it "cannot reach another user's task" do
       other = stranger_item.task
 
