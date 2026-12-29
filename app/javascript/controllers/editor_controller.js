@@ -69,6 +69,10 @@ const TABLE_BAR_GAP_PX = 4
 // The initial document is embedded by notes/_editor.html.erb as JSON in a
 // data attribute (never raw HTML) and handed to Tiptap as `content`; on
 // every document change a debounced save PATCHes the JSON document back.
+// Turbo restores Back/Forward from its snapshot of this page and the editor
+// mounts again from that attribute, so the current document is written back
+// into it before the snapshot is taken: a restored editor that started from
+// the first-rendered document would autosave over the newer saved text.
 //
 // Autosave robustness (T2a): a pending save is FLUSHED when the editor
 // disconnects (Turbo navigation to another note) or the page hides/unloads
@@ -1089,6 +1093,11 @@ export default class extends Controller {
     this.onOnline = () => {
       if (this.dirty) this.save()
     }
+    // Before the mount resolves the attribute is still the right document.
+    this.onBeforeCache = () => {
+      if (this.editor) this.bodyValue = JSON.stringify(this.editor.getJSON())
+    }
+    document.addEventListener("turbo:before-cache", this.onBeforeCache)
     window.addEventListener("pagehide", this.onPageHide)
     document.addEventListener("visibilitychange", this.onVisibilityChange)
     window.addEventListener("online", this.onOnline)
@@ -1098,6 +1107,7 @@ export default class extends Controller {
     window.removeEventListener("pagehide", this.onPageHide)
     document.removeEventListener("visibilitychange", this.onVisibilityChange)
     window.removeEventListener("online", this.onOnline)
+    document.removeEventListener("turbo:before-cache", this.onBeforeCache)
   }
 
   csrfToken() {

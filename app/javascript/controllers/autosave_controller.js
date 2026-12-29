@@ -11,27 +11,45 @@ import { Controller } from "@hotwired/stimulus"
 // no-op (design.md decision #5: debounce + skip both no-op AND
 // blank-content blur) — clearing a field back to empty must not persist
 // blank content. Placed on the `<form>` itself
-// (`data-controller="autosave"` in each blocks/{type}/_form.html.erb
-// partial) so `this.element` is always the form to submit.
+// (`data-controller="autosave"` in notes/_title.html.erb) so `this.element`
+// is always the form to submit.
+//
+// Leaving the page must not drop an edit that was never submitted (inside the
+// debounce window, or with the field still focused): disconnect sends it with
+// a keepalive fetch, because a removed form can no longer be submitted.
 const DEBOUNCE_MS = 300
 
 export default class extends Controller {
   connect() {
     this.timeout = null
+    this.field = null
+    // Any submit (the debounced one or Enter) settles the current value.
+    this.onSubmit = () => {
+      if (this.field) this.remember(this.field)
+    }
+    this.element.addEventListener("submit", this.onSubmit)
   }
 
   focus(event) {
-    event.target.dataset.autosaveOriginalValue = String(this.fieldValue(event.target))
+    this.field = event.target
+    this.remember(this.field)
   }
 
   save(event) {
-    const field = event.target
-    const currentValue = this.fieldValue(field)
-    if (String(currentValue) === field.dataset.autosaveOriginalValue) return
-    if (typeof currentValue === "string" && currentValue.trim() === "") return
+    if (!this.unsaved(event.target)) return
 
     clearTimeout(this.timeout)
     this.timeout = setTimeout(() => this.element.requestSubmit(), DEBOUNCE_MS)
+  }
+
+  remember(field) {
+    field.dataset.autosaveOriginalValue = String(this.fieldValue(field))
+  }
+
+  unsaved(field) {
+    const value = this.fieldValue(field)
+    if (String(value) === field.dataset.autosaveOriginalValue) return false
+    return !(typeof value === "string" && value.trim() === "")
   }
 
   fieldValue(field) {
@@ -40,5 +58,25 @@ export default class extends Controller {
 
   disconnect() {
     clearTimeout(this.timeout)
+    this.element.removeEventListener("submit", this.onSubmit)
+    if (this.field && this.unsaved(this.field)) this.flush()
+  }
+
+  // The streams are still rendered, so the page now on screen (its sidebar
+  // row) shows the saved value.
+  async flush() {
+    this.remember(this.field)
+    const response = await fetch(this.element.action, {
+      method: "POST",
+      headers: {
+        "Accept": "text/vnd.turbo-stream.html",
+        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content
+      },
+      body: new URLSearchParams(new FormData(this.element)),
+      keepalive: true
+    })
+    if (response.ok && response.headers.get("Content-Type")?.includes("turbo-stream")) {
+      window.Turbo.renderStreamMessage(await response.text())
+    }
   }
 }
