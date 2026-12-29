@@ -27,8 +27,7 @@ RSpec.describe 'Note editor after browser Back and Forward', type: :system do
   def wait_until(message, seconds: 10)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
     loop do
-      # deadline_passed? comes from spec/support/system_helpers.rb.
-      raise "timed out waiting for: #{message}" if deadline_passed?(deadline)
+      raise "timed out waiting for: #{message}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
       return if yield
 
       sleep 0.05
