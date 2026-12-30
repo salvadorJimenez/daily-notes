@@ -48,6 +48,14 @@ RSpec.describe 'Folders', type: :request do
       expect(response.body).to include('Proyectos')
     end
 
+    # data-loss-audit E3: what is half-typed in one of its notes stays.
+    it 'replaces only the row and its rename field, never the notes' do
+      patch folder_path(folder), params: { folder: { name: 'Proyectos' } }
+
+      targets = response.body.scan(/<turbo-stream action="(\w+)" target="([^"]+)"/)
+      expect(targets).to eq([['replace', "row_folder_#{folder.id}"], ['replace', "rename_folder_#{folder.id}"]])
+    end
+
     it 'falls back to "Sin título" when renamed with an empty name (before_validation fires on update too)' do
       patch folder_path(folder), params: { folder: { name: '' } }
 

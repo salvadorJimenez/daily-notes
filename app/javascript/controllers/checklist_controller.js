@@ -76,16 +76,21 @@ export default class extends Controller {
   }
 
   // The draft put its list in `state`: show it. Stored items it does not know
-  // were added since; those it knows that are gone are skipped.
-  restore() {
+  // were added since; those it knows that are gone are skipped. So is whatever
+  // was written since the draft was made, judged by `original`, the list then.
+  restore({ detail }) {
     const draft = JSON.parse(this.stateTarget.value)
+    const original = new Map(JSON.parse(detail.original || "[]").map(([id, ...item]) => [id, item]))
     for (const row of this.itemTargets.filter((row) => !this.idOf(row))) row.remove()
     const stored = new Map([...this.listTarget.children].map((row) => [this.idOf(row), row]))
 
-    for (const [id, text, done, removed] of draft) {
-      const row = id ? stored.get(id) : this.append(text)
+    for (const [id, ...drafted] of draft) {
+      const row = id ? stored.get(id) : this.append(drafted[0])
       if (!row) continue
 
+      const now = [this.textOf(row).value, this.checkOf(row).checked, row.hidden]
+      const before = id && original.get(id)
+      const [text, done, removed] = drafted.map((value, i) => before && now[i] !== before[i] ? now[i] : value)
       this.textOf(row).value = text
       this.checkOf(row).checked = done
       if (removed) this.hide(row)

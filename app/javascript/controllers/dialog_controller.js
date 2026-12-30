@@ -25,6 +25,9 @@ export default class extends Controller {
 
   connect() {
     this.element.showModal()
+    // Used up: Turbo would focus it again after a late answer it did not render
+    // (kept_edits.js), taking the focus from what is being typed.
+    this.element.querySelector("[autofocus]")?.removeAttribute("autofocus")
   }
 
   close() {

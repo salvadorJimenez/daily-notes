@@ -1,16 +1,33 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Unsaved edits of task dialogs closed from the backdrop: dialog key → {field
-// name: value}. Memory only, on purpose: it survives Turbo navigations and is
-// gone on reload. Nothing here is ever sent to the server.
+// name: {value, original}}. Memory only, on purpose: it survives Turbo
+// navigations and is gone on reload. Nothing here is ever sent to the server.
 const drafts = new Map()
+
+// The form of a save under way → its dialog's key and the draft as sent.
+const sent = new WeakMap()
+
+// A successful save clears the draft it sent, and no newer one. Heard here and
+// not on the dialog, which may be gone when the answer arrives.
+document.addEventListener("turbo:submit-end", ({ detail }) => {
+  const form = detail.formSubmission.formElement
+  const save = sent.get(form)
+  if (!save) return
+
+  sent.delete(form)
+  if (!detail.success || detail.fetchResponse?.response.redirected) return
+  if (JSON.stringify(drafts.get(save.key)) === save.draft) drafts.delete(save.key)
+})
 
 // The two task dialogs (tasks/show, tasks/new), alongside `dialog` — boards
 // redesign B10, spec S14. A click on the backdrop closes them and keeps the
 // unsaved edits, which come back with a notice when the same dialog is
-// reopened. Cancelar, × and Esc discard them; a successful save clears them.
-// Submitting refreshes the draft, so a failed save re-rendered by the server
-// never gets an older one applied over it.
+// reopened; so does leaving the page (odd/tasks/data-loss-audit.md F1), and a
+// reload asks first. Cancelar, × and Esc discard them, unless a save is under
+// way: then they stay until it succeeds. A restored field is skipped when it
+// was written since the draft was made (F3). The fields are disabled while
+// saving (E5).
 // The delete confirmation does not use this controller.
 export default class extends Controller {
   static targets = ["field", "notice"]
@@ -49,11 +66,61 @@ export default class extends Controller {
   }
 
   discard() {
-    drafts.delete(this.keyValue)
+    if (!this.saving) drafts.delete(this.keyValue)
   }
 
-  submitEnded(event) {
-    if (event.detail.success) this.discard()
+  submitted(event) {
+    this.keep()
+    this.saving = true
+    sent.set(event.target, { key: this.keyValue, draft: JSON.stringify(drafts.get(this.keyValue)) })
+    // Once Turbo has read the form: disabled fields are not sent.
+    this.locking = setTimeout(() => this.lock(event.target))
+  }
+
+  saveEnded() {
+    clearTimeout(this.locking)
+    this.saving = false
+    this.unlock()
+  }
+
+  // The label editor applies its rows before the task is sent (labels_controller.js).
+  hold() {
+    this.keep()
+    this.saving = true
+  }
+
+  release() {
+    this.saving = false
+  }
+
+  // Before Turbo caches the page: a restored dialog would not be modal.
+  leave() {
+    if (this.element.open) this.keep()
+    this.element.close()
+    this.element.remove()
+  }
+
+  warn(event) {
+    if (!this.element.open || !this.fieldTargets.some((field) => this.worthKeeping(field))) return
+
+    event.preventDefault()
+    event.returnValue = ""
+  }
+
+  // Everything but closing the dialog, so that nothing typed now is lost when
+  // the answer empties it.
+  lock(form) {
+    const focused = document.activeElement
+    this.locked = [...form.querySelectorAll("input, textarea, select, button")]
+      .filter((control) => !control.disabled && !control.classList.contains("task-detail-dialog__cancel"))
+    for (const control of this.locked) control.disabled = true
+    this.focused = this.locked.includes(focused) ? focused : null
+  }
+
+  unlock() {
+    for (const control of this.locked || []) control.disabled = false
+    if (this.focused && [document.body, this.element].includes(document.activeElement)) this.focused.focus()
+    this.locked = this.focused = null
   }
 
   outside(event) {
@@ -67,7 +134,22 @@ export default class extends Controller {
     const fields = this.fieldTargets.filter((field) => this.worthKeeping(field))
     if (!fields.length) return this.discard()
 
-    drafts.set(this.keyValue, Object.fromEntries(fields.map((field) => [this.draftKey(field), this.current(field)])))
+    // A failed save shows what was typed as if it were stored: what is stored
+    // stays the one noted when it was sent.
+    const previous = this.unsavedValue ? drafts.get(this.keyValue) : null
+    drafts.set(this.keyValue, Object.fromEntries(fields.map((field) => {
+      const name = this.draftKey(field)
+      const original = previous?.[name] ? previous[name].original : this.original(field)
+      return [name, { value: this.current(field), original }]
+    })))
+  }
+
+  // What the server rendered, the field's value before anything was typed.
+  original(field) {
+    if (field.type === "checkbox") return field.defaultChecked
+    if (field.tagName !== "SELECT") return field.defaultValue
+
+    return ([...field.options].find((option) => option.defaultSelected) || field.options[0])?.value
   }
 
   // Label checkboxes (boards-redesign B5) share a name: one entry per box,
@@ -86,21 +168,28 @@ export default class extends Controller {
     if (this.unsavedValue) return true
     if (field.type === "checkbox") return field.checked !== (!this.creationValue && field.defaultChecked)
     if (field.tagName === "SELECT") return !field.options[field.selectedIndex]?.defaultSelected
-    if (this.creationValue) return field.value.trim() !== ""
+    // The checklist's rows as one value: "[]" is not an edit.
+    if (this.creationValue && field.name !== "checklist") return field.value.trim() !== ""
     return field.value !== field.defaultValue
   }
 
   // True when the draft actually changed what the dialog shows.
-  restore(field, value) {
-    if (value === undefined || value === this.current(field)) return false
+  restore(field, entry) {
+    if (!entry || entry.value === this.current(field)) return false
+    const { value, original } = entry
+    // The checklist merges item by item (checklist_controller.js).
+    const merged = field.name === "checklist"
+    // Written since the draft was made: the newer value stays.
+    if (!this.creationValue && !merged && original !== this.original(field)) return false
     // A column deleted since then is no longer a choice.
     if (field.tagName === "SELECT" && ![...field.options].some((option) => option.value === value)) return false
     // A name just typed in the composer is newer than the drafted one.
     if (this.creationValue && field.name === "task[name]" && field.value) return false
 
+    const before = this.current(field)
     if (field.type === "checkbox") field.checked = value
     else field.value = value
-    this.dispatch("restored", { target: field })
-    return true
+    this.dispatch("restored", { target: field, detail: { original: this.creationValue ? null : original } })
+    return this.current(field) !== before
   }
 }

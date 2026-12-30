@@ -43,10 +43,9 @@ RSpec.describe 'Columns', type: :request do
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
       expect(response.body).to include('action="append"')
       expect(response.body).to include(%(target="board-#{board.id}-columns-list"))
-      # boards-redesign B3 moved the affordance into the board header — the
-      # replace-of-a-fresh-blank-copy half of the response must keep its id
-      # so the header affordance resets for the next use.
-      expect(response.body).to include(%(target="add-column-affordance"))
+      # data-loss-audit E2: the composer is left alone, so that the next name
+      # typed meanwhile stays.
+      expect(response.body).not_to include(%(target="add-column-affordance"))
       expect(response.body).to include('Review')
     end
   end
@@ -149,16 +148,24 @@ RSpec.describe 'Columns', type: :request do
       expect(response.body).to include('Backlog')
     end
 
+    # data-loss-audit E3: what is half-typed in the column stays.
+    it 'replaces only the header and its rename field, never the cards or the composer' do
+      patch column_path(column), params: { column: { name: 'Backlog' } }
+
+      targets = response.body.scan(/<turbo-stream action="(\w+)" target="([^"]+)"/)
+      expect(targets).to eq([['replace', "header_column_#{column.id}"], ['replace', "rename_column_#{column.id}"]])
+    end
+
     it 'falls back to "Sin título" when renamed with an empty name' do
       patch column_path(column), params: { column: { name: '' } }
 
       expect(column.reload.name).to eq('Sin título')
     end
 
-    it 'renders the inline-edit-controlled markup' do
+    it 'renders the parts the inline-edit controller of the column switches between' do
       patch column_path(column), params: { column: { name: 'Backlog' } }
 
-      expect(response.body).to include('data-controller="inline-edit"')
+      expect(response.body).to include('data-inline-edit-target="display"', 'data-inline-edit-target="form"')
     end
   end
 

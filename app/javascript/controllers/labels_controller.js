@@ -9,9 +9,26 @@ const SAVE_FAILED = "No se pudo guardar la etiqueta."
 // with turbo streams (options, editor rows, cards), or with a 422 whose text
 // says what was wrong. Any other failure is told as for the forms
 // (failed_responses.js). Deleting uses the shared confirmation dialog.
+//
+// Requests go one at a time, in the order asked. Guardar first applies the rows
+// still holding something unapplied, and sends the task only once they are all
+// saved (odd/tasks/data-loss-audit.md F5).
 export default class extends Controller {
   static targets = ["toggle", "editor", "error"]
   static values = { url: String }
+
+  connect() {
+    this.queue = Promise.resolve()
+    this.pending = new Map()
+    // On the task's form, so as to run before anything else hears the submit.
+    this.form = this.element.closest("form")
+    this.beforeSaving = (event) => this.applyFirst(event)
+    this.form.addEventListener("submit", this.beforeSaving)
+  }
+
+  disconnect() {
+    this.form.removeEventListener("submit", this.beforeSaving)
+  }
 
   toggle() {
     this.editorTarget.hidden = !this.editorTarget.hidden
@@ -25,38 +42,44 @@ export default class extends Controller {
     this.row(event).querySelector("[data-label-apply]").click()
   }
 
-  async create(event) {
-    const row = this.row(event)
-    if (!await this.save(row, this.urlValue, "POST")) return
-
-    const name = row.querySelector("[data-label-name]")
-    name.value = ""
-    name.focus()
+  create(event) {
+    this.apply(this.row(event))
   }
 
   update(event) {
-    const row = this.row(event)
-    this.save(row, row.dataset.url, "PATCH")
+    this.apply(this.row(event))
   }
 
   row(event) {
     return event.target.closest("[data-label-row]")
   }
 
-  // One request at a time, so a double press creates one label.
-  async save(row, url, method) {
-    if (this.saving) return false
-    this.saving = true
-    this.errorTarget.hidden = true
+  // Queues the row as it is now; true once it is saved. A double press asks for
+  // the same thing, so it creates one label.
+  apply(row) {
+    const name = row.querySelector("[data-label-name]").value
+    const color = row.querySelector("[data-label-color]").value
+    const key = [row.dataset.url, name, color].join("\n")
+    if (!this.pending.has(key)) {
+      if (!this.pending.size) this.errorTarget.hidden = true
+      const done = this.queue.then(() => this.send(row, name, color))
+      this.queue = done
+      this.pending.set(key, done.finally(() => this.pending.delete(key)))
+    }
+    return this.pending.get(key)
+  }
 
+  // A row with a `url` is a label's; the other one creates.
+  async send(row, name, color) {
+    const { url } = row.dataset
     const body = new FormData()
-    body.append("label[name]", row.querySelector("[data-label-name]").value)
-    body.append("label[color]", row.querySelector("[data-label-color]").value)
+    body.append("label[name]", name)
+    body.append("label[color]", color)
 
     try {
       await renewStaleSession()
-      const response = await fetch(url, {
-        method,
+      const response = await fetch(url || this.urlValue, {
+        method: url ? "PATCH" : "POST",
         headers: {
           "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content,
           Accept: "text/vnd.turbo-stream.html"
@@ -65,17 +88,82 @@ export default class extends Controller {
       })
       // A 422 in plain text says what is wrong with the label.
       if (response.status === 422 && response.headers.get("Content-Type")?.startsWith("text/plain")) {
-        return this.fail(await response.text())
+        this.fail(await response.text())
+        return false
       }
-      if (!response.ok || response.redirected) return explainFailure(this.errorTarget, response, SAVE_FAILED)
+      if (!response.ok || response.redirected) {
+        explainFailure(this.errorTarget, response, SAVE_FAILED)
+        return false
+      }
 
-      window.Turbo.renderStreamMessage(await response.text())
+      this.render(row, name, color, await response.text())
       return true
     } catch {
-      return explainFailure(this.errorTarget, null, SAVE_FAILED)
-    } finally {
-      this.saving = false
+      explainFailure(this.errorTarget, null, SAVE_FAILED)
+      return false
     }
+  }
+
+  // Shows what was saved, never over what was typed since it was sent.
+  render(row, name, color, html) {
+    const nameField = row.querySelector("[data-label-name]")
+    const colorField = row.querySelector("[data-label-color]")
+    const streams = document.createElement("template")
+    streams.innerHTML = html
+
+    if (!row.dataset.url) {
+      if (nameField.value === name) {
+        nameField.value = ""
+        if (row.contains(document.activeElement) || document.activeElement === document.body) nameField.focus()
+      }
+    } else {
+      if (nameField.value !== name || colorField.value !== color) {
+        streams.content.querySelector(`turbo-stream[target="${row.id}"]`)?.remove()
+      }
+      nameField.defaultValue = name
+      if (colorField.value === color) {
+        for (const option of colorField.options) option.defaultSelected = option.value === color
+      }
+    }
+    window.Turbo.renderStreamMessage(streams.innerHTML)
+  }
+
+  // Guardar, with something unapplied or on its way: the label fields are not
+  // part of the task's form, so they are saved first.
+  applyFirst(event) {
+    if (!this.holding && !this.pending.size && !this.unapplied.length) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    if (!this.holding) this.applyThenSave(event.submitter)
+  }
+
+  async applyThenSave(submitter) {
+    this.holding = true
+    this.dispatch("holding")
+    await this.queue
+    let applied = true
+    for (const row of this.unapplied) {
+      const saved = await this.apply(row)
+      applied &&= saved
+    }
+    // Once the answers are on screen.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    this.holding = false
+
+    if (applied) return this.form.requestSubmit(submitter)
+    this.dispatch("released")
+    if (this.editorTarget.hidden) this.toggle()
+  }
+
+  get unapplied() {
+    return [...this.element.querySelectorAll("[data-label-row]")].filter((row) => {
+      const name = row.querySelector("[data-label-name]")
+      if (!row.dataset.url) return name.value.trim() !== ""
+
+      const color = row.querySelector("[data-label-color]")
+      return name.value !== name.defaultValue || !color.selectedOptions[0]?.defaultSelected
+    })
   }
 
   fail(message) {

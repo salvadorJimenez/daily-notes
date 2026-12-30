@@ -86,5 +86,7 @@ export default class extends Controller {
     this.formTarget.hidden = true
     const form = this.formTarget.querySelector("form")
     if (form) form.reset()
+    // A response held while typing can be shown now (kept_edits.js).
+    this.dispatch("closed")
   }
 }

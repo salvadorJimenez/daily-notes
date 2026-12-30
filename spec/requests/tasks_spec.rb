@@ -105,21 +105,34 @@ RSpec.describe 'Tasks', type: :request do
 
   describe 'POST /columns/:id/tasks from the creation dialog (B10)' do
     let!(:done) { board.columns.find_by(name: 'Done') }
+    let(:token) { 'ab12cd34ef56ab78' }
     let(:headers) do
       { 'Turbo-Frame' => 'task-detail-dialog',
         Accept: 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
     end
 
-    it 'creates the task in the chosen column, updates its count and closes the dialog' do
+    it 'creates the task in the chosen column, updates its count and closes the dialog that sent it' do
       post column_tasks_path(column),
-           params: { task: { name: 'Revisar PR', description: 'Hoy', column_id: done.id } }, headers: headers
+           params: { dialog_token: token, task: { name: 'Revisar PR', description: 'Hoy', column_id: done.id } },
+           headers: headers
 
       expect(done.tasks.reload.map(&:name)).to eq(['Revisar PR'])
       expect(done.tasks.first.description).to eq('Hoy')
       expect(column.tasks.count).to eq(0)
       expect(response.body).to include(%(action="append" target="column-#{done.id}-tasks"))
       expect(response.body).to include(%(action="update" target="column-#{done.id}-count"><template>1</template>))
-      expect(response.body).to include(%(action="update" target="task-detail-dialog"))
+      expect(response.body).to include(%(action="remove" target="task-dialog-#{token}"))
+      expect(response.body).not_to include('target="task-detail-dialog"')
+    end
+
+    # data-loss-audit E1: a failed save is rendered again as the same dialog.
+    it 'renders the dialog again with its token after a failed save' do
+      allow_any_instance_of(Task).to receive(:save!).and_raise(ActiveRecord::StatementInvalid, 'stub')
+
+      post column_tasks_path(column),
+           params: { dialog_token: token, task: { name: 'X', column_id: done.id } }, headers: headers
+
+      expect(response.parsed_body.at_css('dialog')['id']).to eq("task-dialog-#{token}")
     end
 
     it 'returns 404 for a column of another board, even one the user owns' do
@@ -332,13 +345,47 @@ RSpec.describe 'Tasks', type: :request do
       expect(task.position).to eq(in_progress.tasks.maximum(:position))
     end
 
-    it 'replaces the task card via turbo_stream and closes the dialog frame' do
+    it 'replaces the task card via turbo_stream and closes only the dialog that sent the save' do
       patch task_path(task),
-            params: { task: { name: 'Revisar PR (v2)', description: task.description, column_id: column.id } }
+            params: { dialog_token: 'ab12cd34ef56ab78',
+                      task: { name: 'Revisar PR (v2)', description: task.description, column_id: column.id } }
 
       expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
       expect(response.body).to include('Revisar PR (v2)')
-      expect(response.body).to include('target="task-detail-dialog"')
+      expect(response.body).to include('<turbo-stream action="remove" target="task-dialog-ab12cd34ef56ab78">')
+      expect(response.body).not_to include('target="task-detail-dialog"')
+    end
+
+    it 'closes no dialog for a token that is not one' do
+      patch task_path(task), params: { dialog_token: '"><x', task: { name: 'Uno', column_id: column.id } }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('action="remove"')
+    end
+
+    # data-loss-audit F4: the dialog sends the column it was opened with.
+    it 'keeps a move made since the dialog was opened when the column was not changed there' do
+      task.update!(column: in_progress, position: 0)
+
+      patch task_path(task),
+            params: { column_was: column.id, task: { name: 'Tras moverla', column_id: column.id } }
+
+      expect(task.reload).to have_attributes(column_id: in_progress.id, name: 'Tras moverla')
+    end
+
+    it 'moves the task when another column was chosen in the dialog' do
+      patch task_path(task), params: { column_was: column.id, task: { name: task.name, column_id: in_progress.id } }
+
+      expect(task.reload.column_id).to eq(in_progress.id)
+    end
+
+    it 'keeps the column the dialog was opened with when a failed save renders it again' do
+      allow_any_instance_of(Task).to receive(:save!).and_raise(ActiveRecord::StatementInvalid, 'stub')
+
+      patch task_path(task), params: { column_was: column.id, task: { name: 'X', column_id: in_progress.id } },
+                             headers: { 'Turbo-Frame' => 'task-detail-dialog' }
+
+      expect(response.parsed_body.at_css('input[name="column_was"]')['value']).to eq(column.id.to_s)
     end
 
     # spec: task-detail move mechanism — the cheaper, more deterministic
@@ -442,12 +489,13 @@ RSpec.describe 'Tasks', type: :request do
         expect { delete task_path(task) }.to change(Task, :count).by(-1)
       end
 
-      it 'removes the card and closes both dialog frames via turbo_stream' do
+      it "removes the card and closes the delete dialog and the task's own dialog via turbo_stream" do
         delete task_path(task)
 
         expect(response.media_type).to eq(Mime[:turbo_stream].to_s)
         expect(response.body).to include('target="delete-dialog"')
-        expect(response.body).to include('target="task-detail-dialog"')
+        expect(response.body).to include(%(targets=".task-detail-dialog[data-task-id=&#39;#{task.id}&#39;]"))
+        expect(response.body).not_to include('target="task-detail-dialog"')
       end
 
       it "updates the column's count" do

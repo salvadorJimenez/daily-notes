@@ -1,4 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
+import { explainFailure } from "failed_responses"
+
+const OPEN_FAILED = "No se pudo abrir."
 
 // In-place composer for adding a card or a column (boards-redesign B10, spec
 // S10, mockup design/boards-redesign/04-agregar-en-el-lugar.html): the
@@ -15,26 +18,20 @@ import { Controller } from "@hotwired/stimulus"
 //   cleared as soon as the request starts, so typing the next name can begin
 //   right away, and the sent text comes back if the request fails or is
 //   redirected (failed_responses.js says why).
+// - `closesOnSuccess` (the column composer): it closes once the column is
+//   created and focuses its trigger, unless the next name is already typed
+//   (odd/tasks/data-loss-audit.md E2). `list` is where the server appends.
 export default class extends Controller {
   static targets = ["trigger", "panel", "form", "field", "error"]
-  static values = { optionsUrl: String, focusTrigger: Boolean }
+  static values = { optionsUrl: String, closesOnSuccess: Boolean, list: String }
 
   connect() {
     this.submitting = false
     this.watchPointer()
-    if (!this.focusTriggerValue) return
-
-    // The server replaced this element with a fresh copy (a column was just
-    // created): bring the trigger back into view and take the focus the old
-    // composer held, without stealing it from anywhere else.
-    this.focusTriggerValue = false
-    if (document.activeElement === document.body) {
-      this.triggerTarget.focus()
-      this.element.scrollIntoView({ block: "nearest", inline: "nearest" })
-    }
   }
 
   disconnect() {
+    this.stopWaiting?.()
     clearTimeout(this.dismissTimer)
     for (const [type, listener] of this.pointerListeners) window.removeEventListener(type, listener, true)
   }
@@ -144,22 +141,87 @@ export default class extends Controller {
 
   ended(event) {
     this.submitting = false
-    // Focus may have left while the request was in flight.
-    if (event.detail.success) return this.dismissSoon()
+    if (event.detail.success) {
+      if (this.closesOnSuccessValue && !this.fieldTarget.value.trim()) return this.added()
+      // Focus may have left while the request was in flight.
+      return this.dismissSoon()
+    }
 
     this.fieldTarget.value = [this.sent, this.fieldTarget.value].filter(Boolean).join(" ")
     this.errorTarget.hidden = false
   }
 
+  // Closes, and takes back the focus the composer held, without stealing it
+  // from anywhere else.
+  added() {
+    const active = document.activeElement
+    const held = active === document.body || this.panelTarget.contains(active)
+    this.reset()
+    if (held) this.triggerTarget.focus()
+  }
+
+  // The column is appended before this slot, which moves it: keep it in view.
+  appending(event) {
+    if (event.detail.newStream.getAttribute("target") !== this.listValue) return
+
+    const { render } = event.detail
+    event.detail.render = async (stream) => {
+      await render(stream)
+      if (this.element.contains(document.activeElement)) {
+        this.element.scrollIntoView({ block: "nearest", inline: "nearest" })
+      }
+    }
+  }
+
   // "Más opciones": the creation dialog opens in the always-present
-  // `task-detail-dialog` frame (layout), prefilled with the typed name.
+  // `task-detail-dialog` frame (layout), prefilled with the typed name. The
+  // composer keeps the name until the dialog is here, and says why when it
+  // cannot be (F2); leaving or cancelling it meanwhile calls the dialog off.
   // Closing first leaves focus on the trigger, which is where the native
   // <dialog> returns it.
   more() {
+    this.stopWaiting?.()
+    this.errorTarget.hidden = true
     const url = new URL(this.optionsUrlValue, window.location.origin)
     url.searchParams.set("name", this.singleLineName())
+    const frame = document.getElementById("task-detail-dialog")
+    const listeners = {
+      "turbo:before-fetch-response": (event) => this.dialogAnswered(event, url.href),
+      "turbo:fetch-request-error": () => {
+        this.stopWaiting()
+        if (!this.panelTarget.hidden) explainFailure(this.errorTarget, null, OPEN_FAILED)
+      },
+      "turbo:before-frame-render": (event) => this.showDialog(event)
+    }
+    for (const [type, listener] of Object.entries(listeners)) frame.addEventListener(type, listener)
+    this.stopWaiting = () => {
+      for (const [type, listener] of Object.entries(listeners)) frame.removeEventListener(type, listener)
+    }
+    frame.src = url.href
+  }
+
+  dialogAnswered(event, url) {
+    // Another dialog was asked for instead.
+    if (event.target.src !== url) return this.stopWaiting()
+
+    const { response } = event.detail.fetchResponse
+    const wanted = !this.panelTarget.hidden
+    if (wanted && response.ok && !response.redirected) return
+
+    event.preventDefault()
+    this.stopWaiting()
+    if (wanted) explainFailure(this.errorTarget, response, OPEN_FAILED)
+  }
+
+  showDialog(event) {
+    this.stopWaiting()
+    if (this.panelTarget.hidden) {
+      event.detail.render = () => {}
+      return
+    }
+    // What was typed while it was loading.
+    event.detail.newFrame.querySelector('input[name="task[name]"]')?.setAttribute("value", this.singleLineName())
     this.close()
-    document.getElementById("task-detail-dialog").src = url.toString()
   }
 
   dismiss() {

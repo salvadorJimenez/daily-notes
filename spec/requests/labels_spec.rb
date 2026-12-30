@@ -391,15 +391,16 @@ RSpec.describe 'Labels', type: :request do
   describe 'renaming a column' do
     let(:column_name) { { column: { name: 'Pendiente' } } }
 
-    it "keeps its cards' labels, without loading them card by card" do
+    # The cards are not rendered again (data-loss-audit E3).
+    it 'leaves the cards, and so their labels, alone' do
       task.update!(chosen_labels: [urgent])
       create(:task, column: column, chosen_labels: [study])
 
       patch column_path(column), params: column_name, headers: turbo
 
       expect(response).to have_http_status(:ok)
-      card = Nokogiri::HTML5.fragment(stream("column_#{column.id}"))
-      expect(pills(card).map(&:first)).to eq(%w[Urgente Estudio])
+      expect(streams).to eq([['replace', "header_column_#{column.id}"], ['replace', "rename_column_#{column.id}"]])
+      expect(response.body).not_to include('task-card')
     end
 
     it 'still works when no card has a label' do

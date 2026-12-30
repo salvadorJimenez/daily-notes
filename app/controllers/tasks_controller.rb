@@ -61,8 +61,7 @@ class TasksController < ApplicationController
         turbo_stream.append("column-#{@task.column_id}-tasks", partial: 'tasks/task', locals: { task: @task }),
         column_count_stream(@task.column)
       ]
-      streams << turbo_stream.update('task-detail-dialog', '') if task_params.key?(:column_id)
-      streams
+      streams + close_dialog_streams
     end
 
     # The composer's form is not frame-wrapped: the default redirect would
@@ -112,6 +111,28 @@ class TasksController < ApplicationController
     end
   end
 
+  # Each rendering of a task dialog has a token, echoed when a failed save renders
+  # it again. A late answer then closes only the dialog that was saved, never one
+  # opened since (odd/tasks/data-loss-audit.md E1).
+  module DialogInstance
+    extend ActiveSupport::Concern
+
+    included { helper_method :task_dialog_token }
+
+    private
+
+    def sent_dialog_token = params[:dialog_token].to_s[/\A\h{16}\z/]
+
+    def task_dialog_token = @task_dialog_token ||= sent_dialog_token || SecureRandom.hex(8)
+
+    # Nothing for a request no dialog sent (card rename, composer).
+    def close_dialog_streams
+      return [] unless sent_dialog_token
+
+      [turbo_stream.remove("task-dialog-#{sent_dialog_token}")]
+    end
+  end
+
   # The labels picked in a task dialog (boards-redesign B5), saved with the task.
   module LabelChoice
     private
@@ -129,6 +150,7 @@ class TasksController < ApplicationController
   include Creation
   include CardStreams
   include LabelChoice
+  include DialogInstance
 
   before_action :set_column, only: %i[new create reorder]
   before_action :set_task, only: %i[show update destroy confirm_delete move]
@@ -164,15 +186,14 @@ class TasksController < ApplicationController
   # reshuffle the task within its current column. Serves BOTH the full Task
   # Detail modal Save (name/description/column, always sends `column_id`)
   # AND the card's lighter-weight context-menu rename (name only, WU4 task
-  # 4.5/4.6) — see `#task_detail_dialog_close_stream` for how the response
-  # tells the two apart.
+  # 4.5/4.6) — only a dialog sends a `dialog_token`, so only then is one closed.
   def update
     move_to_selected_column
     @task.assign_attributes(without_deleted_items(task_update_params.except(:column_id, :label_ids)))
     choose_labels(@task.board, task_update_params[:label_ids])
     save_with_position_retry!(@task)
 
-    render turbo_stream: task_render_streams + task_detail_dialog_close_stream
+    render turbo_stream: task_render_streams + close_dialog_streams
   end
 
   # spec: task-detail "Persistent delete link in the modal footer" — a Task
@@ -183,10 +204,10 @@ class TasksController < ApplicationController
            locals: { name: @task.name, body_copy: PLAIN_DELETE_COPY, destroy_url: task_path(@task) }
   end
 
-  # Closes BOTH the delete-dialog and task-detail-dialog frames — the
-  # trigger link lives inside the (still open) task-detail-dialog, so
-  # deleting must dismiss the confirmation AND the modal it was opened
-  # from, not just the confirmation.
+  # Closes BOTH the delete dialog and the deleted task's own dialog — the
+  # trigger link lives inside the (still open) task dialog, so deleting must
+  # dismiss the confirmation AND the modal it was opened from, and no dialog
+  # of another task (E1).
   def destroy
     @task.destroy!
 
@@ -194,7 +215,7 @@ class TasksController < ApplicationController
       turbo_stream.remove(@task),
       column_count_stream(@task.column),
       turbo_stream.update('delete-dialog', ''),
-      turbo_stream.update('task-detail-dialog', '')
+      turbo_stream.remove_all(".task-detail-dialog[data-task-id='#{@task.id}']")
     ]
   end
 
@@ -271,20 +292,6 @@ class TasksController < ApplicationController
 
   private
 
-  # spec: boards-crud "Renaming a task via context menu" — the card's
-  # inline-input rename form (`app/views/tasks/_task.html.erb`) posts
-  # `task[name]` ONLY, with no `column_id` key in the request at all
-  # (distinct from the modal Save form, which always submits a `column_id`
-  # value via its `<select>`, even when unchanged). `#update` is shared by
-  # both flows; only the full modal Save actually has a `task-detail-dialog`
-  # frame open to close — closing it unconditionally would blank out a
-  # dialog the card rename never opened in the first place.
-  def task_detail_dialog_close_stream
-    return [] unless task_update_params.key?(:column_id)
-
-    [turbo_stream.update('task-detail-dialog', '')]
-  end
-
   # Only reassigns `@task.column` (and nils `position` so `Positionable`
   # re-appends it at the end of the target column) when the selected column
   # actually differs from the task's current one — a no-op Save (editing
@@ -297,10 +304,13 @@ class TasksController < ApplicationController
   # also owns — raises `ActiveRecord::RecordNotFound` (404 via
   # `ApplicationController#render_not_found`) instead of silently moving
   # the task cross-board.
+  # The dialog also sends the column it was rendered with (`column_was`): an
+  # unchanged choice never undoes a move made since (F4).
   def move_to_selected_column
-    return if task_update_params[:column_id].blank?
+    column_id = task_update_params[:column_id]
+    return if column_id.blank? || column_id == params[:column_was]
 
-    target_column = resolve_task_target_column!(task_update_params[:column_id])
+    target_column = resolve_task_target_column!(column_id)
     return if target_column.id == @task.column_id
 
     @task.column = target_column

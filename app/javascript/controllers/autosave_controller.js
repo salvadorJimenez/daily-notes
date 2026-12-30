@@ -69,6 +69,24 @@ export default class extends Controller {
     if (this.note.stored(this.field.value)) this.close()
   }
 
+  // A rename from the sidebar arrived while the title is open (kept_edits.js):
+  // the field stays, and the next save expects the new title instead of being
+  // refused as a conflict.
+  held({ detail: { stream } }) {
+    const form = stream.templateContent.querySelector("[data-autosave-title-value]")
+    if (!form) return
+
+    const server = { doc: form.dataset.autosaveTitleValue, version: Number(form.dataset.autosaveVersionValue) }
+    // Nothing typed since the last send: the field shows the new title.
+    const untouched = this.field.value === this.sent
+    this.note.rebase(server, untouched)
+    this.titleValue = server.doc
+    this.versionValue = server.version
+    if (untouched) this.field.value = server.doc
+    this.sent = this.field.defaultValue = this.heading.textContent = server.doc
+    this.showProblem()
+  }
+
   send() {
     clearTimeout(this.timeout)
     const value = this.field.value

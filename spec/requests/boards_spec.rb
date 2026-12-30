@@ -108,9 +108,8 @@ RSpec.describe 'Boards', type: :request do
     end
 
     # boards-redesign B10 (mockup 04): the "+ Agregar columna" slot sits at the
-    # end of the columns row, outside the sortable list. Its stable id is
-    # ColumnsController#create's `turbo_stream.replace` target.
-    it 'renders the "+ Agregar columna" slot after the sortable columns list, keeping its turbo target id' do
+    # end of the columns row, outside the sortable list.
+    it 'renders the "+ Agregar columna" slot after the sortable columns list, keeping its id' do
       get board_path(board)
 
       page = response.parsed_body

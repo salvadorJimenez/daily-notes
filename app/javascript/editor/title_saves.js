@@ -41,6 +41,16 @@ class NoteTitle {
     return this.latest
   }
 
+  // The server now holds `server`, written by another request of this page. It
+  // replaces what waits here when `untouched`: the field was not typed in since.
+  rebase(server, untouched) {
+    if (server.version < this.saved.version) return
+
+    if (untouched || this.latest === this.saved.doc) this.latest = server.doc
+    if (untouched) this.problem = null
+    this.saved = server
+  }
+
   get unsettled() {
     return this.latest !== this.saved.doc || this.problem !== null
   }

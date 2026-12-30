@@ -1,0 +1,4 @@
+<div id="<%= dom_id(folder, :rename) %>" class="folder__inline-form" data-inline-edit-target="form" hidden>
+  <%= render 'folders/inline_form', url: folder_path(folder), method: :patch, value: folder.name,
+        placeholder: 'Nueva carpeta', field_name: 'folder[name]' %>
+</div>

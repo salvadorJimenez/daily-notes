@@ -39,31 +39,29 @@ class ColumnsController < ApplicationController
   # read `undefined` off its missing `data-id` and break `currentIds()`'s
   # membership guard for the WHOLE row on every drag — the same failure
   # class `BlocksController#create` hit and fixed in WU2). The affordance
-  # itself is then replaced with a fresh, closed copy, ready for the next use
-  # (mirrors FoldersController#create's `new-folder-form` replace); it still
-  # renders visually last because it's the next flex sibling after the list
+  # itself is left alone, so that a name typed while this request was under way
+  # stays (odd/tasks/data-loss-audit.md E2): composer_controller.js closes it.
+  # It renders visually last because it's the next flex sibling after the list
   # target (`.board-view__columns-list`
   # is `display: contents`, see board_view.css).
   def create
     @column = @board.columns.build(name: column_params[:name].to_s.gsub(/\s*[\r\n]+\s*/, ' ').strip)
     save_with_position_retry!(@column)
 
-    render turbo_stream: [
-      turbo_stream.append("board-#{@board.id}-columns-list", partial: 'columns/column', locals: { column: @column }),
-      turbo_stream.replace('add-column-affordance', partial: 'boards/add_column',
-                                                    locals: { board: @board, focus_trigger: true })
-    ]
+    list = "board-#{@board.id}-columns-list"
+    render turbo_stream: turbo_stream.append(list, partial: 'columns/column', locals: { column: @column })
   end
 
   # spec: boards-crud "Renaming a column via context menu" — same
-  # inline-input pattern as Folder/Note/Board rename, not frame-scoped.
+  # inline-input pattern as Folder/Note/Board rename, not frame-scoped. Only the
+  # header is rendered again: the cards, and what is half-typed in them or in the
+  # composer, stay (E3).
   def update
     @column.update!(column_params)
-    # The column is rendered again with its cards, their labels and checklists.
-    cards = { tasks: [{ task_labels: :label }, :checklist_items] }
-    ActiveRecord::Associations::Preloader.new(records: [@column], associations: cards).call
 
-    render turbo_stream: turbo_stream.replace(@column, partial: 'columns/column', locals: { column: @column })
+    render turbo_stream: %i[header rename].map { |part|
+      turbo_stream.replace(helpers.dom_id(@column, part), partial: "columns/#{part}", locals: { column: @column })
+    }
   end
 
   # spec: boards-crud "Contents-aware delete confirmation copy" — an empty

@@ -31,6 +31,15 @@ export default class extends Controller {
     this.element.removeEventListener("sidebar-state:collapse", this.onStateApply)
   }
 
+  // A folder rename renders the row's chevrons again (FoldersController#update).
+  chevronDownTargetConnected() {
+    this.syncChevron()
+  }
+
+  chevronRightTargetConnected() {
+    this.syncChevron()
+  }
+
   toggle() {
     this.element.classList.toggle("collapsed")
     this.syncChevron()

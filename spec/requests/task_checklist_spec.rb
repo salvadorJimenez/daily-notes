@@ -221,14 +221,10 @@ RSpec.describe 'Task checklist', type: :request do
       expect(card(plain).at_css('.task-card__checklist, .task-card__progress')).to be_nil
     end
 
-    it 'renders a renamed column and a recolored label with the progress of every card' do
+    it 'renders a recolored label with the progress of every card' do
       label = create(:label, board: board)
       task.update!(chosen_labels: [label])
       plain.update!(chosen_labels: [label])
-
-      patch column_path(column), params: { column: { name: 'Otra' } }, headers: turbo
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include('1/2')
 
       patch board_label_path(board, label), params: { label: { name: 'Ya', color: 'red' } }, headers: turbo
       expect(response).to have_http_status(:ok)

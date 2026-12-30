@@ -1,0 +1,15 @@
+<% open = sidebar_folder_open?(folder) %>
+<div id="<%= dom_id(folder, :row) %>" class="folder__row" data-inline-edit-target="display">
+  <button type="button" class="folder__header" data-action="collapse#toggle">
+    <span data-collapse-target="chevronRight" class="<%= 'hidden' if open %>"><%= icon('chevron-right', class: 'folder__chevron') %></span>
+    <span data-collapse-target="chevronDown" class="<%= 'hidden' unless open %>"><%= icon('chevron-down', class: 'folder__chevron') %></span>
+    <%= icon('folder', class: 'folder__icon') %>
+    <span class="folder__name"><%= folder.name %></span>
+  </button>
+  <div class="folder__actions">
+    <%= button_to folder_notes_path(folder), method: :post, class: 'folder__add-note', form: { title: 'Nueva nota' } do %>
+      <%= icon('plus', class: 'folder__add-note-icon') %>
+    <% end %>
+    <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_folder_path(folder) %>
+  </div>
+</div>

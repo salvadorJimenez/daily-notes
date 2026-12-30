@@ -16,7 +16,8 @@
       the <h1>, showing the title text twice. `html: { hidden: true }`
       genuinely emits the `hidden` attribute the CSS rule below expects. %>
   <%= form_with url: note_path(note), method: :patch, class: 'note-editor__title-form',
-        data: { controller: 'autosave', "inline-edit-target": 'form', action: 'submit->autosave#submit',
+        data: { controller: 'autosave', "inline-edit-target": 'form',
+                action: 'submit->autosave#submit kept-edits:held->autosave#held',
                 autosave_title_value: note.title, autosave_version_value: note.updated_at.strftime('%s%6N'),
                 autosave_user_id_value: current_user.id, autosave_sign_in_url_value: new_user_session_path },
         html: { hidden: true } do %>

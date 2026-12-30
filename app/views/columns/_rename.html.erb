@@ -1,0 +1,4 @@
+<div id="<%= dom_id(column, :rename) %>" class="column__inline-form" data-inline-edit-target="form" hidden>
+  <%= render 'folders/inline_form', url: column_path(column), method: :patch, value: column.name,
+        placeholder: 'Sin título', field_name: 'column[name]' %>
+</div>

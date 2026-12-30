@@ -35,26 +35,10 @@
   the inline form gets a fresh render of this partial
   (ColumnsController#update), so its rule follows the new name. %>
 <div id="<%= dom_id(column) %>" class="column" data-id="<%= column.id %>" data-controller="inline-edit"
-     data-column-rule="<%= column.name == 'In Progress' ? 'accent' : column.name == 'Done' ? 'success' : 'muted' %>">
-  <div class="column__header" data-inline-edit-target="display">
-    <span class="block-row__handle" aria-hidden="true">
-      <%= icon('grip-vertical', class: 'block-row__handle-icon') %>
-    </span>
-    <span class="column__name"><%= column.name %></span>
-    <%# The count badge's DOM id is read back by `sortable_controller.js`
-        (`data-count-badge` on the task list below) to keep the badge right
-        after a cross-column move without a reload (boards-redesign B2) —
-        the id MUST come before the class: a request spec matches
-        /column__count"><count></ in the rendered body. %>
-    <span id="column-<%= column.id %>-count" class="column__count"><%= column.tasks.size %></span>
-    <div class="column__actions">
-      <%= render 'shared/context_menu', confirm_delete_path: confirm_delete_column_path(column) %>
-    </div>
-  </div>
-  <div class="column__inline-form" data-inline-edit-target="form" hidden>
-    <%= render 'folders/inline_form', url: column_path(column), method: :patch, value: column.name,
-          placeholder: 'Sin título', field_name: 'column[name]' %>
-  </div>
+     data-column-rule="<%= column_rule(column) %>">
+  <%# Two parts with their own ids: a rename replaces only them (ColumnsController#update). %>
+  <%= render 'columns/header', column: column %>
+  <%= render 'columns/rename', column: column %>
   <%#
     Task drag-reorder/move (WU4 task-reorder-ui, spec: task-reorder,
     reorder-persistence). Mounted PER COLUMN (not once per board, unlike

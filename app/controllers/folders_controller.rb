@@ -27,10 +27,14 @@ class FoldersController < ApplicationController
     ]
   end
 
+  # Only the row is rendered again: the notes, what is half-typed in one of them
+  # and whether the folder is open stay (odd/tasks/data-loss-audit.md E3).
   def update
     @folder.update!(folder_params)
 
-    render turbo_stream: turbo_stream.replace(@folder, partial: 'folders/folder', locals: { folder: @folder })
+    render turbo_stream: %i[row rename].map { |part|
+      turbo_stream.replace(helpers.dom_id(@folder, part), partial: "folders/#{part}", locals: { folder: @folder })
+    }
   end
 
   # spec: notes-crud "Contents-aware delete confirmation copy" — an empty

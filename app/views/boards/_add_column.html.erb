@@ -6,13 +6,14 @@
   a sibling of the sortable list target, never a child of it (see
   boards/show.html.erb). The stable id is unchanged:
   `columns_controller#create` appends the new column into
-  `board-<id>-columns-list` and replaces THIS element with a fresh copy
-  (`turbo_stream.replace`), passing `focus_trigger` so the new slot is
-  brought back into view and focused.
+  `board-<id>-columns-list` and leaves THIS element alone: composer_controller.js
+  closes it and focuses the trigger, unless the next name is already typed.
 %>
 <div id="add-column-affordance" class="board-view__add-column" data-controller="composer"
-     data-composer-focus-trigger-value="<%= local_assigns.fetch(:focus_trigger, false) %>"
-     data-action="composer:opened@window->composer#closeOther">
+     data-composer-closes-on-success-value="true"
+     data-composer-list-value="board-<%= board.id %>-columns-list"
+     data-action="composer:opened@window->composer#closeOther
+                  turbo:before-stream-render@document->composer#appending">
   <button type="button" class="column__add-trigger" data-composer-target="trigger" data-action="composer#open">
     <%= icon('plus', class: 'column__add-icon') %>
     Agregar columna

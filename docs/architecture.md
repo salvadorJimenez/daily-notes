@@ -24,7 +24,7 @@ frontend and no JS build step.
 flowchart TB
   subgraph Browser
     TD[Turbo Drive / Frames / Streams]
-    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog · settings · settings_modal<br/>inline_edit · popover · sortable · task_draft · date_field · labels · checklist · theme · password_visibility]
+    ST[Stimulus controllers<br/>editor · autosave · collapse · composer · dialog · settings · settings_modal<br/>inline_edit · popover · sortable · task_draft · date_field · labels · checklist · column_header · theme · password_visibility]
   end
 
   subgraph Rails["Rails application"]
@@ -174,11 +174,31 @@ continuous document and content is moved by cut and paste.
 "+ Agregar columna" (slot at the end of the columns row) into an in-place
 composer; only one is open at a time and a request in flight blocks a second
 submit. `POST /columns/:id/tasks` answers with the appended card and the new
-column count, leaving the composer open; `POST /boards/:id/columns` appends
-the column and replaces the slot. "Más opciones" loads
-`GET /columns/:id/tasks/new` into the `task-detail-dialog` frame; its Save
-posts to the same create action with `column_id`, limited to that board. A
-failed create answers 422 (never a redirect), so the typed text stays.
+column count, leaving the composer open; `POST /boards/:id/columns` only
+appends the column, and the composer closes itself unless the next name is
+already typed. "Más opciones" loads `GET /columns/:id/tasks/new` into the
+`task-detail-dialog` frame; its Save posts to the same create action with
+`column_id`, limited to that board. The composer keeps the name until that
+dialog is here, and says why when it cannot be loaded. A failed create answers
+422 (never a redirect), so the typed text stays.
+
+### Late responses
+
+Nothing that is being typed is replaced or closed by an answer that arrives
+late:
+
+- A column rename renders only the header and its rename field, a folder rename
+  only its row and rename field, so what is half-typed in their cards, composer
+  or notes stays (`column_header_controller.js` applies what follows the
+  column's name).
+- `kept_edits.js` holds a Turbo Stream that would replace a rename field being
+  typed in: it is rendered when the field is closed without saving and dropped
+  when the field's own save is answered. An open title field is told the new
+  title instead, so its next save is not refused as a conflict.
+- Each rendering of a task dialog has a `dialog_token`: a save closes only the
+  dialog that sent it, a delete only that task's dialog, and a late failed
+  answer is not rendered over another open dialog.
+- A dialog's fields are disabled while its save is under way.
 
 ### Failed and redirected saves
 
@@ -201,9 +221,12 @@ task, board or user is still a 404 with nothing written.
 A composer closes when focus leaves it, keeping the typed text as a draft
 (Esc and the close button discard it); a request in flight or a shown error
 keeps it open. `task_draft_controller.js` does the same for the two task
-dialogs on a backdrop click: unsaved edits stay in memory (never saved on
-their own) until that dialog is reopened, saved or cancelled. The delete
-confirmation does not use it.
+dialogs on a backdrop click and on leaving the page (Turbo would otherwise
+cache an open dialog): unsaved edits stay in memory (never saved on their own)
+until that dialog is reopened, saved or cancelled, and a reload asks first. A
+restored field that was written since the draft was made keeps the newer value.
+The dialog also sends the column it was opened with (`column_was`), so saving
+never undoes a move made since. The delete confirmation does not use it.
 
 ### Settings dialog
 
@@ -257,7 +280,8 @@ The detail dialog also edits the labels (`/boards/:board_id/labels`) without
 leaving it: `labels_controller.js` fetches create and update, so the unsaved
 task edits around them stay, and applies the turbo streams (options, editor
 rows, the cards that show the label); a rejection is a 422 with the message as
-plain text. Deleting uses the delete confirmation, which says how many cards
+plain text. Those requests go one at a time, and "Guardar" first applies the
+rows still unapplied, sending the task only once they are saved. Deleting uses the delete confirmation, which says how many cards
 carry the label, and never deletes a card. Deleting a task or column removes
 its assignments; deleting a board removes its labels too.
 
