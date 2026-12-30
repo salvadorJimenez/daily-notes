@@ -9,6 +9,7 @@
     which sits between the breadcrumb and the title (V5/S5) — is inside it.
 %>
 <article id="<%= dom_id(note, :editor) %>" class="note-editor note-editor--<%= note.font_family %>"
+         data-folder-id="<%= note.folder_id %>"
          data-controller="editor"
          data-editor-url-value="<%= note_path(note) %>"
          data-editor-body-value="<%= note.body.to_json %>"
@@ -18,7 +19,7 @@
   <%# S13: which folder this note lives in, for context only (not a link). %>
   <nav class="note-editor__breadcrumb" aria-label="Carpeta de la nota">
     <%= icon('folder', class: 'note-editor__breadcrumb-icon') %>
-    <span class="note-editor__breadcrumb-name"><%= note.folder.name %></span>
+    <span class="note-editor__breadcrumb-name" data-folder-id="<%= note.folder_id %>"><%= note.folder.name %></span>
   </nav>
   <%# visual-improvements V5 (S5): the FIXED formatting toolbar, right below
       the folder name and above the title (owner request). Always visible

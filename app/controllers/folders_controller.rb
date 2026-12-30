@@ -28,13 +28,17 @@ class FoldersController < ApplicationController
   end
 
   # Only the row is rendered again: the notes, what is half-typed in one of them
-  # and whether the folder is open stay (odd/tasks/data-loss-audit.md E3).
+  # and whether the folder is open stay (odd/tasks/data-loss-audit.md E3). The
+  # breadcrumb of an open note of the folder follows the name (H2).
   def update
     @folder.update!(folder_params)
 
-    render turbo_stream: %i[row rename].map { |part|
+    parts = %i[row rename].map do |part|
       turbo_stream.replace(helpers.dom_id(@folder, part), partial: "folders/#{part}", locals: { folder: @folder })
-    }
+    end
+    breadcrumb = ".note-editor__breadcrumb-name[data-folder-id='#{@folder.id}']"
+
+    render turbo_stream: [*parts, turbo_stream.action_all(:update, breadcrumb, ERB::Util.html_escape(@folder.name))]
   end
 
   # spec: notes-crud "Contents-aware delete confirmation copy" — an empty
@@ -51,14 +55,16 @@ class FoldersController < ApplicationController
   # spec: notes-crud "Confirming folder deletion removes its notes and
   # blocks" — cascade itself is enforced at the model layer
   # (`Folder has_many :notes, dependent: :destroy`, `Note has_many :blocks,
-  # dependent: :destroy`, PR1); this action only removes the sidebar row
-  # and closes the dialog frame.
+  # dependent: :destroy`, PR1); this action removes the sidebar row and closes
+  # the dialog frame. An open note of the folder gives way to the empty state,
+  # as a deleted note does (odd/tasks/data-loss-audit.md G1).
   def destroy
     @folder.destroy!
 
     render turbo_stream: [
       turbo_stream.remove(@folder),
-      turbo_stream.update('delete-dialog', '')
+      turbo_stream.update('delete-dialog', ''),
+      turbo_stream.replace_all(".note-editor[data-folder-id='#{@folder.id}']", partial: 'notes/empty_state')
     ]
   end
 

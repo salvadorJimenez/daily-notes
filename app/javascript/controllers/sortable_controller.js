@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
+import { reloadBoard } from "board_reload"
 
 // Wraps SortableJS to persist a drag-and-drop reorder against a `#reorder`
 // endpoint (design.md "sortable_controller.js wraps SortableJS: optimistic
@@ -57,6 +58,11 @@ import Sortable from "sortablejs"
 //   already accepts drops into an empty list, and board_view.css gives the
 //   empty task list the mockup's visible drop area.
 //
+// A 404 means the board changed elsewhere (a card or column added, moved or
+// deleted): the move is reverted and the board is brought up to date
+// (board_reload.js, odd/tasks/data-loss-audit.md H5). Only items with a
+// `data-id` take part: one deleted elsewhere and kept for its typed text has none.
+//
 // `forceFallback: false` (native HTML5 Drag-and-Drop, the SortableJS
 // default) — NOT `true`. WU2/WU3 originally chose `forceFallback: true`
 // deliberately for headless-Selenium testability, on the assumption that
@@ -92,6 +98,7 @@ export default class extends Controller {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
     const options = {
+      draggable: ">[data-id]",
       forceFallback: false,
       group: this.hasGroupValue ? this.groupValue : undefined,
       delay: 150,
@@ -172,6 +179,9 @@ export default class extends Controller {
 
   capturePreDragOrder() {
     this.preDragOrder = this.currentIds()
+    this.element.closest(".board-view")?.querySelectorAll(".sortable-error").forEach((banner) => {
+      banner.hidden = true
+    })
   }
 
   // Disabled for the duration of the request (re-enabled in `finally`,
@@ -196,8 +206,12 @@ export default class extends Controller {
       // (reorder-persistence spec "The UI reflects confirmed order or
       // reverts on failure") — revert the optimistic DOM move and surface
       // visible feedback instead of leaving a silently-rejected order shown.
-      if (response.ok) this.syncAfterMove(event)
-      else this.revert(event)
+      if (response.ok) {
+        this.syncAfterMove(event)
+      } else {
+        this.revert(event)
+        if (response.status === 404 && !response.redirected) await this.reload()
+      }
     } catch {
       // `fetch()` itself REJECTS on a network-level failure (connection
       // drop, tab losing connectivity mid-drag) — distinct from a resolved
@@ -208,8 +222,20 @@ export default class extends Controller {
       // future reload silently discards it.
       this.revert(event)
     } finally {
-      this.sortable.option("disabled", false)
+      // Gone if the reload moved or removed this mount.
+      this.sortable?.option("disabled", false)
     }
+  }
+
+  async reload() {
+    const board = this.element.closest(".board-view")
+    const own = this.element.querySelector(":scope > .sortable-error")
+    if (!board || !(await reloadBoard(board))) return
+
+    // The mount's column may be gone: the board's own banner says it then.
+    const banner = own.isConnected ? own : [...board.querySelectorAll(".sortable-error")].at(-1)
+    banner.textContent = banner.dataset.boardChangedMessage
+    banner.hidden = false
   }
 
   // SortableJS only fires `onEnd` on the SOURCE list's Sortable instance —
@@ -239,7 +265,7 @@ export default class extends Controller {
 
   buildBody(event) {
     const ids = this.crossList(event)
-      ? Array.from(event.to.children).map((row) => row.dataset.id)
+      ? Array.from(event.to.children).map((row) => row.dataset.id).filter(Boolean)
       : this.currentIds()
 
     const body = new FormData()
@@ -357,6 +383,7 @@ export default class extends Controller {
     return Array.from(this.listTarget.children)
       .filter((row) => !row.classList.contains("sortable-fallback"))
       .map((row) => row.dataset.id)
+      .filter(Boolean)
   }
 
   applyOrder(ids, movedItem = null) {
@@ -386,6 +413,10 @@ export default class extends Controller {
   // banner was already a direct child, so this was already a no-op there).
   showError() {
     const banner = this.element.querySelector(":scope > .sortable-error")
-    if (banner) banner.hidden = false
+    if (!banner) return
+
+    // A reload may have changed the text of an earlier refusal.
+    banner.textContent = banner.dataset.failedMessage ||= banner.textContent.trim()
+    banner.hidden = false
   }
 }

@@ -30,14 +30,14 @@ let staleToken = false
 
 const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content
 
-function write(message, base, cause) {
+function write(message, base, cause, signedOut = SIGNED_OUT) {
   if (cause === "signed-out") {
     const link = document.createElement("a")
     link.href = meta("sign-in-path")
     link.target = "_blank"
     link.rel = "noopener"
     link.textContent = SIGN_IN_LINK
-    message.replaceChildren(`${base} ${SIGNED_OUT}`, link, SIGNED_OUT_END)
+    message.replaceChildren(`${base} ${signedOut}`, link, SIGNED_OUT_END)
   } else {
     message.textContent = `${base} ${CAUSES[cause]}`
   }
@@ -71,14 +71,15 @@ export async function renewStaleSession() {
 }
 
 // Says in `message` why a save did not happen, after `base` ("No se pudo …").
-// `response` is null when the request never got one.
-export function explainFailure(message, response, base = message.dataset.failureMessage) {
+// `response` is null when the request never got one. `signedOut` replaces the
+// words before the sign-in link, where no typed text is waiting.
+export function explainFailure(message, response, base = message.dataset.failureMessage, signedOut = SIGNED_OUT) {
   if (!response) return write(message, base, "offline")
 
   const toSignIn = response.redirected && new URL(response.url).pathname === meta("sign-in-path")
   if (response.status === 401 || toSignIn) {
     staleToken = true
-    return write(message, base, "signed-out")
+    return write(message, base, "signed-out", signedOut)
   }
   if (response.status === 404 && !response.redirected) return write(message, base, "gone")
 
@@ -89,7 +90,7 @@ export function explainFailure(message, response, base = message.dataset.failure
   staleToken = true
   renewSession().then((state) => {
     // Unless the form was discarded in the meantime.
-    if (state === "signed-out" && !message.hidden) write(message, base, "signed-out")
+    if (state === "signed-out" && !message.hidden) write(message, base, "signed-out", signedOut)
   })
 }
 
@@ -138,8 +139,8 @@ onForm("turbo:submit-end", (event, form) => {
 // Discarding the typed text discards its message.
 onForm("reset", (_event, form) => hide(form))
 
-// Task saves that failed with no dialog on screen to say so. The notice takes no
-// focus, and sits in the open dialog if any: everything outside it is inert.
+// Saves that failed with nothing on screen to say so in place. The notice takes
+// no focus, and sits in the open dialog if any: everything outside it is inert.
 // Outside <body> otherwise, so that it outlives a visit and is never cached.
 const notices = document.createElement("div")
 notices.className = "unsaved-notices"
@@ -159,6 +160,29 @@ export function forgetUnsaved(key) {
   place()
 }
 
+// Shows `content` as a notice, in place of the one under the same `key`.
+function notify(key, ...content) {
+  const notice = document.createElement("p")
+  notice.dataset.key = key
+  notice.style.cssText = "margin:.5rem 0 0;padding:.75rem 1rem;border:1px solid var(--color-error-strong);" +
+    "border-radius:.5rem;background:var(--color-surface);color:var(--color-text)"
+  const dismiss = document.createElement("button")
+  dismiss.type = "button"
+  dismiss.textContent = "Entendido"
+  dismiss.addEventListener("click", () => forgetUnsaved(key))
+  notice.append(...content, " ", dismiss)
+  forgetUnsaved(key)
+  notices.append(notice)
+  place()
+}
+
+// A notice that says why a save did not happen, as `explainFailure` does.
+export function notifyFailure(key, response, base, signedOut) {
+  const message = document.createElement("span")
+  notify(key, message)
+  explainFailure(message, response, base, signedOut)
+}
+
 // `form` is a task dialog's; `gone` when its task no longer exists.
 export function notifyUnsaved(form, gone = false) {
   const dialog = form.closest("dialog")
@@ -170,16 +194,5 @@ export function notifyUnsaved(form, gone = false) {
   const name = (creation ? field.value : field.defaultValue) || "Sin título"
   const rest = gone ? ": ya no existe, se borró en otro lugar."
     : ". Los cambios que escribiste se conservan al volver a abrirla."
-  const notice = document.createElement("p")
-  notice.dataset.key = key
-  notice.style.cssText = "margin:.5rem 0 0;padding:.75rem 1rem;border:1px solid var(--color-error-strong);" +
-    "border-radius:.5rem;background:var(--color-surface);color:var(--color-text)"
-  const dismiss = document.createElement("button")
-  dismiss.type = "button"
-  dismiss.textContent = "Entendido"
-  dismiss.addEventListener("click", () => forgetUnsaved(key))
-  notice.append(`No se guardó la tarea «${name}»${rest} `, dismiss)
-  forgetUnsaved(key)
-  notices.append(notice)
-  place()
+  notify(key, `No se guardó la tarea «${name}»${rest}`)
 }

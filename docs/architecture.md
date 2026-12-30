@@ -164,7 +164,12 @@ status and the next edit retries.
 `PATCH .../reorder` (or `PATCH /tasks/:id/move` across columns). The server
 renumbers the whole sibling scope with `Positionable#reposition_scope!`
 (two-phase renumber under a row lock). `PositionRetryable` retries a create
-once when two concurrent inserts compute the same next position. Note blocks
+once when two concurrent inserts compute the same next position. A move the
+server refuses is reverted; on a 404 (the board changed elsewhere)
+`board_reload.js` then fetches the board and adds, moves, renders again or
+removes columns and cards on screen. Composers are never rendered again, a
+rename being typed is held by `kept_edits.js`, and what holds typed text and
+was deleted elsewhere stays, out of the drag and drop, saying so. Note blocks
 are no longer reorderable (continuous-editor T7b/S5): the note is one
 continuous document and content is moved by cut and paste.
 
@@ -199,6 +204,8 @@ late:
   dialog that sent it, a delete only that task's dialog, and a late failed
   answer is not rendered over another open dialog.
 - A dialog's fields are disabled while its save is under way.
+
+A deletion is the exception: the empty state goes through.
 
 ### Failed and redirected saves
 
@@ -238,6 +245,11 @@ drives the tabs and closes it before Turbo caches the page. There is no save
 button: `settings_controller.js` sets `data-note-*` on `<html>` and saves each
 note choice in the user's account with `PATCH /preference`, and
 `theme_controller.js` keeps the theme in this browser's cookies.
+
+Each preference is saved one request at a time, with only the latest choice
+waiting, so the server gets them in order. When that cannot be saved, the
+screen goes back to the stored value and a notice says why
+(`notifyFailure` in `failed_responses.js`).
 
 ### Board views
 
@@ -316,6 +328,17 @@ of the note's document — and, until the legacy block discard step runs, the
 old block contents too — scoped to the current user) and the `search`
 Stimulus controller hides every note/folder row not in the id set, restoring
 the full tree when the query is cleared.
+
+### Screens after a delete or a rename
+
+Deleting what is open (a note, the folder of the open note, the open board)
+streams the empty state into the main panel, and `reset_url_controller.js` takes
+the address and tab title back to the root's. A rename of the open folder or
+board also renames the breadcrumb, or the heading and tab title. A Turbo Stream
+that changes the sidebar clears Turbo's snapshot cache
+(`sidebar_state_controller.js`), so Back and Forward show current names;
+`composer_controller.js` puts typed card and column names back into the page
+fetched again.
 
 ### Delete confirmation
 

@@ -83,7 +83,8 @@
         data-muted-column="<%= column.name == 'Done' %>">
       <%= render partial: 'tasks/task', collection: column.tasks, as: :task %>
     </ul>
-    <p class="sortable-error" hidden aria-live="polite">No se pudo mover la tarea. Inténtalo de nuevo.</p>
+    <p class="sortable-error" hidden aria-live="polite"
+       data-board-changed-message="No se pudo mover la tarea. El tablero cambió en otro lugar y se volvió a cargar. Inténtalo de nuevo.">No se pudo mover la tarea. Inténtalo de nuevo.</p>
   </div>
   <%= render 'columns/add_task', column: column %>
 </div>

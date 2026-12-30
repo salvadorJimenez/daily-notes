@@ -3,6 +3,7 @@
 # Pin npm packages by running ./bin/importmap
 
 pin 'application'
+pin 'board_reload'
 pin 'failed_responses'
 pin 'kept_edits'
 pin '@hotwired/stimulus', to: 'stimulus.min.js'

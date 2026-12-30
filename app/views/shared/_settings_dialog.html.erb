@@ -123,7 +123,8 @@
             </div>
             <fieldset class="settings-segments" role="radiogroup" aria-labelledby="settings-<%= key %>-title"
                       aria-describedby="settings-<%= key %>-description"
-                      data-settings-attribute="<%= attribute %>" data-settings-preference="<%= preference %>">
+                      data-settings-attribute="<%= attribute %>" data-settings-preference="<%= preference %>"
+                      data-settings-failure="No se pudo guardar el ajuste «<%= title %>».">
               <% values.each do |value| %>
                 <label class="settings-segments__option">
                   <%= radio_button_tag preference, value, current_user.public_send(preference) == value,

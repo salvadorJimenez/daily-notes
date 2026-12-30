@@ -3,6 +3,13 @@ import { explainFailure } from "failed_responses"
 
 const OPEN_FAILED = "No se pudo abrir."
 
+// What each composer of a page Turbo may cache holds, by the address it sends
+// to. A rename drops those pages (sidebar_state_controller.js), so Back gets
+// them from the server, without the typed text. Memory only, like the pages.
+const cached = new Map()
+let restoring = false
+document.addEventListener("turbo:visit", ({ detail }) => { restoring = detail.action === "restore" })
+
 // In-place composer for adding a card or a column (boards-redesign B10, spec
 // S10, mockup design/boards-redesign/04-agregar-en-el-lugar.html): the
 // trigger turns into a card-like form (boards/_composer.html.erb).
@@ -21,6 +28,7 @@ const OPEN_FAILED = "No se pudo abrir."
 // - `closesOnSuccess` (the column composer): it closes once the column is
 //   created and focuses its trigger, unless the next name is already typed
 //   (odd/tasks/data-loss-audit.md E2). `list` is where the server appends.
+// - Browser Back and Forward give the typed text back, also after a rename (H1).
 export default class extends Controller {
   static targets = ["trigger", "panel", "form", "field", "error"]
   static values = { optionsUrl: String, closesOnSuccess: Boolean, list: String }
@@ -28,9 +36,17 @@ export default class extends Controller {
   connect() {
     this.submitting = false
     this.watchPointer()
+    const key = this.formTarget.action
+    this.remember = () => cached.set(key, this.fieldTarget.value)
+    document.addEventListener("turbo:before-cache", this.remember)
+    // Given back once: a later reconnect (the column is moved) must not bring
+    // back a text sent or discarded since.
+    if (restoring) this.fieldTarget.value ||= cached.get(key) || ""
+    cached.delete(key)
   }
 
   disconnect() {
+    document.removeEventListener("turbo:before-cache", this.remember)
     this.stopWaiting?.()
     clearTimeout(this.dismissTimer)
     for (const [type, listener] of this.pointerListeners) window.removeEventListener(type, listener, true)

@@ -4,7 +4,7 @@
 // - A Turbo Stream that would replace a rename or title field being typed in is
 //   held. It is rendered when the field is closed without saving, and dropped
 //   when the field's own save is answered. The title field is told of it
-//   instead (autosave_controller.js).
+//   instead (autosave_controller.js). A deletion of what is open goes through.
 // - An answer for a task dialog that is no longer the one on screen is not
 //   rendered over the one that is.
 const DIALOG_FRAME = "task-detail-dialog"
@@ -55,6 +55,9 @@ document.addEventListener("turbo:before-stream-render", (event) => {
   const stream = event.detail.newStream
   // The title is only kept from a rename: the empty state of a deleted note has
   // no title to give it.
+  // The empty state stands for a deletion: nothing under it can be saved.
+  if (stream.templateContent.querySelector(".main-panel__empty")) return
+
   const fields = fieldsUnder(stream).filter((input) =>
     !input.classList.contains(TITLE) || stream.templateContent.querySelector("[data-autosave-title-value]"))
   if (!fields.length) return

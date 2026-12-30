@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { forgetUnsaved, notifyFailure, renewStaleSession } from "failed_responses"
 
 // visual-improvements V3 (S3, decision L8): the live-apply half of the note
 // settings. Each radio group in shared/_settings_dialog carries
@@ -22,14 +23,94 @@ import { Controller } from "@hotwired/stimulus"
 // (boards/_view_switcher.html.erb) reuses this with
 // `data-settings-scope`, a selector for the ancestor that takes the attribute
 // instead of <html>.
+//
+// odd/tasks/data-loss-audit.md G2: one save per preference at a time and only
+// the latest choice waits behind it, so the server gets them in order. When
+// the latest cannot be saved, the screen goes back to the stored value and a
+// notice (failed_responses.js, `data-settings-failure`) says so.
+
+// Preference → { stored, latest } while it is being saved. It outlives the
+// control that started the save.
+const saving = new Map()
+
+const SIGNED_OUT = "Tu sesión terminó: "
+
+const groupsOf = (preference) => document.querySelectorAll(`[data-settings-preference="${preference}"]`)
+
+// The element that takes the group's attribute.
+function targetOf(group) {
+  const scope = group.getAttribute("data-settings-scope")
+  return scope ? group.closest(scope) : document.documentElement
+}
+
+const valueOf = (group) => targetOf(group).getAttribute(group.getAttribute("data-settings-attribute"))
+
+function check(group, value) {
+  group.querySelectorAll("input[type=radio]").forEach((radio) => { radio.checked = radio.value === value })
+}
+
+// Puts `value` on screen wherever the preference shows.
+function show(preference, value) {
+  for (const group of groupsOf(preference)) {
+    // An attribute inside <body> is part of Turbo's page snapshots: older ones
+    // would bring another choice back on browser Back.
+    if (group.hasAttribute("data-settings-scope") && valueOf(group) !== value) window.Turbo?.cache.clear()
+    targetOf(group).setAttribute(group.getAttribute("data-settings-attribute"), value)
+    check(group, value)
+  }
+}
+
+async function send(url, preference, value) {
+  try {
+    await renewStaleSession()
+    // The csrf-token meta tag only exists when forgery protection is on
+    // (production/development); test renders pages without it, and a missing
+    // token must never stop the request.
+    const token = document.querySelector('meta[name="csrf-token"]')
+
+    return await fetch(url, {
+      method: "PATCH",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        ...(token ? { "X-CSRF-Token": token.content } : {})
+      },
+      body: JSON.stringify({ preference: { [preference]: value } }),
+      keepalive: true
+    })
+  } catch {
+    return null
+  }
+}
+
+async function save(url, preference, state, failure) {
+  saving.set(preference, state)
+  let value, response, saved
+  do {
+    value = state.latest
+    response = await send(url, preference, value)
+    saved = Boolean(response?.ok && !response.redirected)
+    if (saved) state.stored = value
+  } while (state.latest !== value)
+  saving.delete(preference)
+
+  // A page rendered while the save was under way can show an older choice.
+  show(preference, state.stored)
+  if (!saved) notifyFailure(`preference-${preference}`, response, failure, SIGNED_OUT)
+}
+
 export default class extends Controller {
   static values = { url: String }
 
   connect() {
-    this.element.querySelectorAll("[data-settings-preference]").forEach((group) => {
-      const value = document.documentElement.getAttribute(group.getAttribute("data-settings-attribute"))
-      group.querySelectorAll("input[type=radio]").forEach((radio) => { radio.checked = radio.value === value })
-    })
+    const selector = "[data-settings-preference]"
+    const groups = this.element.matches(selector) ? [this.element] : this.element.querySelectorAll(selector)
+    for (const group of groups) {
+      const preference = group.getAttribute("data-settings-preference")
+      const pending = saving.get(preference)
+      if (pending) show(preference, pending.latest)
+      else check(group, valueOf(group))
+    }
   }
 
   changePreference(event) {
@@ -39,32 +120,14 @@ export default class extends Controller {
     const group = input.closest("[data-settings-preference]")
     if (!group) return
 
-    const attribute = group.getAttribute("data-settings-attribute")
     const preference = group.getAttribute("data-settings-preference")
-    const scope = group.getAttribute("data-settings-scope")
-    const target = scope ? this.element.closest(scope) : document.documentElement
+    const pending = saving.get(preference)
+    // With nothing under way, what is on screen is what is stored.
+    const stored = valueOf(group)
 
-    target.setAttribute(attribute, input.value)
-    // An attribute inside <body> is part of Turbo's page snapshots: older ones
-    // would bring the previous choice back on browser Back.
-    if (scope) window.Turbo?.cache.clear()
-    this.save(preference, input.value)
-  }
-
-  save(preference, value) {
-    // The csrf-token meta tag only exists when forgery protection is on
-    // (production/development); test renders pages without it, and a missing
-    // token must never stop the request.
-    const token = document.querySelector('meta[name="csrf-token"]')
-
-    fetch(this.urlValue, {
-      method: "PATCH",
-      headers: {
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-        ...(token ? { "X-CSRF-Token": token.content } : {})
-      },
-      body: JSON.stringify({ preference: { [preference]: value } })
-    })
+    show(preference, input.value)
+    forgetUnsaved(`preference-${preference}`)
+    if (pending) pending.latest = input.value
+    else save(this.urlValue, preference, { stored, latest: input.value }, group.getAttribute("data-settings-failure"))
   }
 }

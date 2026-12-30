@@ -13,6 +13,9 @@
       data-note-width="<%= user_signed_in? ? current_user.note_width : 'normal' %>">
   <head>
     <title><%= content_for(:title) || "Daily Todo List" %></title>
+    <%# A rename of that record renames the tab too (BoardsController#update).
+        Not on <title>: Turbo keeps that element between equal titles. %>
+    <meta name="title-of" content="<%= content_for(:title_of) %>">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <%# Static light-mode --color-background (theme.css) — this tag doesn't
         dynamically follow the in-app theme toggle (would need JS, out of

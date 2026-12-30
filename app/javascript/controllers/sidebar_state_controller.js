@@ -21,14 +21,27 @@ export default class extends Controller {
 
   connect() {
     this.save = this.save.bind(this)
+    this.forgetSnapshots = this.forgetSnapshots.bind(this)
     document.addEventListener("turbo:before-visit", this.save)
+    document.addEventListener("turbo:before-stream-render", this.forgetSnapshots)
     window.addEventListener("pagehide", this.save)
     this.restore()
   }
 
   disconnect() {
     document.removeEventListener("turbo:before-visit", this.save)
+    document.removeEventListener("turbo:before-stream-render", this.forgetSnapshots)
     window.removeEventListener("pagehide", this.save)
+  }
+
+  // A stream that changes the sidebar (a rename, a new or deleted row) leaves
+  // Turbo's cached pages behind: browser Back and Forward must ask the server
+  // again (odd/tasks/data-loss-audit.md H1). What was typed in a composer of a
+  // dropped page is put back by composer_controller.js.
+  forgetSnapshots(event) {
+    if (event.detail.newStream.targetElements.some((target) => this.element.contains(target))) {
+      window.Turbo.cache.clear()
+    }
   }
 
   save() {

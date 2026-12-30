@@ -49,11 +49,19 @@ class BoardsController < ApplicationController
 
   # spec: boards-crud "Renaming a board via context menu" — same inline-input
   # pattern as Folder/Note/Column rename, not frame-scoped (mirrors
-  # FoldersController#update).
+  # FoldersController#update). The heading and tab title of the board, if it is
+  # the open one, follow the name (odd/tasks/data-loss-audit.md H2).
   def update
     @board.update!(board_params)
 
-    render turbo_stream: turbo_stream.replace(@board, partial: 'boards/board', locals: { board: @board })
+    name = ERB::Util.html_escape(@board.name)
+    title = "head:has(> meta[name='title-of'][content='#{helpers.dom_id(@board)}']) > title"
+
+    render turbo_stream: [
+      turbo_stream.replace(@board, partial: 'boards/board', locals: { board: @board }),
+      turbo_stream.update(helpers.dom_id(@board, :heading), name),
+      turbo_stream.action_all(:update, title, name)
+    ]
   end
 
   # spec: boards-crud "Contents-aware delete confirmation copy" — a Board's
@@ -69,14 +77,15 @@ class BoardsController < ApplicationController
   # spec: boards-crud "Confirming board deletion removes its columns and
   # tasks" — cascade itself is enforced at the model layer (`Board has_many
   # :columns, dependent: :destroy`, `Column has_many :tasks, dependent:
-  # :destroy`, PR1); this action only removes the sidebar row and closes the
-  # dialog frame.
+  # :destroy`, PR1); this action removes the sidebar row and closes the dialog
+  # frame. The board, if it is the open one, gives way to the empty state (G1).
   def destroy
     @board.destroy!
 
     render turbo_stream: [
       turbo_stream.remove(@board),
-      turbo_stream.update('delete-dialog', '')
+      turbo_stream.update('delete-dialog', ''),
+      turbo_stream.replace(helpers.dom_id(@board, :view), partial: 'notes/empty_state')
     ]
   end
 
