@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { forgetUnsaved, notifyUnsaved } from "failed_responses"
 
 // Unsaved edits of task dialogs closed from the backdrop: dialog key → {field
 // name: {value, original}}. Memory only, on purpose: it survives Turbo
@@ -16,7 +17,8 @@ document.addEventListener("turbo:submit-end", ({ detail }) => {
   if (!save) return
 
   sent.delete(form)
-  if (!detail.success || detail.fetchResponse?.response.redirected) return
+  const response = detail.fetchResponse?.response
+  if (!detail.success || response?.redirected) return notifyUnsaved(form, response?.status === 404 && !response.redirected)
   if (JSON.stringify(drafts.get(save.key)) === save.draft) drafts.delete(save.key)
 })
 
@@ -39,6 +41,7 @@ export default class extends Controller {
   // After the controllers inside the dialog have connected: a restored field
   // may need one of them to show it (`task-draft:restored`).
   connect() {
+    forgetUnsaved(this.keyValue)
     queueMicrotask(() => this.restoreDraft())
   }
 

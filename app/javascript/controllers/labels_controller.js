@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { explainFailure, renewStaleSession } from "failed_responses"
+import { explainFailure, notifyUnsaved, renewStaleSession } from "failed_responses"
 
 const SAVE_FAILED = "No se pudo guardar la etiqueta."
 
@@ -151,7 +151,9 @@ export default class extends Controller {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     this.holding = false
 
-    if (applied) return this.form.requestSubmit(submitter)
+    // A closed dialog is still sent; a replaced one cannot be.
+    if (applied && this.form.isConnected) return this.form.requestSubmit(submitter)
+    notifyUnsaved(this.form)
     this.dispatch("released")
     if (this.editorTarget.hidden) this.toggle()
   }

@@ -157,6 +157,102 @@ RSpec.describe 'Late responses leave what is being typed', type: :system do
     end
   end
 
+  describe 'a failed save that no dialog on screen shows (R4-001)' do
+    let(:notice) do
+      'No se guardó la tarea «Revisar PR». Los cambios que escribiste se conservan al volver a abrirla.'
+    end
+
+    def expect_notice(inside = 'html')
+      expect(page).to have_css("#{inside} .unsaved-notices[role='alert'] p", text: notice)
+    end
+
+    def fail_in_database
+      allow_any_instance_of(Task).to receive(:save!).and_raise(ActiveRecord::StatementInvalid, 'stub')
+    end
+
+    { 'fails in the database' => -> { fail_in_database },
+      'is redirected to sign in' => -> { page.driver.browser.manage.delete_all_cookies } }.each do |label, break_save|
+      it "says so in the dialog opened since, without taking the focus, when it #{label}" do
+        hold_requests('^/tasks/')
+        save_and_close('Renombrada')
+        type_in_other_task
+        instance_exec(&break_save)
+
+        release_requests
+
+        expect_notice(dialog)
+        expect_other_task_untouched
+        expect(page.evaluate_script('document.activeElement.name')).to eq('task[description]')
+        close_dialog
+        expect_notice
+        click_button 'Entendido'
+        expect(page).to have_no_css('.unsaved-notices')
+      end
+    end
+
+    it 'says so while something else is being typed, until the task is opened again' do
+      hold_requests('^/tasks/')
+      save_and_close('Renombrada')
+      open_card_composer(todo).send_keys('A medias')
+      fail_in_database
+
+      release_requests
+
+      expect_notice
+      expect(page).to have_css("#add-task-#{todo.id} .composer__field:focus")
+      open_task('Revisar PR')
+      expect(page).to have_no_css('.unsaved-notices')
+    end
+
+    describe 'with a label still being applied' do
+      let!(:urgent) { create(:label, board: board, name: 'Urgente') }
+      let!(:study) { create(:label, board: board, name: 'Estudio') }
+
+      before { visit board_path(board) }
+
+      def save_with_label(name)
+        hold_requests('/labels/')
+        open_task('Revisar PR')
+        click_button 'Editar etiquetas'
+        find("#label-editor-#{urgent.id} [data-label-name]").set(name)
+        within(dialog) do
+          fill_in 'Nombre', with: 'Renombrada'
+          click_button 'Guardar'
+        end
+        wait_for_held
+        close_dialog
+      end
+
+      it 'still saves the task when its dialog was closed' do
+        save_with_label('Hoy')
+
+        release_requests
+
+        wait_until('the task') { task.reload.name == 'Renombrada' }
+        expect(page).to have_no_css('.unsaved-notices')
+      end
+
+      it 'says so when the dialog was replaced meanwhile' do
+        save_with_label('Hoy')
+        type_in_other_task
+
+        release_requests
+
+        expect_notice(dialog)
+        expect(task.reload.name).to eq('Revisar PR')
+      end
+
+      it 'says so when the label cannot be applied after closing' do
+        save_with_label('Estudio')
+
+        release_requests
+
+        expect_notice
+        expect(task.reload.name).to eq('Revisar PR')
+      end
+    end
+  end
+
   describe 'the column composer (E2)' do
     def field = find('#add-column-affordance .composer__field')
 
@@ -410,6 +506,7 @@ RSpec.describe 'Late responses leave what is being typed', type: :system do
         expect(page).to have_css('.task-detail-dialog__error', text: 'No se pudo guardar')
         fields.each { |label| expect(page).to have_field(label, disabled: false) }
         expect(page).to have_button('Guardar', disabled: false)
+        expect(page).to have_no_css('.unsaved-notices')
       end
     end
 

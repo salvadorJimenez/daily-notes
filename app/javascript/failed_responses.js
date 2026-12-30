@@ -137,3 +137,45 @@ onForm("turbo:submit-end", (event, form) => {
 
 // Discarding the typed text discards its message.
 onForm("reset", (_event, form) => hide(form))
+
+// Task saves that failed with no dialog on screen to say so. The notice takes no
+// focus, and sits in the open dialog if any: everything outside it is inert.
+// Outside <body> otherwise, so that it outlives a visit and is never cached.
+const notices = document.createElement("div")
+notices.className = "unsaved-notices"
+notices.setAttribute("role", "alert")
+
+function place() {
+  if (!notices.childElementCount) return notices.remove()
+  const host = document.querySelector("dialog[open]") || document.documentElement
+  if (notices.parentElement !== host) host.append(notices)
+}
+new MutationObserver(place).observe(document.documentElement, { subtree: true, childList: true, attributeFilter: ["open"] })
+
+export function forgetUnsaved(key) {
+  notices.querySelector(`[data-key="${key}"]`)?.remove()
+  place()
+}
+
+// `form` is a task dialog's; `gone` when its task no longer exists.
+export function notifyUnsaved(form, gone = false) {
+  const dialog = form.closest("dialog")
+  if (form.isConnected && dialog.open) return
+
+  const { taskDraftKeyValue: key, taskDraftCreationValue: creation } = dialog.dataset
+  const field = form.querySelector('[name="task[name]"]')
+  // The name on its card; a new task has only the typed one.
+  const name = (creation ? field.value : field.defaultValue) || "Sin título"
+  const rest = gone ? ": ya no existe, se borró en otro lugar."
+    : ". Los cambios que escribiste se conservan al volver a abrirla."
+  const notice = document.createElement("p")
+  notice.dataset.key = key
+  const dismiss = document.createElement("button")
+  dismiss.type = "button"
+  dismiss.textContent = "Entendido"
+  dismiss.addEventListener("click", () => forgetUnsaved(key))
+  notice.append(`No se guardó la tarea «${name}»${rest} `, dismiss)
+  forgetUnsaved(key)
+  notices.append(notice)
+  place()
+}
