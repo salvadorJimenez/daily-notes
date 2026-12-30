@@ -8,11 +8,16 @@
   (unlike note-editor's Blocks) — the brief calls for an explicit Save
   action, not blur-triggered persistence.
 %>
+<%# `conflict`: refused because the card changed since the dialog was rendered
+    (TasksController::VersionCheck); it holds the typed values. %>
+<% conflict = local_assigns.fetch(:conflict, false) %>
+<% failed = conflict || local_assigns.fetch(:write_failed, false) %>
 <%= turbo_frame_tag 'task-detail-dialog' do %>
   <dialog id="task-dialog-<%= task_dialog_token %>" data-task-id="<%= @task.id %>"
           class="task-detail-dialog" data-controller="dialog task-draft"
           data-task-draft-key-value="task-<%= @task.id %>"
-          data-task-draft-unsaved-value="<%= local_assigns.fetch(:write_failed, false) %>"
+          data-task-draft-unsaved-value="<%= failed %>"
+          data-task-draft-conflict-value="<%= conflict %>"
           data-action="submit->task-draft#submitted turbo:submit-end->dialog#handleSubmitEnd
                        pointerdown->task-draft#pressed click->task-draft#clicked
                        cancel->task-draft#discard turbo:submit-end->task-draft#saveEnded
@@ -30,7 +35,12 @@
           data: { keep_on_failure: true } do |f| %>
       <%= hidden_field_tag :dialog_token, task_dialog_token, id: nil %>
       <%# The column this dialog was opened with: see TasksController#move_to_selected_column. %>
-      <%= hidden_field_tag :column_was, params[:column_was].to_s.presence || @task.column_id_in_database, id: nil %>
+      <%= hidden_field_tag :column_was, (params[:column_was] unless conflict).to_s.presence || @task.column_id_in_database,
+            id: nil %>
+      <%# The version shown, sent back to detect a change made since. A failed
+          save keeps the one it sent. %>
+      <%= hidden_field_tag :edit_version, (params[:edit_version] unless conflict).presence || @task.edit_version_in_database,
+            id: nil, data: { task_draft_target: 'version' } %>
       <%= render 'tasks/fields', f: f, board: @task.board, id_prefix: 'task', manage: true %>
 
       <%# Rendered visible up front by TasksController#render_write_failure_in_frame on a
@@ -44,7 +54,7 @@
           failure (fetch itself rejects, no response, no re-render at all)
           — that's the scenario `handleSubmitEnd` still covers. %>
       <p class="task-detail-dialog__error" data-dialog-target="error" aria-live="polite"
-         data-failure-message="No se pudo guardar." <%= 'hidden' unless local_assigns[:write_failed] %>>No se pudo guardar. Inténtalo de nuevo.</p>
+         data-failure-message="No se pudo guardar." <%= 'hidden' unless failed %>><%= conflict ? 'La tarjeta cambió en otro lugar. Tus cambios siguen aquí y no se guardaron: pulsa Guardar otra vez para sobrescribirla.' : 'No se pudo guardar. Inténtalo de nuevo.' %></p>
 
       <div class="task-detail-dialog__footer">
         <%# spec: task-detail "Persistent delete link in the modal footer" —

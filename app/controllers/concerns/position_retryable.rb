@@ -24,8 +24,10 @@ module PositionRetryable
   # Bang variant — mirrors `#save!`: raises on validation failure so
   # `WriteFailureHandling`'s `rescue_from` (Board/Column/Task) still handles
   # it; only the `RecordNotUnique` race is rescued and retried here.
+  # A savepoint, so that the retry also works inside a caller's transaction,
+  # which PostgreSQL would otherwise have aborted.
   def save_with_position_retry!(record, retried: false)
-    record.save!
+    record.class.transaction(requires_new: true) { record.save! }
   rescue ActiveRecord::RecordNotUnique
     raise if retried
 

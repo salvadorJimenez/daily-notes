@@ -103,11 +103,11 @@ RSpec.describe 'Note text and the signed-in session', type: :system do
       wait_until('the other tab save') { stored_text == 'hola desde otra' }
     end
     type_at_end(' mundo')
-    expect_status('La nota cambió en otro lugar y estos cambios no se guardaron. Cópialos y recarga la página.')
-    type_at_end('!')
+    expect(page).to have_css('.note-editor__conflict', text: 'Esta nota cambió en otro lugar.')
     follow_note_link(other_note)
     page.go_back
-    expect_editor_text('hola desde otra')
+    expect(page).to have_css('.note-editor__conflict', text: 'Esta nota cambió en otro lugar.')
+    expect_editor_text('hola mundo')
     expect(stored_text).to eq('hola desde otra')
   end
 

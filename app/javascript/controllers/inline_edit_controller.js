@@ -66,19 +66,6 @@ export default class extends Controller {
     this.submitting = false
   }
 
-  // Opt-in (notes/_title) on `turbo:before-cache`: the snapshot Turbo restores
-  // must show the edited value, back in display mode.
-  settle() {
-    if (this.formTarget.hidden) return
-    const value = this.inputTarget.value
-    if (value.trim() === "") return this.discard()
-
-    this.inputTarget.defaultValue = value
-    this.displayTarget.textContent = value
-    this.displayTarget.hidden = false
-    this.formTarget.hidden = true
-  }
-
   discard() {
     // Hiding the focused input fires a second focusout — already closed.
     if (this.formTarget.hidden) return

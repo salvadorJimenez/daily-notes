@@ -19,6 +19,41 @@ class NotesController < ApplicationController
   # visual-improvements V2: see #throttle_body_saves.
   BODY_SAVES_PER_MINUTE = 120
 
+  # The body branch of `update` and its version conflict control.
+  module BodySave
+    private
+
+    # continuous-editor T1/S7: the body branch of `update`. Attributes are
+    # assigned, NOT bang-saved: a rejected document (Notes::Document
+    # validation) answers 422 with the model untouched — no WriteFailure
+    # redirect, no partial write. A save based on a version somebody else has
+    # since changed answers 409 with the current one (Notes::BodyWrite).
+    # visual-improvements V2: a body-only autosave needs no HTML back, so it
+    # answers an empty 204; a request that ALSO renamed the note still
+    # refreshes the sidebar row and the title partial (same streams as the
+    # title path; harmless no-op replaces for targets not on the page).
+    def update_body
+      case body_write.call
+      when :conflict then render json: { body_version: @note.body_version }, status: :conflict
+      when :invalid then render_body_rejected
+      else
+        return head :no_content, version_header unless params[:note].key?(:title)
+
+        render_note_streams
+      end
+    end
+
+    # `base_version` is the body version the sent text started from, and
+    # `editor_session` names the editor that sends it.
+    def body_write
+      Notes::BodyWrite.new(@note, attributes: body_attributes,
+                                  base_version: Integer(params[:base_version].to_s, exception: false),
+                                  editor_session: params[:editor_session].to_s[/\A[\w-]{1,64}\z/])
+    end
+  end
+
+  include BodySave
+
   before_action :set_folder, only: [:create]
   before_action :set_note, only: %i[update destroy confirm_delete]
   before_action :throttle_body_saves, only: :update
@@ -155,23 +190,6 @@ class NotesController < ApplicationController
     Rails.cache.increment(key, 1, expires_in: 2.minutes) || 0
   end
 
-  # continuous-editor T1/S7: the body branch of `update`. Attributes are
-  # assigned, NOT bang-saved: a rejected document (Notes::Document
-  # validation) answers 422 with the model untouched — no WriteFailure
-  # redirect, no partial write. The editor only acts on the status code.
-  # visual-improvements V2: a body-only autosave needs no HTML back, so it
-  # answers an empty 204; a request that ALSO renamed the note still
-  # refreshes the sidebar row and the title partial (same streams as the
-  # title path; harmless no-op replaces for targets not on the page).
-  def update_body
-    @note.assign_attributes(body_attributes)
-    return render_body_rejected unless @note.save
-
-    return head :no_content, version_header unless params[:note].key?(:title)
-
-    render_note_streams
-  end
-
   # A title sent with the body goes through the SAME strong params as the
   # title-only path (blank => default title, non-scalar => 400).
   def body_attributes
@@ -181,8 +199,11 @@ class NotesController < ApplicationController
   # odd/tasks/data-loss-audit.md A1 and B1: the note's version (updated_at in
   # microseconds, also rendered by notes/_editor and notes/_title), so the
   # browser can tell a page rendered before its own save from one rendered after
-  # somebody else's. Not a conflict control: the server never compares it.
-  def version_header = { 'X-Note-Version' => @note.updated_at.strftime('%s%6N') }
+  # somebody else's. The server never compares it: conflicts are judged by the
+  # body version, also sent, and by the expected titles.
+  def version_header
+    { 'X-Note-Version' => @note.updated_at.strftime('%s%6N'), 'X-Note-Body-Version' => @note.body_version.to_s }
+  end
 
   def render_note_streams
     response.headers.merge!(version_header)

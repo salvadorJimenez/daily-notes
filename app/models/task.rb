@@ -9,6 +9,8 @@
 #  due_on      :date
 #  name        :string           not null
 #  position    :integer          not null
+#  edit_token  :string
+#  edit_version :integer         default(1), not null
 #  created_at  :datetime         not null
 #  updated_at  :datetime         not null
 #  board_id    :bigint           not null
@@ -54,6 +56,9 @@ class Task < ApplicationRecord
   # itself, in its transaction.
   attr_accessor :chosen_labels
 
+  # Which dialog is writing, when one is (see #stale_edit?).
+  attr_accessor :writing_edit_token
+
   # The card's pills, in creation order so none moves when a label is renamed.
   # Pages listing many cards preload `task_labels: :label` (not `:labels`,
   # which Bullet reports as unused when no card has one); a single card reads
@@ -80,9 +85,52 @@ class Task < ApplicationRecord
   before_validation :assign_board_and_user_from_column
   before_validation :default_name
   before_validation :drop_blank_checklist_items
+  # A new version for every change of what a card dialog would overwrite. Not
+  # for the column: a dialog only sends a column the user chose.
+  before_update :new_edit_version, if: :content_changed?
   after_save -> { self.labels = chosen_labels }, if: :chosen_labels
 
+  # Whether the changes assigned to a card shown at `version` would overwrite
+  # ones made since (odd/tasks/data-loss-audit.md T6). No version: a rename,
+  # which only writes the name. The dialog that wrote last may send again, as
+  # after a lost answer.
+  def stale_edit?(version)
+    return false if version.blank? || version.to_s == edit_version.to_s
+    return false if writing_edit_token && writing_edit_token == edit_token
+
+    content_changed?
+  end
+
   private
+
+  def new_edit_version
+    self.edit_version = edit_version_in_database + 1
+    self.edit_token = writing_edit_token
+  end
+
+  def content_changed?
+    will_save_change_to_name? || will_save_change_to_due_on? || description_changed_beyond_line_endings? ||
+      labels_changed? || checklist_changed?
+  end
+
+  # A form sends CRLF, and "" for no description.
+  def description_changed_beyond_line_endings?
+    description.to_s.gsub("\r\n", "\n") != description_in_database.to_s.gsub("\r\n", "\n")
+  end
+
+  def labels_changed?
+    !chosen_labels.nil? && chosen_labels.map(&:id).sort != label_ids.sort
+  end
+
+  # Looks only at the items assigned in memory. The dialog's empty "new item"
+  # field is not one.
+  def checklist_changed?
+    checklist_items.target.any? do |item|
+      next item.text.present? && !item.marked_for_destruction? if item.new_record?
+
+      item.marked_for_destruction? || item.text.blank? || item.changed?
+    end
+  end
 
   # A blank item is not an item: a new one is not stored and an emptied one is
   # removed. Looks only at the items assigned in memory.

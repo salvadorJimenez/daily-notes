@@ -78,6 +78,8 @@ export default class extends Controller {
   // The draft put its list in `state`: show it. Stored items it does not know
   // were added since; those it knows that are gone are skipped. So is whatever
   // was written since the draft was made, judged by `original`, the list then.
+  // With `changed` (the server will ask before overwriting) everything typed
+  // in the draft comes back instead, and only what it left alone stays as now.
   restore({ detail }) {
     const draft = JSON.parse(this.stateTarget.value)
     const original = new Map(JSON.parse(detail.original || "[]").map(([id, ...item]) => [id, item]))
@@ -90,7 +92,10 @@ export default class extends Controller {
 
       const now = [this.textOf(row).value, this.checkOf(row).checked, row.hidden]
       const before = id && original.get(id)
-      const [text, done, removed] = drafted.map((value, i) => before && now[i] !== before[i] ? now[i] : value)
+      const [text, done, removed] = drafted.map((value, i) => {
+        const keep = before && (detail.changed ? value === before[i] : now[i] !== before[i])
+        return keep ? now[i] : value
+      })
       this.textOf(row).value = text
       this.checkOf(row).checked = done
       if (removed) this.hide(row)

@@ -1,6 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
-import { acknowledge, currentSession, draftKey, record, restore, serialize, superseded, writtenElsewhere } from "editor/note_drafts"
+import {
+  acknowledge, currentSession, discard, draftKey, newWriter, overwrite, record, refuse, restore, serialize, superseded
+} from "editor/note_drafts"
 import { freshNotePage } from "editor/session"
+import { forgetUnsaved, notifyNoteConflict } from "failed_responses"
 
 // D1: Backspace in the trailing empty paragraph after a table would delete
 // it (breaking the invariant on the next save), and the delete+re-append
@@ -71,10 +74,14 @@ const TABLE_BAR_GAP_PX = 4
 // The initial document is embedded by notes/_editor.html.erb as JSON in a
 // data attribute (never raw HTML) and handed to Tiptap as `content`; on
 // every document change a debounced save PATCHes the JSON document back.
-// Turbo restores Back/Forward from its snapshot of this page and the editor
-// mounts again from that attribute, so the current document is written back
-// into it before the snapshot is taken: a restored editor that started from
-// the first-rendered document would autosave over the newer saved text.
+// The page is never cached by Turbo (notes/show), so Back and Forward mount
+// from what the server holds.
+//
+// Version conflicts (Notes::BodyWrite): each save names the body version its
+// text started from and this editor. A save somebody else's write made stale is
+// answered 409; the editor then stops saving, turns read-only and keeps the
+// text (also through a reload) until the user takes the newer version or
+// overwrites it with this one.
 //
 // Autosave robustness (T2a): a pending save is FLUSHED when the editor
 // disconnects (Turbo navigation to another note) or the page hides/unloads
@@ -153,7 +160,7 @@ const STATUS_RECOVERED = 'Cambios sin guardar recuperados y guardados.'
 const STATUS_SIGNED_OUT = 'Tu sesión terminó. El texto se conserva en esta pestaña: '
 const SIGN_IN_LINK = 'inicia sesión de nuevo'
 const STATUS_SIGNED_OUT_END = ' para guardarlo.'
-const STATUS_CONFLICT = 'La nota cambió en otro lugar y estos cambios no se guardaron. Cópialos y recarga la página.'
+const STATUS_LOAD_FAILED = 'No se pudo cargar la versión nueva. Inténtalo de nuevo.'
 
 // Placeholder shown in the empty document (Spanish UI, T2b/S1 + T4/S6:
 // mentions the / menu); rendered by Tiptap's Placeholder extension via the
@@ -172,12 +179,13 @@ export default class extends Controller {
     url: String,
     body: String,
     version: Number,
+    bodyVersion: Number,
     userId: Number,
     signInUrl: String,
     debounceMs: { type: Number, default: DEFAULT_SAVE_DEBOUNCE_MS },
     maxWaitMs: { type: Number, default: DEFAULT_SAVE_MAX_WAIT_MS }
   }
-  static targets = ["surface", "status", "bubbleMenu", "tableControls", "toolbar", "toolbarStyle"]
+  static targets = ["surface", "status", "conflict", "bubbleMenu", "tableControls", "toolbar", "toolbarStyle"]
 
   connect() {
     this.tornDown = false
@@ -186,10 +194,11 @@ export default class extends Controller {
     this.saving = false
     this.queued = false
     this.dirty = false
+    this.conflicted = false
     this.draftKey = draftKey(this.userIdValue, this.urlValue)
     this.draftSession = currentSession()
-    // A page restored from Turbo's cache brings the status it was left with.
     this.resetStatus()
+    if (this.hasConflictTarget) this.conflictTarget.hidden = true
     this.tableControlsDismissedCell = null
     this.tableControlsAnchor = null
     this.positioningStop = null
@@ -415,9 +424,13 @@ export default class extends Controller {
         const rendered = serialize(this.initialDocument())
         const restored = restore(this.draftKey, {
           doc: serialize(this.storedDocument()),
-          version: this.versionValue
+          version: this.versionValue,
+          base: this.bodyVersionValue
         })
         this.saved = restored.saved
+        this.writer = restored.writer || newWriter()
+        // The text is on screen now: a notice about it has done its job.
+        forgetUnsaved(this.draftKey)
         const unsaved = restored.doc !== restored.saved.doc
         const content = this.documentFrom(JSON.parse(restored.doc))
         this.editor = new Editor({
@@ -480,6 +493,8 @@ export default class extends Controller {
         // V5 (S5): the toolbar's titles get the platform-aware shortcut
         // hints (⌘B on macOS, Ctrl+B elsewhere), like the table hint.
         this.syncToolbarHints()
+        // Refused before (before the trailing paragraph below can save).
+        if (restored.conflict) this.showConflict(restored.conflict)
         // D1: a document LOADED with a table as its last node gets its
         // trailing paragraph right on mount — TrailingNode only reacts to
         // dispatched transactions, so one empty transaction runs its
@@ -487,10 +502,10 @@ export default class extends Controller {
         // dispatch and is autosaved; documents not ending in a table are
         // untouched).
         this.editor.view.dispatch(this.editor.state.tr)
-        if (unsaved) {
+        if (unsaved && !restored.conflict) {
           this.dirty = true
           this.save({ recovered: true })
-        } else if (serialize(content) !== rendered) {
+        } else if (!restored.conflict && serialize(content) !== rendered) {
           this.setStatus(STATUS_SAVED)
         }
       })
@@ -1018,7 +1033,7 @@ export default class extends Controller {
     return this.documentFrom(this.storedDocument())
   }
 
-  // The document as rendered by the server (or by onBeforeCache).
+  // The document as rendered by the server.
   storedDocument() {
     try {
       return JSON.parse(this.bodyValue)
@@ -1037,6 +1052,7 @@ export default class extends Controller {
   // restarts the debounce; the max-wait timer starts at the FIRST unsaved
   // edit and is NOT restarted by later ones.
   scheduleSave() {
+    if (this.conflicted) return
     clearTimeout(this.timeout)
     this.timeout = setTimeout(() => this.saveDue(), this.debounceMsValue)
     if (!this.maxTimeout) this.maxTimeout = setTimeout(() => this.saveDue(), this.maxWaitMsValue)
@@ -1091,27 +1107,29 @@ export default class extends Controller {
   async performSave(doc, keepalive, { recovered = false } = {}) {
     if (this.conflicted) return // its text predates the newer one: never send again
     this.saving = true
-    record(this.draftKey, doc, this.saved, this.draftSession)
+    record(this.draftKey, doc, this.saved, this.draftSession, this.writer)
     this.setStatus(recovered ? STATUS_RECOVERING : STATUS_SAVING)
+    let base = this.saved.base // the one the request under way names
     try {
       let response = await this.sendDocument(doc, keepalive)
       // Most likely a CSRF token from before the last sign in.
       if (response.status === 422) {
         const session = await this.refreshSession()
         if (session === "signed-out") return this.markSignedOut()
-        this.conflicted = session === "conflict"
-        if (this.conflicted) return this.setStatus(STATUS_CONFLICT, { error: true })
         // A newer document sent meanwhile must not be overwritten.
         if (session === "refreshed" && !superseded(this.draftKey, doc)) {
           this.draftSession = currentSession() // signed in again after a sign-out
-          record(this.draftKey, doc, this.saved, this.draftSession)
+          record(this.draftKey, doc, this.saved, this.draftSession, this.writer)
+          base = this.saved.base
           response = await this.sendDocument(doc, false)
         }
       }
       if (response.status === 401) {
         this.markSignedOut()
+      } else if (response.status === 409) {
+        await this.refused(response, base)
       } else if (response.ok && !response.redirected) {
-        this.markSaved(doc, Number(response.headers.get("X-Note-Version")))
+        this.markSaved(doc, response.headers)
         this.setStatus(recovered ? STATUS_RECOVERED : STATUS_SAVED)
       } else {
         this.markSaveFailed()
@@ -1143,24 +1161,89 @@ export default class extends Controller {
     })
   }
 
-  markSaved(doc, version) {
+  markSaved(doc, headers) {
     this.dirty = false
+    const version = Number(headers.get("X-Note-Version"))
+    const base = Number(headers.get("X-Note-Body-Version"))
     if (!version) return
 
-    if (version >= this.saved.version) this.saved = { doc, version }
-    acknowledge(this.draftKey, doc, version)
+    if (version >= this.saved.version) this.saved = { doc, version, base }
+    acknowledge(this.draftKey, doc, version, base)
+  }
+
+  // The note's body changed elsewhere since this text started from it: nothing
+  // was stored, and it is never sent again unless the user says so.
+  async refused(response, base) {
+    const { body_version: current } = await response.json()
+    // A late answer: a newer base was adopted meanwhile, so ask again with it.
+    if (base !== this.saved.base) return this.save()
+
+    if (!this.tornDown) {
+      // What is on screen, which may be newer than what was sent.
+      record(this.draftKey, this.serializedDocument(), this.saved, this.draftSession, this.writer)
+    }
+    refuse(this.draftKey, current, this.draftSession)
+    if (!this.tornDown) return this.showConflict(current)
+
+    // Left meanwhile: say so, unless the note is open again and says it itself.
+    if (document.querySelector(`[data-editor-url-value="${this.urlValue}"]`)) return
+    notifyNoteConflict(this.draftKey, this.element.querySelector(".note-editor__title")?.textContent.trim())
+  }
+
+  showConflict(current) {
+    this.conflicted = true
+    this.conflictBase = current
+    this.clearSaveTimers()
+    this.queued = false
+    this.dirty = false
+    this.resetStatus()
+    this.setReadOnly(true)
+    if (this.hasConflictTarget) this.conflictTarget.hidden = false
+  }
+
+  // The bars run commands whether or not the document is editable.
+  setReadOnly(readOnly) {
+    this.editor.setEditable(!readOnly, false)
+    for (const bar of ["toolbar", "bubbleMenu", "tableControls"]) {
+      const name = `${bar[0].toUpperCase()}${bar.slice(1)}`
+      if (this[`has${name}Target`]) this[`${bar}Target`].inert = readOnly
+    }
+    if (readOnly) this.hideTableControls()
+  }
+
+  // "Guardar la mía": this text, over the version that refused it.
+  keepMine() {
+    if (!this.editor || !this.conflicted) return
+
+    this.conflicted = false
+    this.saved = { ...this.saved, base: this.conflictBase }
+    overwrite(this.draftKey)
+    this.conflictTarget.hidden = true
+    this.setReadOnly(false)
+    this.dirty = true
+    this.save()
+  }
+
+  // "Usar la versión nueva": the kept text is dropped, only once the newer one
+  // can be loaded.
+  async useNewer() {
+    let response
+    try {
+      response = await fetch(this.urlValue, { headers: { "Accept": "text/html" }, cache: "no-store" })
+    } catch { /* offline: said below */ }
+    if (response?.redirected && new URL(response.url).pathname === this.signInUrlValue) return this.markSignedOut()
+    if (!response?.ok || response.redirected) return this.setStatus(STATUS_LOAD_FAILED, { error: true })
+
+    discard(this.draftKey)
+    this.discarded = true
+    window.location.reload()
   }
 
   // Takes the CSRF token of the note page as served now, only if it is this
-  // same user's: "refreshed", "conflict", "signed-out" or "failed".
+  // same user's: "refreshed", "signed-out" or "failed".
   async refreshSession() {
     const page = await freshNotePage(this.urlValue, this.signInUrlValue, this.userIdValue)
     if (typeof page === "string") return page
-
-    // Written elsewhere while the token was stale: resending would overwrite it.
-    const { editorBodyValue: body, editorVersionValue: version } = page.note.dataset
-    const server = { doc: serialize(JSON.parse(body)), version: Number(version) }
-    if (writtenElsewhere(this.draftKey, this.saved, server)) return "conflict"
 
     page.adoptToken()
     return "refreshed"
@@ -1170,6 +1253,7 @@ export default class extends Controller {
   // schedules a retry, the browser `online` event retries immediately,
   // and disconnect flushes it — content is never silently dropped.
   markSaveFailed() {
+    if (this.conflicted) return
     this.dirty = true
     this.setStatus(STATUS_FAILED)
   }
@@ -1204,7 +1288,8 @@ export default class extends Controller {
   }
 
   payloadFor(doc) {
-    return `{"note":{"body":${doc}}}`
+    const base = JSON.stringify(this.saved.base ?? null)
+    return `{"note":{"body":${doc}},"base_version":${base},"editor_session":"${this.writer}"}`
   }
 
   bindLifecycle() {
@@ -1217,11 +1302,14 @@ export default class extends Controller {
     this.onOnline = () => {
       if (this.dirty) this.save()
     }
-    // Before the mount resolves the attribute is still the right document.
-    this.onBeforeCache = () => {
-      if (this.editor) this.bodyValue = JSON.stringify(this.editor.getJSON())
+    // Refused text lives in this tab only: closing it would lose it.
+    this.onBeforeUnload = (event) => {
+      if (!this.conflicted || this.discarded) return
+
+      event.preventDefault()
+      event.returnValue = ""
     }
-    document.addEventListener("turbo:before-cache", this.onBeforeCache)
+    window.addEventListener("beforeunload", this.onBeforeUnload)
     window.addEventListener("pagehide", this.onPageHide)
     document.addEventListener("visibilitychange", this.onVisibilityChange)
     window.addEventListener("online", this.onOnline)
@@ -1231,7 +1319,7 @@ export default class extends Controller {
     window.removeEventListener("pagehide", this.onPageHide)
     document.removeEventListener("visibilitychange", this.onVisibilityChange)
     window.removeEventListener("online", this.onOnline)
-    document.removeEventListener("turbo:before-cache", this.onBeforeCache)
+    window.removeEventListener("beforeunload", this.onBeforeUnload)
   }
 
   csrfToken() {

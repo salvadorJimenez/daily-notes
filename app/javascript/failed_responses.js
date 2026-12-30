@@ -10,8 +10,9 @@ import { freshPage } from "editor/session"
 
 const FORM = "form[data-keep-on-failure]"
 const MESSAGE = "[data-failure-message]"
-// On the server's own re-render of a dialog it could not save: it carries the
-// typed values and its message, so Turbo renders it.
+// On the server's own re-render of a dialog it did not save (a failed write, or
+// a card changed elsewhere): it carries the typed values and its message, so
+// Turbo renders it.
 const RERENDERED = "X-Form-Rerendered"
 
 const CAUSES = {
@@ -119,7 +120,7 @@ onForm("turbo:submit-start", (_event, form) => hide(form))
 onForm("turbo:before-fetch-response", (event, form) => {
   const { response } = event.detail.fetchResponse
   if (response.ok && !response.redirected) return
-  if (response.status === 422 && response.headers.has(RERENDERED)) return
+  if (response.headers.has(RERENDERED)) return
 
   event.preventDefault()
   rejected.set(form, response)
@@ -181,6 +182,12 @@ export function notifyFailure(key, response, base, signedOut) {
   const message = document.createElement("span")
   notify(key, message)
   explainFailure(message, response, base, signedOut)
+}
+
+// A note save refused after the note was left (editor_controller.js): the text
+// waits there, in this tab, for the user to choose.
+export function notifyNoteConflict(key, title) {
+  notify(key, `No se guardó la nota «${title}»: cambió en otro lugar. Ábrela para elegir qué versión conservar.`)
 }
 
 // `form` is a task dialog's; `gone` when its task no longer exists.

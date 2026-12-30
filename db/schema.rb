@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -83,6 +83,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_200000) do
   end
 
   create_table "notes", force: :cascade do |t|
+    t.string "body_editor_session"
+    t.integer "body_version", default: 1, null: false
     t.datetime "created_at", null: false
     t.bigint "folder_id", null: false
     t.integer "font_family", default: 0, null: false
@@ -111,6 +113,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_200000) do
     t.datetime "created_at", null: false
     t.text "description"
     t.date "due_on"
+    t.string "edit_token"
+    t.integer "edit_version", default: 1, null: false
     t.string "name", null: false
     t.integer "position", null: false
     t.datetime "updated_at", null: false

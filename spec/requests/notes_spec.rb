@@ -267,7 +267,7 @@ RSpec.describe 'Notes', type: :request do
     end
 
     def patch_body(note, body)
-      patch note_path(note), params: { note: { body: body } }.to_json,
+      patch note_path(note), params: { note: { body: body }, base_version: note.reload.body_version }.to_json,
                              headers: { 'CONTENT_TYPE' => 'application/json' }
     end
 
@@ -316,7 +316,7 @@ RSpec.describe 'Notes', type: :request do
 
         delete destroy_user_session_path
         post user_session_path, params: { user: { email: other.email, password: password } }
-        patch note_path(other_note), params: { note: { body: document } }.to_json,
+        patch note_path(other_note), params: { note: { body: document }, base_version: 1 }.to_json,
                                      headers: { 'CONTENT_TYPE' => 'application/json' }
 
         expect(response).to have_http_status(:no_content)
@@ -333,7 +333,7 @@ RSpec.describe 'Notes', type: :request do
     end
 
     it 'keeps title-and-body PATCHs working on the same endpoint' do
-      patch note_path(note), params: { note: { title: 'Plan Q3', body: document } }.to_json,
+      patch note_path(note), params: { note: { title: 'Plan Q3', body: document }, base_version: 1 }.to_json,
                              headers: { 'CONTENT_TYPE' => 'application/json' }
 
       expect(response).to have_http_status(:ok)
@@ -568,7 +568,7 @@ RSpec.describe 'Notes', type: :request do
     end
 
     it 'treats a blank title sent together with a body exactly like the title-only path' do
-      patch note_path(note), params: { note: { title: '', body: document } }.to_json,
+      patch note_path(note), params: { note: { title: '', body: document }, base_version: 1 }.to_json,
                              headers: { 'CONTENT_TYPE' => 'application/json' }
 
       expect(response).to have_http_status(:ok)
@@ -944,8 +944,8 @@ RSpec.describe 'Notes', type: :request do
     it 'answers a body save with the new version' do
       before_save = version
 
-      patch note_path(note), params: { note: { body: { type: 'doc', content: [{ type: 'paragraph' }] } } },
-                             as: :json
+      patch note_path(note), params: { note: { body: { type: 'doc', content: [{ type: 'paragraph' }] } },
+                                       base_version: 1 }, as: :json
 
       expect(response).to have_http_status(:no_content)
       expect(response.headers['X-Note-Version']).to eq(version.to_s)
@@ -953,7 +953,7 @@ RSpec.describe 'Notes', type: :request do
     end
 
     it 'sends none with a rejected document' do
-      patch note_path(note), params: { note: { body: { type: 'nope' } } }, as: :json
+      patch note_path(note), params: { note: { body: { type: 'nope' } }, base_version: 1 }, as: :json
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.headers['X-Note-Version']).to be_nil

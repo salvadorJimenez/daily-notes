@@ -148,15 +148,38 @@ sequenceDiagram
   participant V as Notes::Document
   participant DB as PostgreSQL
   U->>E: type in the document
-  E->>C: PATCH /notes/:id (debounced JSON body)
+  E->>C: PATCH /notes/:id (debounced JSON body, base_version, editor_session)
+  C->>DB: lock the row (Notes::BodyWrite)
   C->>V: validate the document allowlist
   V-->>C: valid / errors
-  C->>DB: UPDATE notes SET body
-  C-->>E: 200 turbo_stream (or 422 + visible status)
+  C->>DB: UPDATE notes SET body, body_version + 1
+  C-->>E: 204 (or 409 changed elsewhere, or 422 + visible status)
 ```
 
 Leaving the note flushes a pending save; a failed save shows a visible
-status and the next edit retries.
+status and the next edit retries. `editor/note_drafts.js` keeps the text in
+`sessionStorage` until the server has it, so it survives leaving and reloading.
+The note page is never cached by Turbo: Back shows what the server holds.
+
+### Version conflicts
+
+A save never overwrites what another tab or device wrote since:
+
+- **Note body.** `notes.body_version` counts changes of the body (a rename does
+  not). A save is accepted when the body is the stored one, when its
+  `base_version` is current, or when its `editor_session` wrote last (a flush
+  while a save is in flight, a retry after a lost answer). Otherwise the answer
+  is 409 and nothing changes. The editor stops saving, turns read-only and keeps
+  the text, also through a reload, offering "Usar la versión nueva" or "Guardar
+  la mía". A save refused after the note was left shows a notice. The kept text
+  lives in that tab only: there is no version history.
+- **Cards.** `tasks.edit_version` counts changes of the name, description, due
+  date, labels and checklist, not moves: a dialog only sends a column the user
+  chose. The task dialog sends the version it shows; saving a stale one answers
+  409 with the typed values and the current version, so saving again overwrites
+  on purpose. `tasks.edit_token` lets the dialog that wrote last send again. A
+  card rename and drag send no version; a rename reports its step
+  (`X-Task-Edit`), which carries a draft kept by this browser along.
 
 ### Reordering (columns, tasks)
 
@@ -218,8 +241,8 @@ element saying whether the session ended (with a link that signs in from a new
 tab), the record was deleted elsewhere, the browser is offline or the save
 failed. After a lost session or a refused CSRF token, the next send first takes
 a fresh token from a new page of the same user. The one failed answer Turbo
-does render is the server's own re-render of a task dialog, marked with
-`X-Form-Rerendered`. The label editor's requests use the same messages.
+does render is the server's own re-render of a task dialog (a failed write or a
+version conflict), marked with `X-Form-Rerendered`. The label editor's requests use the same messages.
 
 A task dialog can list a checklist item or a label deleted since it was opened:
 the save drops ids that exist nowhere and keeps the rest; an id of another
@@ -231,7 +254,9 @@ keeps it open. `task_draft_controller.js` does the same for the two task
 dialogs on a backdrop click and on leaving the page (Turbo would otherwise
 cache an open dialog): unsaved edits stay in memory (never saved on their own)
 until that dialog is reopened, saved or cancelled, and a reload asks first. A
-restored field that was written since the draft was made keeps the newer value.
+restored field that was written since the draft was made keeps the newer value,
+unless the card's version changed elsewhere: then everything typed comes back
+and saving it is a conflict first.
 The dialog also sends the column it was opened with (`column_was`), so saving
 never undoes a move made since. The delete confirmation does not use it.
 

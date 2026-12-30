@@ -14,6 +14,7 @@
          data-editor-url-value="<%= note_path(note) %>"
          data-editor-body-value="<%= note.body.to_json %>"
          data-editor-version-value="<%= note.updated_at.strftime('%s%6N') %>"
+         data-editor-body-version-value="<%= note.body_version %>"
          data-editor-user-id-value="<%= current_user.id %>"
          data-editor-sign-in-url-value="<%= new_user_session_path %>">
   <%# S13: which folder this note lives in, for context only (not a link). %>
@@ -80,6 +81,16 @@
       block list was removed in T7b (S5) — the note page shows just the
       title and this document. %>
   <div class="note-editor__document-group">
+    <%# Version conflict (Notes::BodyWrite): shown when a save was refused because
+        the note changed elsewhere; the document is read-only until one of the
+        two is chosen. %>
+    <div class="note-editor__conflict" data-editor-target="conflict" role="alert" hidden>
+      <p class="note-editor__conflict-message">Esta nota cambió en otro lugar. Tu texto sigue aquí y todavía no se ha guardado.</p>
+      <div class="note-editor__conflict-actions">
+        <button type="button" class="note-editor__conflict-btn" data-action="editor#useNewer">Usar la versión nueva</button>
+        <button type="button" class="note-editor__conflict-btn" data-action="editor#keepMine">Guardar la mía</button>
+      </div>
+    </div>
     <div class="note-editor__document" data-editor-target="surface"></div>
     <%# continuous-editor T2b (S3): the FLOATING formatting bar. Rendered
         server-side, positioned over the text selection by the Tiptap

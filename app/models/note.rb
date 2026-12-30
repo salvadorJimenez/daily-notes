@@ -8,6 +8,8 @@
 #  body        :jsonb            default({"content" => [], "type" => "doc"}), not null
 #  font_family :integer          default("sans"), not null
 #  position    :integer          default(0), not null
+#  body_editor_session :string
+#  body_version :integer         default(1), not null
 #  title       :string           not null
 #  created_at  :datetime         not null
 #  updated_at  :datetime         not null
@@ -84,10 +86,21 @@ class Note < ApplicationRecord
     SQL
   }
 
+  # Who is writing the body, when an editor is (see Notes::BodyWrite).
+  attr_accessor :writing_editor_session
+
   before_validation :assign_user_from_folder
   before_validation :default_title
+  # Every change of the body is a new version, whoever makes it; one made without
+  # an editor forgets the last one.
+  before_update :new_body_version, if: :will_save_change_to_body?
 
   private
+
+  def new_body_version
+    self.body_version = body_version_in_database + 1
+    self.body_editor_session = writing_editor_session
+  end
 
   def assign_user_from_folder
     self.user ||= folder&.user

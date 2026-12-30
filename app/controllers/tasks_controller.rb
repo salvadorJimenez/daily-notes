@@ -133,6 +133,48 @@ class TasksController < ApplicationController
     end
   end
 
+  # Version conflict control of `update` (odd/tasks/data-loss-audit.md T6).
+  module VersionCheck
+    private
+
+    # Checked and written under the row lock. The version the card had before,
+    # or nil when the dialog is stale and nothing was written.
+    def save_unless_stale
+      @task.writing_edit_token = sent_dialog_token
+
+      Task.transaction do
+        @task.lock!
+        version = @task.edit_version
+        apply_task_changes
+        next if @task.stale_edit?(params[:edit_version])
+
+        save_with_position_retry!(@task)
+        version
+      end
+    end
+
+    def apply_task_changes
+      move_to_selected_column
+      @task.assign_attributes(without_deleted_items(task_update_params.except(:column_id, :label_ids)))
+      choose_labels(@task.board, task_update_params[:label_ids])
+    end
+
+    # The dialog again, with the typed values and the current version: saving
+    # it once more overwrites on purpose.
+    def render_edit_conflict
+      response.set_header('X-Form-Rerendered', 'true')
+      render 'tasks/show', formats: :html, locals: { conflict: true }, status: :conflict
+    end
+
+    # For a change made without a dialog (card rename): the browser moves a
+    # draft it keeps of this card along with its own edit (task_draft_controller.js).
+    def report_own_edit(version_before)
+      return if sent_dialog_token
+
+      response.set_header('X-Task-Edit', "#{@task.id} #{version_before} #{@task.edit_version}")
+    end
+  end
+
   # The labels picked in a task dialog (boards-redesign B5), saved with the task.
   module LabelChoice
     private
@@ -151,6 +193,7 @@ class TasksController < ApplicationController
   include CardStreams
   include LabelChoice
   include DialogInstance
+  include VersionCheck
 
   before_action :set_column, only: %i[new create reorder]
   before_action :set_task, only: %i[show update destroy confirm_delete move]
@@ -187,12 +230,14 @@ class TasksController < ApplicationController
   # Detail modal Save (name/description/column, always sends `column_id`)
   # AND the card's lighter-weight context-menu rename (name only, WU4 task
   # 4.5/4.6) — only a dialog sends a `dialog_token`, so only then is one closed.
+  # A dialog also sends the version it shows, and is refused (409) when saving it
+  # would overwrite what changed since (VersionCheck).
   def update
-    move_to_selected_column
-    @task.assign_attributes(without_deleted_items(task_update_params.except(:column_id, :label_ids)))
-    choose_labels(@task.board, task_update_params[:label_ids])
-    save_with_position_retry!(@task)
+    version_before = save_unless_stale
 
+    return render_edit_conflict unless version_before
+
+    report_own_edit(version_before)
     render turbo_stream: task_render_streams + close_dialog_streams
   end
 

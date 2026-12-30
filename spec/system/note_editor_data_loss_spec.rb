@@ -232,11 +232,18 @@ RSpec.describe 'Note text kept across leaving, reloading and failed saves', type
       expect(stored_text).to eq(text)
     end
 
-    it 'wins over an unsaved local copy' do
+    it 'is not overwritten by an unsaved local copy, which is kept to choose' do
       leave_with_unsaved_draft
       note.update!(body: document_of('desde otro equipo'))
 
       visit note_path(note)
+
+      expect(page).to have_css('.note-editor__conflict', text: 'Esta nota cambió en otro lugar.')
+      expect_editor_text('hola')
+      sleep 1 # the local copy would have been sent by now
+      expect(stored_text).to eq('desde otro equipo')
+
+      click_button 'Usar la versión nueva'
 
       expect_server_version_kept('desde otro equipo')
     end
