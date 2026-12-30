@@ -144,6 +144,8 @@ onForm("reset", (_event, form) => hide(form))
 const notices = document.createElement("div")
 notices.className = "unsaved-notices"
 notices.setAttribute("role", "alert")
+// Styled here: the flash classes dismiss themselves and this one has to stay.
+notices.style.cssText = "position:fixed;right:1rem;bottom:1rem;z-index:30;max-width:min(24rem,calc(100vw - 2rem))"
 
 function place() {
   if (!notices.childElementCount) return notices.remove()
@@ -170,6 +172,8 @@ export function notifyUnsaved(form, gone = false) {
     : ". Los cambios que escribiste se conservan al volver a abrirla."
   const notice = document.createElement("p")
   notice.dataset.key = key
+  notice.style.cssText = "margin:.5rem 0 0;padding:.75rem 1rem;border:1px solid var(--color-error-strong);" +
+    "border-radius:.5rem;background:var(--color-surface);color:var(--color-text)"
   const dismiss = document.createElement("button")
   dismiss.type = "button"
   dismiss.textContent = "Entendido"

@@ -170,19 +170,3 @@ form[aria-busy="true"] input[type="submit"] {
     scrollbar-color: color-mix(in srgb, var(--color-text) 25%, transparent) transparent;
   }
 }
-
-.unsaved-notices {
-  position: fixed;
-  inset: auto 1rem 1rem auto;
-  z-index: 30;
-  max-width: min(24rem, calc(100vw - 2rem));
-}
-
-.unsaved-notices p {
-  margin: 0.5rem 0 0;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--color-error-strong);
-  border-radius: 0.5rem;
-  background: var(--color-surface);
-  color: var(--color-text);
-}
